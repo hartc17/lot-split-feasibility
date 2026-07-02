@@ -8,7 +8,10 @@ import { fromLonLat } from 'ol/proj';
 import Draw from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import Collection from 'ol/Collection';
+import { defaults as defaultControls } from 'ol/control';
+import ScaleLine from 'ol/control/ScaleLine';
 import { useMapLayers } from '../hooks/useMapLayers';
+import MapControls from './MapControls';
 
 export default function MapView({
   parcels,
@@ -28,12 +31,13 @@ export default function MapView({
 }) {
   const containerRef          = useRef(null);
   const mapRef                = useRef(null);
+  const baseTileLayerRef      = useRef(null);
   const drawInteractionRef    = useRef(null);
   const splitDrawInterRef     = useRef(null);
   const modifyInteractionRef  = useRef(null);
   const selectedIdxRef        = useRef([]);
   const activeIdRef           = useRef(null);
-  const parcelFeaturesRef     = useRef({}); // parcelId → OL Feature
+  const parcelFeaturesRef     = useRef({});
 
   const onEdgeToggleRef      = useRef(onEdgeToggle);
   const onDrawCompleteRef    = useRef(onDrawComplete);
@@ -60,10 +64,16 @@ export default function MapView({
     const edgeSource  = edgeSourceRef.current;
     const parcelLayer = parcelLayerRef.current;
 
+    const baseLayer = new TileLayer({ source: new OSM() });
+    baseTileLayerRef.current = baseLayer;
+
     const map = new Map({
       target: containerRef.current,
+      controls: defaultControls({ zoom: false }).extend([
+        new ScaleLine({ units: 'us' }),
+      ]),
       layers: [
-        new TileLayer({ source: new OSM() }),
+        baseLayer,
         splitSectionLayerRef.current,
         parcelLayer,
         edgeLayer,
@@ -223,5 +233,17 @@ export default function MapView({
     updateSplitSections(splitSections ?? null);
   }, [splitSections]); // eslint-disable-line react-hooks/exhaustive-deps -- updateSplitSections is stable
 
-  return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      <MapControls
+        mapRef={mapRef}
+        baseTileLayerRef={baseTileLayerRef}
+        parcelLayerRef={parcelLayerRef}
+        edgeLayerRef={edgeLayerRef}
+        splitLineLayerRef={splitLineLayerRef}
+        splitSectionLayerRef={splitSectionLayerRef}
+      />
+    </div>
+  );
 }

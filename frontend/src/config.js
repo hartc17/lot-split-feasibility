@@ -59,6 +59,16 @@ export const REVIEW_TIER_CONFIG = {
   PLANNING_COMMISSION_MAJOR: { label: 'Plan. comm.', chipColor: 'yellow' },
 };
 
+// ── Base map sources ─────────────────────────────────────────────────────────
+// url: null → use ol/source/OSM; otherwise use ol/source/XYZ with this template
+
+export const BASE_MAPS = [
+  { id: 'osm',       label: 'Street',    url: null },
+  { id: 'satellite', label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' },
+  { id: 'topo',      label: 'Topo',      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}' },
+  { id: 'carto',     label: 'Light',     url: 'https://{a-c}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png' },
+];
+
 // ── Map layer visual config ───────────────────────────────────────────────────
 // Values match OpenLayers constructor argument shapes (Stroke, Fill, TextStyle)
 // so they can be spread directly. Adding a new overlay layer means adding a
