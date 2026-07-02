@@ -59,6 +59,16 @@ export const REVIEW_TIER_CONFIG = {
   PLANNING_COMMISSION_MAJOR: { label: 'Plan. comm.', chipColor: 'yellow' },
 };
 
+// ── Base map sources ─────────────────────────────────────────────────────────
+// url: null → use ol/source/OSM; otherwise use ol/source/XYZ with this template
+
+export const BASE_MAPS = [
+  { id: 'osm',       label: 'Street',    url: null },
+  { id: 'satellite', label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' },
+  { id: 'topo',      label: 'Topo',      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}' },
+  { id: 'carto',     label: 'Light',     url: 'https://{a-c}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png' },
+];
+
 // ── Map layer visual config ───────────────────────────────────────────────────
 // Values match OpenLayers constructor argument shapes (Stroke, Fill, TextStyle)
 // so they can be spread directly. Adding a new overlay layer means adding a
@@ -81,6 +91,15 @@ export const MAP_LAYER_STYLES = {
       padding:       [2, 4, 2, 4],
       offsetY:       -10,
     },
+  },
+  splitLine: {
+    color:    '#f97316',
+    width:    2.5,
+    lineDash: [8, 5],
+  },
+  splitSection: {
+    viable:    { stroke: { color: '#16a34a', width: 1.5 }, fill: { color: 'rgba(34,197,94,0.12)' } },
+    notViable: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.12)' } },
   },
 };
 
