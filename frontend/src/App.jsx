@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { AppBar, Toolbar, Typography, Box, Alert, Button, CircularProgress } from '@mui/material';
+import { AppBar, Toolbar, Typography, Box, Alert, Button, CircularProgress, Divider } from '@mui/material';
 import StopIcon from '@mui/icons-material/Stop';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import MapView from './components/MapView';
@@ -266,29 +266,17 @@ export default function App() {
             )}
 
             {parcelLoaded && (
-              <CollapsibleSection title="Zoning Rules">
-                <ZoningPanel
-                  key={activeParcelId}
-                  ref={zoningPanelRef}
-                  onSubmit={handleZoningSubmit}
-                  initialValues={activeParcel.zoningForm}
-                  onFormChange={handleZoningChange}
-                />
-              </CollapsibleSection>
-            )}
-
-            {parcelLoaded && requiresRoadFrontage && (
-              <CollapsibleSection title="Road-Facing Edge">
-                <EdgePanel
-                  edges={activeParcel.edges ?? []}
-                  selectedEdgeIndices={activeParcel.selectedEdgeIndices ?? []}
-                  onToggleEdge={handleEdgeToggle}
-                />
-              </CollapsibleSection>
-            )}
-
-            {parcelLoaded && (
-              <CollapsibleSection title="Manual Split">
+              <CollapsibleSection title="Edit">
+                {requiresRoadFrontage && (
+                  <>
+                    <EdgePanel
+                      edges={activeParcel.edges ?? []}
+                      selectedEdgeIndices={activeParcel.selectedEdgeIndices ?? []}
+                      onToggleEdge={handleEdgeToggle}
+                    />
+                    <Divider />
+                  </>
+                )}
                 <SplitPanel
                   splitLines={activeParcel.splitLines ?? []}
                   splitSections={activeParcel.splitSections ?? null}
@@ -297,6 +285,18 @@ export default function App() {
                   onToggleSplitMode={handleToggleSplitMode}
                   onRemoveSplitLine={handleSplitLineRemoved}
                   onClearSplitLines={handleSplitLinesClear}
+                />
+              </CollapsibleSection>
+            )}
+
+            {parcelLoaded && (
+              <CollapsibleSection title="Zoning Rules">
+                <ZoningPanel
+                  key={activeParcelId}
+                  ref={zoningPanelRef}
+                  onSubmit={handleZoningSubmit}
+                  initialValues={activeParcel.zoningForm}
+                  onFormChange={handleZoningChange}
                 />
               </CollapsibleSection>
             )}

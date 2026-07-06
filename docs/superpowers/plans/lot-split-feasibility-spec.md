@@ -656,6 +656,13 @@ Section 5.6/7.3 — financial quick-screen. Intentionally last; the rest of the 
 **Phase 10 — Pilot validation.**
 Run against 50–100 real parcels (any jurisdiction; users can provide their own zoning inputs). Manually audit a sample of reports for correctness.
 
+**Phase 11 — Building footprints.**
+Auto-fetch Microsoft Global ML Building Footprints for every parsed parcel.
+Wire into the engine as `existing_footprints` (already declared in §6.1 but always empty until now).
+New engine checks: split line / footprint intersection (`SPLIT_LINE_CROSSES_STRUCTURE`), existing structure setback violation after split (`EXISTING_STRUCTURE_SETBACK_VIOLATION`), lot coverage per resulting section.
+New map layer shows footprints with real-time conflict highlighting when split lines are drawn.
+Plan: `docs/superpowers/plans/2026-07-06-lot-split-phase11-building-footprints.md`.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

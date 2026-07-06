@@ -59,8 +59,12 @@ Check every doc for stale references (e.g. "Phase N — pending" after that phas
 
 - **Never commit with `--no-verify`** — if a hook fails, fix the underlying issue.
 - **Never force-push `main`**.
+- **Never commit directly to `main`** — always create a feature branch, push it, and open a PR.
+  The user will review and merge in GitHub.
 - **One logical change per commit** — don't bundle unrelated fixes. If docs updates accompany a feature, include them in the same commit.
 - **Always run `pytest` immediately before committing** — not just "it worked when I tested it."
+- **After any set of changes**: create a branch (`claude/<short-slug>`), commit, push, and open a PR with `gh pr create`.
+  Stop there — do not merge.
 
 ## FastAPI patterns
 
@@ -111,7 +115,7 @@ Four reusable components that encode the repeated visual patterns across all sid
 | `SectionLabel` | Uppercase overline heading | `sx` for spacing overrides |
 | `StatRow` | Label / value pair in a horizontal layout | `label`, `value`, optional `children` (for trailing chips) |
 | `StatusChip` | Small categorical badge | `label`, `color` (`'green' \| 'yellow' \| 'red' \| 'gray'`) |
-| `StepBox` | Panel wrapper with disabled overlay | `disabled`, `sx` |
+| `CollapsibleSection` | Sidebar section with toggle-open header | `title`, `defaultOpen` |
 
 `StatusChip` color tokens map to `CHIP_COLORS` inside `shared.jsx`. Add new semantic colors there — not inline `sx` hex values.
 
@@ -168,5 +172,7 @@ The theme is the right place for font sizes, spacing, and component defaults tha
 | 5 | ⏳ Report rendering (HTML/PDF) |
 | 6 | ✅ Web UI (OpenLayers, file upload, edge selection, results) |
 | 7 | ✅ Scoring + rule-based 0–100 score, verdict card in UI |
-| 8 | ⏳ Pilot validation |
+| 8 | ⏳ Comps / valuation layer |
 | 9 | ✅ Multi-parcel workspace (multi-file upload, multi-draw, per-parcel state, parcel list, shape editing for all parcels, collapsible sidebar, form presets + validation, docked Run button) |
+| 10 | ⏳ Pilot validation |
+| 11 | ⏳ Building footprints (Microsoft Global ML, auto-fetch, split conflict + setback checks, coverage stats) |
