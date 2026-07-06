@@ -172,5 +172,7 @@ The theme is the right place for font sizes, spacing, and component defaults tha
 | 5 | ⏳ Report rendering (HTML/PDF) |
 | 6 | ✅ Web UI (OpenLayers, file upload, edge selection, results) |
 | 7 | ✅ Scoring + rule-based 0–100 score, verdict card in UI |
-| 8 | ⏳ Pilot validation |
+| 8 | ⏳ Comps / valuation layer |
 | 9 | ✅ Multi-parcel workspace (multi-file upload, multi-draw, per-parcel state, parcel list, shape editing for all parcels, collapsible sidebar, form presets + validation, docked Run button) |
+| 10 | ⏳ Pilot validation |
+| 11 | ⏳ Building footprints (Microsoft Global ML, auto-fetch, split conflict + setback checks, coverage stats) |
