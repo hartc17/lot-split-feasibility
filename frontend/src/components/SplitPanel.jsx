@@ -138,17 +138,33 @@ export default function SplitPanel({
             />
           </Box>
 
+          {splitSections.flags.includes('SPLIT_LINE_CROSSES_STRUCTURE') && (
+            <Alert severity="error" sx={{ py: 0.5, fontSize: 11, mb: 1 }}>
+              This split line crosses an existing structure - the split is not feasible as drawn.
+            </Alert>
+          )}
+
+          {splitSections.flags.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION') && (
+            <Alert severity="warning" sx={{ py: 0.5, fontSize: 11, mb: 1 }}>
+              An existing structure is within the required side setback of the split line.
+            </Alert>
+          )}
+
           {splitSections.sections.map((s, i) => (
             <SectionCard key={i} section={s} index={i} />
           ))}
 
-          {splitSections.flags.length > 0 && (
+          {splitSections.flags.filter(
+            (f) => f !== 'SPLIT_LINE_CROSSES_STRUCTURE' && f !== 'EXISTING_STRUCTURE_SETBACK_VIOLATION'
+          ).length > 0 && (
             <Box sx={{ mt: 0.5 }}>
-              {splitSections.flags.map((f) => (
-                <Alert key={f} severity="warning" sx={{ py: 0, fontSize: 11, mb: 0.5 }}>
-                  {snakeToTitle(f)}
-                </Alert>
-              ))}
+              {splitSections.flags
+                .filter((f) => f !== 'SPLIT_LINE_CROSSES_STRUCTURE' && f !== 'EXISTING_STRUCTURE_SETBACK_VIOLATION')
+                .map((f) => (
+                  <Alert key={f} severity="warning" sx={{ py: 0, fontSize: 11, mb: 0.5 }}>
+                    {snakeToTitle(f)}
+                  </Alert>
+                ))}
             </Box>
           )}
         </Box>

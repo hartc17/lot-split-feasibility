@@ -175,4 +175,4 @@ The theme is the right place for font sizes, spacing, and component defaults tha
 | 8 | ⏳ Comps / valuation layer |
 | 9 | ✅ Multi-parcel workspace (multi-file upload, multi-draw, per-parcel state, parcel list, shape editing for all parcels, collapsible sidebar, form presets + validation, docked Run button) |
 | 10 | ⏳ Pilot validation |
-| 11 | ⏳ Building footprints (Microsoft Global ML, auto-fetch, split conflict + setback checks, coverage stats) |
+| 11 | ✅ Building footprints (Microsoft Global ML + OSM fallback, auto-fetch, split conflict + setback checks, coverage stats) |

@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+from fastapi import APIRouter, HTTPException
 from shapely.geometry import LineString, Polygon, mapping, shape
 
-from fastapi import APIRouter, HTTPException
-
 from app.api.schemas import ComputeSplitRequest, ManualSplitEvaluation, SectionInfo
-from app.engine.inputs import build_parcel_geometry_input, build_zoning_rules_input
+from app.engine.inputs import (
+    build_parcel_geometry_input,
+    build_zoning_rules_input,
+)
 from app.engine.manual_split import evaluate_manual_split
+from app.engine.types import StructureInput
 from app.parsers.geojson import parse_geojson
-from app.parsers.projection import get_utm_epsg, project_linestring_to_feet, unproject_polygon_from_feet
+from app.parsers.projection import (
+    get_utm_epsg,
+    project_linestring_to_feet,
+    unproject_polygon_from_feet,
+)
 
 router = APIRouter(tags=["split"])
 
@@ -18,6 +25,7 @@ def build_manual_split_evaluation(
     frontage_edge_indices: list[int],
     zoning_data: dict,
     split_line_dicts: list[dict],
+    existing_structures: list[StructureInput] | None = None,
 ) -> ManualSplitEvaluation:
     """Project inputs, run evaluate_manual_split, and return serialisable results.
 
@@ -35,7 +43,12 @@ def build_manual_split_evaluation(
         project_linestring_to_feet(shape(d), utm_epsg) for d in split_line_dicts
     ]
 
-    result = evaluate_manual_split(parcel_input, split_lines_ft, zoning_input)
+    result = evaluate_manual_split(
+        parcel_input,
+        split_lines_ft,
+        zoning_input,
+        existing_structures=existing_structures,
+    )
 
     sections = [
         SectionInfo(
@@ -49,6 +62,8 @@ def build_manual_split_evaluation(
             meets_min_lot_size=lot.meets_min_lot_size,
             meets_min_frontage=lot.meets_min_frontage,
             has_buildable_envelope=lot.has_buildable_envelope,
+            existing_coverage_sqft=round(lot.existing_coverage_sqft, 1),
+            existing_coverage_pct=round(lot.existing_coverage_pct, 4),
         )
         for lot in result.lots
     ]

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from shapely.geometry import LineString
+
 from app.engine.constraints import apply_constraints
 from app.engine.eligibility import check_eligibility
 from app.engine.strategies.flag_lot import run_flag_lot
@@ -7,6 +9,7 @@ from app.engine.strategies.simple_halve import run_frontage_strip
 from app.engine.types import (
     ConstraintInput,
     ConstraintSeverity,
+    LotResult,
     ParcelGeometryInput,
     RiskCategory,
     RiskFlag,
@@ -15,6 +18,74 @@ from app.engine.types import (
     SubdivisionFeasibilityResult,
     ZoningRulesInput,
 )
+
+_SETBACK_TOLERANCE_FT = 1.0  # avoid false positives from ML footprint imprecision
+
+
+def _interior_lot_lines(lots: list[LotResult]) -> list[LineString]:
+    """Find shared boundaries between adjacent lots."""
+    lines: list[LineString] = []
+    for i in range(len(lots)):
+        for j in range(i + 1, len(lots)):
+            shared = lots[i].geometry.intersection(lots[j].geometry)
+            if not shared.is_empty and hasattr(shared, "length") and shared.length > 0.5:
+                lines.append(shared)
+    return lines
+
+
+def _check_structure_checks(
+    scenarios: list[ScenarioResult],
+    existing_structures: list[StructureInput],
+    zoning: ZoningRulesInput,
+) -> None:
+    """Add per-scenario structure flags and compute coverage. Mutates scenarios in place."""
+    if not existing_structures:
+        return
+
+    footprints = [s.footprint for s in existing_structures]
+    required_side = zoning.setback_side_ft
+
+    for scenario in scenarios:
+        interior_lines = _interior_lot_lines(scenario.resulting_lots)
+
+        flagged_setback = False
+        for line in interior_lines:
+            for fp in footprints:
+                dist = fp.distance(line)
+                if dist < required_side - _SETBACK_TOLERANCE_FT:
+                    if not flagged_setback:
+                        scenario.risk_flags.append(
+                            RiskFlag(
+                                category=RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION,
+                                severity=ConstraintSeverity.SIGNIFICANT,
+                                message=(
+                                    f"An existing structure is {dist:.1f} ft from the new interior lot line "
+                                    f"(required side setback: {required_side:.0f} ft)."
+                                ),
+                            )
+                        )
+                        flagged_setback = True
+
+        for lot in scenario.resulting_lots:
+            in_lot = [fp for fp in footprints if lot.geometry.contains(fp.centroid)]
+            coverage_sqft = sum(fp.area for fp in in_lot)
+            lot.existing_coverage_sqft = coverage_sqft
+            lot.existing_coverage_pct = coverage_sqft / lot.area_sqft if lot.area_sqft > 0 else 0.0
+
+            if (
+                zoning.max_lot_coverage_pct is not None
+                and lot.existing_coverage_pct > zoning.max_lot_coverage_pct
+            ):
+                scenario.risk_flags.append(
+                    RiskFlag(
+                        category=RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM,
+                        severity=ConstraintSeverity.SIGNIFICANT,
+                        message=(
+                            f"Existing lot coverage ({lot.existing_coverage_pct:.0%}) "
+                            f"exceeds the zoning maximum ({zoning.max_lot_coverage_pct:.0%})."
+                        ),
+                    )
+                )
 
 
 def _max_theoretical_lots(parcel: ParcelGeometryInput, zoning: ZoningRulesInput) -> int:
@@ -117,6 +188,9 @@ def calculate_subdivision_scenarios(
         extra_flags: list[RiskFlag] = []
         _check_flag_lot_would_help(parcel, zoning, extra_flags)
         disqualifying_flags.extend(extra_flags)
+
+    # Step 3.5: Structure checks (setback violation + coverage)
+    _check_structure_checks(scenarios, existing_structures, zoning)
 
     # Step 4: Apply environmental constraints
     scenarios = apply_constraints(scenarios, constraints)

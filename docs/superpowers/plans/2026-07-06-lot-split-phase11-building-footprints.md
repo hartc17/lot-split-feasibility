@@ -1,6 +1,6 @@
 # Phase 11: Building Footprints
 
-**Status: Pending**
+**Status: Complete**
 
 **Goal:** Enrich every parcel analysis with automatically fetched building footprints.
 Footprints unlock three checks that are currently blind spots: whether a proposed split line crosses an existing structure, whether existing buildings violate setbacks from new lot lines, and what lot coverage looks like per resulting section.

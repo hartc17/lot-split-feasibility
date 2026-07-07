@@ -23,6 +23,8 @@ export default function MapView({
   splitMode,
   splitLines,
   splitSections,
+  footprints,
+  footprintsConflict,
   onEdgeToggle,
   onDrawComplete,
   onActivateParcel,
@@ -53,9 +55,9 @@ export default function MapView({
 
   const {
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
-    splitLineLayerRef, splitSectionLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections,
+    updateSplitLines, updateSplitSections, updateFootprints,
   } = useMapLayers(activeIdRef, selectedIdxRef);
 
   // Map lifecycle — runs once
@@ -75,6 +77,7 @@ export default function MapView({
       layers: [
         baseLayer,
         splitSectionLayerRef.current,
+        footprintLayerRef.current,
         parcelLayer,
         edgeLayer,
         splitLineLayerRef.current,
@@ -233,6 +236,11 @@ export default function MapView({
     updateSplitSections(splitSections ?? null);
   }, [splitSections]); // eslint-disable-line react-hooks/exhaustive-deps -- updateSplitSections is stable
 
+  // Sync footprint layer
+  useEffect(() => {
+    updateFootprints(footprints ?? [], footprintsConflict ?? false);
+  }, [footprints, footprintsConflict]); // eslint-disable-line react-hooks/exhaustive-deps -- updateFootprints is stable
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
@@ -243,6 +251,7 @@ export default function MapView({
         edgeLayerRef={edgeLayerRef}
         splitLineLayerRef={splitLineLayerRef}
         splitSectionLayerRef={splitSectionLayerRef}
+        footprintLayerRef={footprintLayerRef}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from shapely.geometry import shape
 
 from app.api.routes.split import build_manual_split_evaluation
 from app.api.schemas import (
@@ -11,8 +12,13 @@ from app.api.schemas import (
     SubScoreDetail,
 )
 from app.engine.calculator import calculate_subdivision_scenarios
-from app.engine.inputs import build_parcel_geometry_input, build_zoning_rules_input
+from app.engine.inputs import (
+    build_parcel_geometry_input,
+    build_zoning_rules_input,
+    project_footprints_to_feet,
+)
 from app.parsers.geojson import parse_geojson
+from app.parsers.projection import get_utm_epsg
 from app.scoring.scoring import score_result
 
 router = APIRouter(tags=["feasibility"])
@@ -40,11 +46,22 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    existing_structures = []
+    if body.existing_footprints:
+        utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
+        footprint_polys = []
+        for fp_dict in body.existing_footprints:
+            try:
+                footprint_polys.append(shape(fp_dict))
+            except Exception:
+                pass
+        existing_structures = project_footprints_to_feet(footprint_polys, utm_epsg)
+
     result = calculate_subdivision_scenarios(
         parcel=parcel_input,
         zoning=zoning_input,
         constraints=[],
-        existing_structures=[],
+        existing_structures=existing_structures,
     )
 
     fscore = score_result(result)
@@ -70,6 +87,7 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
                 body.frontage_edge_indices,
                 zoning_dict,
                 body.split_lines,
+                existing_structures=existing_structures if existing_structures else None,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

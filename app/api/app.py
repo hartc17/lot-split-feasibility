@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.routes.buildings import router as buildings_router
 from app.api.routes.feasibility import router as feasibility_router
 from app.api.routes.parse import router as parse_router
 from app.api.routes.split import router as split_router
@@ -19,6 +20,7 @@ app = FastAPI(
 app.include_router(parse_router, prefix="/v1/parse")
 app.include_router(feasibility_router, prefix="/v1/feasibility")
 app.include_router(split_router, prefix="/v1/split")
+app.include_router(buildings_router, prefix="/v1/buildings")
 
 
 @app.get("/health")

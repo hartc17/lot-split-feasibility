@@ -128,6 +128,18 @@ def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]
     if RiskCategory.EXISTING_STRUCTURE_CONFLICT in cats:
         score -= 30
         reasons.append("existing structure conflict")
+    if RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE in cats:
+        score = 0
+        reasons.append("split line bisects an existing structure")
+    if RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION in cats:
+        score -= 30
+        reasons.append("existing structure setback violation")
+    if RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM in cats:
+        score -= 15
+        reasons.append("existing coverage exceeds maximum")
+    if RiskCategory.NO_FOOTPRINT_DATA in cats:
+        score -= 5
+        reasons.append("building footprint data unavailable")
 
     score = max(0, score)
     if reasons:
