@@ -16,6 +16,7 @@ from app.engine.types import (
     ParcelGeometryInput,
     RiskCategory,
     RiskFlag,
+    StructureInput,
     ZoningRulesInput,
 )
 
@@ -68,12 +69,16 @@ def evaluate_manual_split(
     parcel: ParcelGeometryInput,
     split_lines: list[LineString],
     zoning: ZoningRulesInput,
+    existing_structures: list[StructureInput] | None = None,
 ) -> ManualSplitResult:
     """Evaluate user-defined split lines against zoning rules.
 
     split_lines must be in the same projected CRS as parcel.boundary (US survey feet).
     Returns per-lot compliance data and overall viability flags.
     """
+    structures = existing_structures or []
+    footprints = [s.footprint for s in structures]
+
     polygons: list[Polygon] = [parcel.boundary]
     for line in split_lines:
         polygons = _apply_split(polygons, line)
@@ -93,9 +98,12 @@ def evaluate_manual_split(
         depth = float(measure_frontage_width(poly, depth_dir))
         has_frontage = frontage_ft > 0.5
         meets_frontage = (
-            not zoning.requires_public_road_frontage
-            or frontage_ft >= min_road_frontage
+            not zoning.requires_public_road_frontage or frontage_ft >= min_road_frontage
         )
+        in_lot = [fp for fp in footprints if poly.contains(fp.centroid)]
+        coverage_sqft = sum(fp.area for fp in in_lot)
+        coverage_pct = coverage_sqft / area if area > 0 else 0.0
+
         lots.append(
             ManualLotResult(
                 geometry=poly,
@@ -108,10 +116,45 @@ def evaluate_manual_split(
                 meets_min_lot_size=area >= zoning.min_lot_area_sqft,
                 meets_min_frontage=meets_frontage,
                 has_buildable_envelope=has_buildable_envelope(poly, zoning, []),
+                existing_coverage_sqft=coverage_sqft,
+                existing_coverage_pct=coverage_pct,
             )
         )
 
+    _SETBACK_TOLERANCE_FT = 1.0
+
     flags: list[RiskFlag] = []
+    has_crossing = False
+    has_proximity = False
+
+    for split_line in split_lines:
+        for fp in footprints:
+            if split_line.intersects(fp):
+                has_crossing = True
+            elif not has_proximity:
+                dist = fp.distance(split_line)
+                if dist < zoning.setback_side_ft - _SETBACK_TOLERANCE_FT:
+                    has_proximity = True
+
+    if has_crossing:
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE,
+                severity=ConstraintSeverity.BLOCKING,
+                message="A split line passes through an existing structure.",
+            )
+        )
+    if has_proximity and not has_crossing:
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION,
+                severity=ConstraintSeverity.SIGNIFICANT,
+                message=(
+                    f"An existing structure is within the required {zoning.setback_side_ft:.0f} ft "
+                    "side setback of the split line."
+                ),
+            )
+        )
     if any(not lot.meets_min_lot_size for lot in lots):
         flags.append(
             RiskFlag(

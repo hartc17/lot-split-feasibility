@@ -184,6 +184,7 @@ const LAYER_LABELS = {
   edges:         'Road Edges',
   splitLines:    'Split Lines',
   splitSections: 'Sections',
+  footprints:    'Buildings',
 };
 
 function LayerList({ layerVisible, onToggle }) {
@@ -227,10 +228,11 @@ export default function MapControls({
   edgeLayerRef,
   splitLineLayerRef,
   splitSectionLayerRef,
+  footprintLayerRef,
 }) {
   const [baseMapId, setBaseMapId]       = useState('osm');
   const [layerVisible, setLayerVisible] = useState({
-    parcels: true, edges: true, splitLines: true, splitSections: true,
+    parcels: true, edges: true, splitLines: true, splitSections: true, footprints: true,
   });
   const [popover, setPopover] = useState({ panel: null, anchor: null });
 
@@ -254,9 +256,10 @@ export default function MapControls({
       edges:         edgeLayerRef,
       splitLines:    splitLineLayerRef,
       splitSections: splitSectionLayerRef,
+      footprints:    footprintLayerRef,
     };
     refs[key]?.current?.setVisible(visible);
-  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef]);
+  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef, footprintLayerRef]);
 
   const openPanel = (panel) => (e) =>
     setPopover((prev) =>

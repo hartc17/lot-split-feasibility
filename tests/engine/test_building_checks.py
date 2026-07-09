@@ -1,0 +1,257 @@
+"""Tests for Phase 11 building footprint checks in the engine."""
+
+import pytest
+from shapely.geometry import LineString, Polygon
+
+from app.engine.calculator import calculate_subdivision_scenarios
+from app.engine.manual_split import evaluate_manual_split
+from app.engine.types import (
+    ConstraintSeverity,
+    ParcelGeometryInput,
+    RiskCategory,
+    StructureInput,
+    ZoningRulesInput,
+)
+
+
+def _rect(width: float, depth: float) -> Polygon:
+    return Polygon([(0, 0), (width, 0), (width, depth), (0, depth)])
+
+
+def _frontage(width: float) -> LineString:
+    return LineString([(0, 0), (width, 0)])
+
+
+def _base_zoning(**overrides) -> ZoningRulesInput:
+    defaults = dict(
+        min_lot_area_sqft=5000,
+        min_lot_width_ft=40,
+        setback_front_ft=20,
+        setback_side_ft=5,
+        setback_rear_ft=20,
+        requires_public_road_frontage=True,
+        allows_flag_lots=False,
+        minor_subdivision_threshold=4,
+        min_road_frontage_ft=40,
+    )
+    defaults.update(overrides)
+    return ZoningRulesInput(**defaults)
+
+
+def _parcel(width: float = 80, depth: float = 125) -> ParcelGeometryInput:
+    return ParcelGeometryInput(
+        boundary=_rect(width, depth),
+        frontage_edge=_frontage(width),
+        zoning_district_code="R-1",
+    )
+
+
+def _structure(x0: float, y0: float, x1: float, y1: float) -> StructureInput:
+    return StructureInput(footprint=Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
+
+
+# ── Check A: split line crosses structure ──────────────────────────────────────
+
+
+def test_split_line_crosses_structure_raises_blocking_flag():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    # House spans x=20..60 across y=40..80 - the split line will bisect it
+    structure = _structure(20, 40, 60, 80)
+    # Vertical split at x=40 passes through the house
+    split_line = LineString([(40, 0), (40, 125)])
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE in categories
+    blocking = [f for f in result.flags if f.category == RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE]
+    assert blocking[0].severity == ConstraintSeverity.BLOCKING
+
+
+def test_split_line_misses_structure_no_flag():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    # House on the left side x=5..35, split at x=60 clears it
+    structure = _structure(5, 40, 35, 80)
+    split_line = LineString([(60, 0), (60, 125)])
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE not in categories
+
+
+def test_split_line_no_structures_no_flag():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    split_line = LineString([(40, 0), (40, 125)])
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE not in categories
+
+
+# ── Check B: setback violation (manual split proximity) ────────────────────────
+
+
+def test_manual_split_setback_violation_structure_too_close():
+    # Structure at x=5..38, split line at x=41 — distance = 3ft < 5ft-1ft=4ft → flag fires.
+    # The split line does NOT cross the structure (it's to the right at x=41).
+    parcel = _parcel(width=100, depth=125)  # wide enough that no eligibility gate fires
+    zoning = _base_zoning(setback_side_ft=5)
+    structure = _structure(5, 30, 38, 90)  # right edge at x=38
+    split_line = LineString([(41, 0), (41, 125)])  # distance from structure = 3ft
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION in categories
+    flag = next(
+        f for f in result.flags if f.category == RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION
+    )
+    assert flag.severity == ConstraintSeverity.SIGNIFICANT
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE not in categories
+
+
+def test_manual_split_setback_satisfied_no_violation():
+    # Structure at x=5..30, split line at x=41 — distance = 11ft >> 5ft → no flag.
+    parcel = _parcel(width=100, depth=125)
+    zoning = _base_zoning(setback_side_ft=5)
+    structure = _structure(5, 30, 30, 90)
+    split_line = LineString([(41, 0), (41, 125)])
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION not in categories
+
+
+def test_manual_split_crossing_takes_priority_over_proximity():
+    # When the line crosses the structure, SPLIT_LINE_CROSSES_STRUCTURE fires, not setback.
+    parcel = _parcel()
+    zoning = _base_zoning(setback_side_ft=5)
+    structure = _structure(20, 40, 60, 80)
+    split_line = LineString([(40, 0), (40, 125)])  # crosses the structure
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    categories = {f.category for f in result.flags}
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE in categories
+    assert RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION not in categories
+
+
+def test_no_structures_no_setback_flag():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [])
+    all_flags = list(result.disqualifying_flags)
+    for s in result.scenarios:
+        all_flags.extend(s.risk_flags)
+    categories = {f.category for f in all_flags}
+    assert RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION not in categories
+
+
+# ── Check C: lot coverage ──────────────────────────────────────────────────────
+
+
+def test_existing_coverage_exceeds_maximum_flag():
+    # Parcel 80x125 = 10,000 sqft. Structure 30x30 = 900 sqft in left lot (5000 sqft).
+    # Coverage = 900/5000 = 18%. Max = 15%.
+    parcel = _parcel()
+    zoning = _base_zoning(max_lot_coverage_pct=0.15)
+    # Structure at x=5..35, y=30..60 - centroid at x=20 (in left lot after x=40 split)
+    structure = _structure(5, 30, 35, 60)
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [structure])
+
+    all_flags = list(result.disqualifying_flags)
+    for s in result.scenarios:
+        all_flags.extend(s.risk_flags)
+    categories = {f.category for f in all_flags}
+
+    assert RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM in categories
+    flag = next(
+        f for f in all_flags if f.category == RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM
+    )
+    assert flag.severity == ConstraintSeverity.SIGNIFICANT
+
+
+def test_coverage_under_maximum_no_flag():
+    # Same structure but max_lot_coverage_pct = 0.25 (25%) - 18% is fine
+    parcel = _parcel()
+    zoning = _base_zoning(max_lot_coverage_pct=0.25)
+    structure = _structure(5, 30, 35, 60)
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [structure])
+
+    all_flags = list(result.disqualifying_flags)
+    for s in result.scenarios:
+        all_flags.extend(s.risk_flags)
+    categories = {f.category for f in all_flags}
+
+    assert RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM not in categories
+
+
+def test_no_max_coverage_pct_no_coverage_flag():
+    # max_lot_coverage_pct = None means not checked
+    parcel = _parcel()
+    zoning = _base_zoning()  # no max_lot_coverage_pct
+    # Large structure covering half the left lot
+    structure = _structure(0, 0, 40, 125)
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [structure])
+
+    all_flags = list(result.disqualifying_flags)
+    for s in result.scenarios:
+        all_flags.extend(s.risk_flags)
+    categories = {f.category for f in all_flags}
+
+    assert RiskCategory.EXISTING_COVERAGE_EXCEEDS_MAXIMUM not in categories
+
+
+def test_coverage_fields_populated_on_lot_results():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    # Structure at x=5..35, y=30..60 in left lot; centroid at x=20
+    structure = _structure(5, 30, 35, 60)
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [structure])
+
+    assert result.scenarios, "Expected at least one scenario"
+    scenario = result.scenarios[0]
+    total_coverage = sum(lot.existing_coverage_sqft for lot in scenario.resulting_lots)
+    assert total_coverage == pytest.approx(structure.footprint.area, rel=0.01)
+
+
+def test_coverage_fields_zero_with_no_structures():
+    parcel = _parcel()
+    zoning = _base_zoning()
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [])
+
+    assert result.scenarios
+    for lot in result.scenarios[0].resulting_lots:
+        assert lot.existing_coverage_sqft == 0.0
+        assert lot.existing_coverage_pct == 0.0
+
+
+# ── Manual split coverage ──────────────────────────────────────────────────────
+
+
+def test_manual_split_coverage_computed_per_lot():
+    parcel = _parcel()
+    zoning = _base_zoning()
+    # Structure in left lot (centroid at x=20)
+    structure = _structure(5, 30, 35, 60)
+    split_line = LineString([(40, 0), (40, 125)])
+
+    result = evaluate_manual_split(parcel, [split_line], zoning, existing_structures=[structure])
+
+    assert len(result.lots) == 2
+    left_lot = min(result.lots, key=lambda lot: lot.geometry.centroid.x)
+    right_lot = max(result.lots, key=lambda lot: lot.geometry.centroid.x)
+
+    assert left_lot.existing_coverage_sqft == pytest.approx(structure.footprint.area, rel=0.01)
+    assert right_lot.existing_coverage_sqft == pytest.approx(0.0, abs=1.0)

@@ -14,6 +14,8 @@ class SectionInfo(BaseModel):
     meets_min_lot_size: bool
     meets_min_frontage: bool
     has_buildable_envelope: bool
+    existing_coverage_sqft: float = 0.0
+    existing_coverage_pct: float = 0.0
 
 
 class ManualSplitEvaluation(BaseModel):
@@ -33,11 +35,14 @@ class ZoningRulesRequest(BaseModel):
     allows_flag_lots: bool = False
     flag_lot_min_access_strip_ft: float = Field(default=20.0, gt=0)
     minor_subdivision_threshold: int = Field(default=4, gt=0)
+    max_lot_coverage_pct: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class ComputeSplitRequest(BaseModel):
     geometry: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
-    split_lines: list[dict] = Field(..., min_length=1, description="GeoJSON LineStrings to split along")
+    split_lines: list[dict] = Field(
+        ..., min_length=1, description="GeoJSON LineStrings to split along"
+    )
     frontage_edge_indices: list[int] = Field(default_factory=list)
     zoning: ZoningRulesRequest
 
@@ -49,6 +54,23 @@ class ComputeSplitRequest(BaseModel):
         return self
 
 
+class BuildingsRequest(BaseModel):
+    polygon: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
+
+    @model_validator(mode="after")
+    def geometry_must_be_polygon(self) -> BuildingsRequest:
+        t = self.polygon.get("type")
+        if t not in ("Polygon", "MultiPolygon"):
+            raise ValueError(f"polygon.type must be Polygon or MultiPolygon, got {t!r}")
+        return self
+
+
+class BuildingsResponse(BaseModel):
+    footprints: list[dict]  # GeoJSON Polygons, EPSG:4326, clipped to parcel
+    source: str
+    data_gap: bool
+
+
 class FeasibilityRequest(BaseModel):
     geometry: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
     frontage_edge_indices: list[int] = Field(
@@ -57,6 +79,9 @@ class FeasibilityRequest(BaseModel):
     zoning: ZoningRulesRequest
     split_lines: list[dict] | None = Field(
         default=None, description="Optional GeoJSON LineStrings for manual split evaluation"
+    )
+    existing_footprints: list[dict] | None = Field(
+        default=None, description="GeoJSON Polygons of existing building footprints (EPSG:4326)"
     )
 
     @model_validator(mode="after")

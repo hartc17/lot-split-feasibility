@@ -42,6 +42,10 @@ class RiskCategory(StrEnum):
     REQUIRES_REZONE = "REQUIRES_REZONE"
     REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED = "REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED"
     EXISTING_STRUCTURE_CONFLICT = "EXISTING_STRUCTURE_CONFLICT"
+    SPLIT_LINE_CROSSES_STRUCTURE = "SPLIT_LINE_CROSSES_STRUCTURE"
+    EXISTING_STRUCTURE_SETBACK_VIOLATION = "EXISTING_STRUCTURE_SETBACK_VIOLATION"
+    EXISTING_COVERAGE_EXCEEDS_MAXIMUM = "EXISTING_COVERAGE_EXCEEDS_MAXIMUM"
+    NO_FOOTPRINT_DATA = "NO_FOOTPRINT_DATA"
     FLOOD_ZONE_EXPOSURE = "FLOOD_ZONE_EXPOSURE"
     WETLAND_EXPOSURE = "WETLAND_EXPOSURE"
     STEEP_SLOPE = "STEEP_SLOPE"
@@ -91,6 +95,7 @@ class ZoningRulesInput:
     max_density_units_per_acre: float | None = None
     min_road_frontage_ft: int | None = None  # if None, defaults to min_lot_width_ft
     flag_lot_min_access_strip_ft: int | None = None
+    max_lot_coverage_pct: float | None = None  # 0.0–1.0; None = not checked
 
 
 @dataclass
@@ -123,6 +128,8 @@ class LotResult:
     meets_min_lot_size: bool
     meets_min_frontage: bool
     has_buildable_envelope: bool
+    existing_coverage_sqft: float = 0.0
+    existing_coverage_pct: float = 0.0
 
 
 @dataclass
@@ -137,6 +144,8 @@ class ManualLotResult:
     meets_min_lot_size: bool
     meets_min_frontage: bool
     has_buildable_envelope: bool
+    existing_coverage_sqft: float = 0.0
+    existing_coverage_pct: float = 0.0
 
 
 @dataclass

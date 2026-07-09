@@ -101,6 +101,10 @@ export const MAP_LAYER_STYLES = {
     viable:    { stroke: { color: '#16a34a', width: 1.5 }, fill: { color: 'rgba(34,197,94,0.12)' } },
     notViable: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.12)' } },
   },
+  footprint: {
+    normal:   { stroke: { color: '#78716c', width: 1 }, fill: { color: 'rgba(120,113,108,0.28)' } },
+    conflict: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.35)' } },
+  },
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

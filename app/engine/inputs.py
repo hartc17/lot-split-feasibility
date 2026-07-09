@@ -1,6 +1,6 @@
 from shapely.geometry import LineString, Polygon
 
-from app.engine.types import ParcelGeometryInput, ZoningRulesInput
+from app.engine.types import ParcelGeometryInput, StructureInput, ZoningRulesInput
 from app.parsers.projection import project_to_feet
 
 
@@ -48,6 +48,28 @@ def build_parcel_geometry_input(
     )
 
 
+def project_footprints_to_feet(
+    footprints_4326: list[Polygon],
+    utm_epsg: str,
+) -> list[StructureInput]:
+    """Project WGS84 footprint polygons to the given UTM zone (in feet)."""
+    from pyproj import Transformer
+    from shapely.ops import transform
+
+    _M_TO_FT = 3.28083989501
+    to_utm = Transformer.from_crs("EPSG:4326", utm_epsg, always_xy=True)
+
+    result: list[StructureInput] = []
+    for poly in footprints_4326:
+        poly_m = transform(to_utm.transform, poly)
+        exterior_ft = [(x * _M_TO_FT, y * _M_TO_FT) for x, y in poly_m.exterior.coords]
+        interiors_ft = [
+            [(x * _M_TO_FT, y * _M_TO_FT) for x, y in ring.coords] for ring in poly_m.interiors
+        ]
+        result.append(StructureInput(footprint=Polygon(exterior_ft, interiors_ft)))
+    return result
+
+
 def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
     """Construct ZoningRulesInput from a user-submitted dict.
     Raises ValueError if required fields are missing or non-positive."""
@@ -77,4 +99,5 @@ def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
         allows_flag_lots=bool(data.get("allows_flag_lots", False)),
         minor_subdivision_threshold=int(data["minor_subdivision_threshold"]),
         flag_lot_min_access_strip_ft=data.get("flag_lot_min_access_strip_ft"),
+        max_lot_coverage_pct=data.get("max_lot_coverage_pct"),
     )

@@ -11,7 +11,7 @@ import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import { CollapsibleSection } from './components/shared';
 import { useParcels } from './hooks/useParcels';
-import { parseFile, parseGeojson, runFeasibility, computeSplit } from './api';
+import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
 
 export default function App() {
   const { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId } =
@@ -31,28 +31,44 @@ export default function App() {
     }
   }, [activeParcel?.results]);
 
+  const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
+    update(id, { footprintsLoading: true });
+    try {
+      const data = await fetchBuildings(polygon4326);
+      update(id, {
+        footprints: data.footprints,
+        footprintsLoading: false,
+        footprintsDataGap: data.data_gap,
+      });
+    } catch {
+      update(id, { footprintsLoading: false, footprintsDataGap: true });
+    }
+  }, [update]);
+
   const handleUploadFiles = useCallback(async (files) => {
     setApiError(null);
     await Promise.all(Array.from(files).map(async (file) => {
       try {
         const data = await parseFile(file);
-        add('upload', file.name, data.polygon, data.edges);
+        const id = add('upload', file.name, data.polygon, data.edges);
+        _fetchAndStoreBuildings(id, data.polygon);
       } catch (err) {
         setApiError(`${file.name}: ${err.message}`);
       }
     }));
-  }, [add]);
+  }, [add, _fetchAndStoreBuildings]);
 
   const handleDrawComplete = useCallback(async (geojson) => {
     setApiError(null);
     try {
       const data = await parseGeojson(geojson);
       drawCountRef.current += 1;
-      add('draw', `Drawn parcel ${drawCountRef.current}`, data.polygon, data.edges);
+      const id = add('draw', `Drawn parcel ${drawCountRef.current}`, data.polygon, data.edges);
+      _fetchAndStoreBuildings(id, data.polygon);
     } catch (err) {
       setApiError(err.message);
     }
-  }, [add]);
+  }, [add, _fetchAndStoreBuildings]);
 
   const handleEdgeToggle = useCallback((index) => {
     if (!activeParcelId) return;
@@ -76,11 +92,13 @@ export default function App() {
     setApiError(null);
     try {
       const splitLineGeoms = (activeParcel.splitLines ?? []).map((l) => l.geometry4326);
+      const footprints = (activeParcel.footprints ?? []).length ? activeParcel.footprints : null;
       const data = await runFeasibility(
         activeParcel.polygon4326,
         activeParcel.selectedEdgeIndices,
         zoningData,
         splitLineGeoms.length ? splitLineGeoms : null,
+        footprints,
       );
       update(activeParcelId, { results: data, loading: false });
     } catch (err) {
@@ -101,11 +119,14 @@ export default function App() {
         results:             null,
         splitLines:          [],
         splitSections:       null,
+        footprints:          [],
+        footprintsDataGap:   false,
       });
+      _fetchAndStoreBuildings(activeParcelId, data.polygon);
     } catch (err) {
       setApiError(err.message);
     }
-  }, [activeParcelId, update]);
+  }, [activeParcelId, update, _fetchAndStoreBuildings]);
 
   const handleActivateParcel = useCallback((id) => {
     setActiveParcelId(id);
@@ -211,6 +232,10 @@ export default function App() {
             splitMode={splitMode}
             splitLines={activeParcel?.splitLines ?? []}
             splitSections={activeParcel?.splitSections ?? null}
+            footprints={activeParcel?.footprints ?? []}
+            footprintsConflict={
+              activeParcel?.splitSections?.flags?.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false
+            }
             onEdgeToggle={handleEdgeToggle}
             onDrawComplete={handleDrawComplete}
             onActivateParcel={handleActivateParcel}

@@ -25,6 +25,7 @@ flowchart TB
     subgraph API["app/api/"]
         PARSE["/v1/parse/*\nReturns polygon + labeled edges\n(user picks road side)"]
         FEAS["/v1/feasibility POST\nRuns engine, returns result"]
+        BLDG["/v1/buildings POST\nFetches footprints for a parcel"]
         HEALTH["/health"]
     end
 
@@ -52,6 +53,12 @@ flowchart TB
         G --> STRAT
     end
 
+    subgraph Buildings["app/adapters/buildings.py"]
+        MSBF["Microsoft Global ML\nBuilding Footprints\n(quadkey tiles, no auth)"]
+        OVER["OSM Overpass\n(fallback)"]
+        MSBF -->|fail| OVER
+    end
+
     subgraph OptionalAPN["Optional: APN lookup path (app/adapters/)"]
         ARC["ArcGISParcelAdapter\nGeneric — any ArcGIS county"]
         NORM["normalizer.py\nGeoJSON → area_sqft, centroid"]
@@ -73,6 +80,9 @@ flowchart TB
 
     Parsers --> PARSE
     PARSE --> FEAS
+    PARSE --> BLDG
+    BLDG --> Buildings
+    Buildings --> FEAS
     FORM --> FEAS
 
     FEAS --> BPG

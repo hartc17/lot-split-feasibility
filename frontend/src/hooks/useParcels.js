@@ -31,6 +31,9 @@ export function useParcels(defaultZoningForm) {
         splitLines: [],         // [{id, geometry4326}] WGS84 GeoJSON LineStrings
         splitSections: null,    // ManualSplitEvaluation | null
         splitSectionsLoading: false,
+        footprints: [],         // GeoJSON Polygon[] WGS84 building footprints
+        footprintsLoading: false,
+        footprintsDataGap: false,
       },
     ]);
     setActiveParcelId(id);

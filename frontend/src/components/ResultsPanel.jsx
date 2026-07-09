@@ -115,6 +115,7 @@ function ScenariosTable({ scenarios }) {
 }
 
 function ManualSplitResults({ manualSplit }) {
+  const hasSetbackIssue = manualSplit.flags?.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION');
   return (
     <Box sx={{ mt: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
@@ -126,15 +127,27 @@ function ManualSplitResults({ manualSplit }) {
       </Box>
       {manualSplit.sections.map((s, i) => {
         const viable = s.meets_min_lot_size && s.meets_min_frontage && s.has_buildable_envelope;
+        const hasCoverage = s.existing_coverage_sqft > 0;
         return (
-          <StatRow
-            key={i}
-            label={`Section ${i + 1}`}
-            value={`${s.area_sqft.toLocaleString(undefined, { maximumFractionDigits: 0 })} sqft`}
-            sx={{ borderBottom: i < manualSplit.sections.length - 1 ? '1px solid #f8fafc' : 'none' }}
-          >
-            <StatusChip label={viable ? 'OK' : 'Issues'} color={viable ? 'green' : 'red'} />
-          </StatRow>
+          <Box key={i}>
+            <StatRow
+              label={`Section ${i + 1}`}
+              value={`${s.area_sqft.toLocaleString(undefined, { maximumFractionDigits: 0 })} sqft`}
+              sx={{ borderBottom: 'none' }}
+            >
+              <StatusChip label={viable ? 'OK' : 'Issues'} color={viable ? 'green' : 'red'} />
+              {hasSetbackIssue && (
+                <StatusChip label="Setback" color="red" />
+              )}
+            </StatRow>
+            {hasCoverage && (
+              <StatRow
+                label="Existing coverage"
+                value={`${(s.existing_coverage_pct * 100).toFixed(1)}%`}
+                sx={{ borderBottom: i < manualSplit.sections.length - 1 ? '1px solid #f8fafc' : 'none', py: 0.25 }}
+              />
+            )}
+          </Box>
         );
       })}
     </Box>

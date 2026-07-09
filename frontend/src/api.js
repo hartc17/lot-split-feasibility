@@ -46,7 +46,17 @@ export async function parseGeojson(geojson) {
   );
 }
 
-export async function runFeasibility(geometry, frontageEdgeIndices, zoning, splitLines = null) {
+export async function fetchBuildings(polygon4326) {
+  return handleResponse(
+    await fetch('/v1/buildings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ polygon: polygon4326 }),
+    }),
+  );
+}
+
+export async function runFeasibility(geometry, frontageEdgeIndices, zoning, splitLines = null, footprints = null) {
   return handleResponse(
     await fetch('/v1/feasibility', {
       method: 'POST',
@@ -56,6 +66,7 @@ export async function runFeasibility(geometry, frontageEdgeIndices, zoning, spli
         frontage_edge_indices: frontageEdgeIndices,
         zoning,
         ...(splitLines?.length ? { split_lines: splitLines } : {}),
+        ...(footprints?.length ? { existing_footprints: footprints } : {}),
       }),
     }),
   );

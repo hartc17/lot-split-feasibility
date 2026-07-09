@@ -87,31 +87,51 @@ function buildSplitSectionLayer(source) {
   });
 }
 
+function buildFootprintLayer(source, conflictRef) {
+  return new VectorLayer({
+    source,
+    style: () => {
+      const cfg = conflictRef.current ? S.footprint.conflict : S.footprint.normal;
+      return new Style({
+        stroke: new Stroke(cfg.stroke),
+        fill:   new Fill(cfg.fill),
+      });
+    },
+    zIndex: 3,
+  });
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useMapLayers(activeIdRef, selectedIdxRef) {
-  const parcelSourceRef       = useRef(null);
-  const edgeSourceRef         = useRef(null);
-  const parcelLayerRef        = useRef(null);
-  const edgeLayerRef          = useRef(null);
-  const splitLineSourceRef    = useRef(null);
-  const splitLineLayerRef     = useRef(null);
-  const splitSectionSourceRef = useRef(null);
-  const splitSectionLayerRef  = useRef(null);
+  const parcelSourceRef        = useRef(null);
+  const edgeSourceRef          = useRef(null);
+  const parcelLayerRef         = useRef(null);
+  const edgeLayerRef           = useRef(null);
+  const splitLineSourceRef     = useRef(null);
+  const splitLineLayerRef      = useRef(null);
+  const splitSectionSourceRef  = useRef(null);
+  const splitSectionLayerRef   = useRef(null);
+  const footprintSourceRef     = useRef(null);
+  const footprintLayerRef      = useRef(null);
+  const footprintConflictRef   = useRef(false);
 
   if (parcelSourceRef.current === null) {
     const parcelSource       = new VectorSource();
     const edgeSource         = new VectorSource();
     const splitLineSource    = new VectorSource();
     const splitSectionSource = new VectorSource();
+    const footprintSource    = new VectorSource();
     parcelSourceRef.current       = parcelSource;
     edgeSourceRef.current         = edgeSource;
     splitLineSourceRef.current    = splitLineSource;
     splitSectionSourceRef.current = splitSectionSource;
+    footprintSourceRef.current    = footprintSource;
     parcelLayerRef.current        = buildParcelLayer(parcelSource, activeIdRef);
     edgeLayerRef.current          = buildEdgeLayer(edgeSource, selectedIdxRef);
     splitLineLayerRef.current     = buildSplitLineLayer(splitLineSource);
     splitSectionLayerRef.current  = buildSplitSectionLayer(splitSectionSource);
+    footprintLayerRef.current     = buildFootprintLayer(footprintSource, footprintConflictRef);
   }
 
   const addParcelToMap = useCallback((id, polygon4326) => {
@@ -180,10 +200,24 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     });
   }, []);
 
+  const updateFootprints = useCallback((footprints, conflict = false) => {
+    const source = footprintSourceRef.current;
+    source.clear();
+    footprintConflictRef.current = conflict;
+    footprints.forEach((fp, i) => {
+      const feature = _fmt.readFeature(fp, {
+        dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857',
+      });
+      feature.set('footprintIndex', i);
+      source.addFeature(feature);
+    });
+    footprintLayerRef.current?.changed();
+  }, []);
+
   return {
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
-    splitLineLayerRef, splitSectionLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections,
+    updateSplitLines, updateSplitSections, updateFootprints,
   };
 }
