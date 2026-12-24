@@ -93,3 +93,11 @@ def test_parse_shapefile_corrupt_contents_raises():
             archive.writestr(f"parcel{ext}", b"garbage")
     with pytest.raises(ValueError, match="could not be read"):
         parse_shapefile_zip(buffer.getvalue())
+
+
+def test_parse_shapefile_zip_that_expands_too_much_raises(tmp_path):
+    buffer = io.BytesIO(zipped_shapefile(tmp_path, _PARCEL))
+    with zipfile.ZipFile(buffer, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("padding.bin", b"0" * 21_000_000)
+    with pytest.raises(ValueError, match="too large"):
+        parse_shapefile_zip(buffer.getvalue())

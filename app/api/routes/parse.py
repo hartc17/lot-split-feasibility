@@ -13,7 +13,7 @@ router = APIRouter(tags=["parse"])
 
 
 @router.post("/geojson", response_model=ParseResponse)
-async def parse_geojson_endpoint(body: dict) -> ParseResponse:
+def parse_geojson_endpoint(body: dict) -> ParseResponse:
     try:
         polygon_4326 = parse_geojson(body)
     except ValueError as exc:
@@ -22,8 +22,8 @@ async def parse_geojson_endpoint(body: dict) -> ParseResponse:
 
 
 @router.post("/kml", response_model=ParseResponse)
-async def parse_kml_endpoint(file: UploadFile = File(...)) -> ParseResponse:
-    kml_bytes = await file.read()
+def parse_kml_endpoint(file: UploadFile = File(...)) -> ParseResponse:
+    kml_bytes = file.file.read()
     try:
         polygon_4326 = parse_kml(kml_bytes)
     except ValueError as exc:
@@ -32,8 +32,8 @@ async def parse_kml_endpoint(file: UploadFile = File(...)) -> ParseResponse:
 
 
 @router.post("/shapefile", response_model=ParseResponse)
-async def parse_shapefile_endpoint(file: UploadFile = File(...)) -> ParseResponse:
-    zip_bytes = await file.read()
+def parse_shapefile_endpoint(file: UploadFile = File(...)) -> ParseResponse:
+    zip_bytes = file.file.read()
     try:
         polygon_4326 = parse_shapefile_zip(zip_bytes)
     except ValueError as exc:
