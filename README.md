@@ -48,6 +48,17 @@ uvicorn app.api.app:app --reload
 # Open http://localhost:8000  (serves the production build of the UI)
 ```
 
+Choose **Try a sample** in the app to load a real parcel with its road edge and zoning rules filled in.
+
+**With Docker** instead of Python:
+
+```bash
+docker build -t lot-split .
+docker run -p 8000:8000 lot-split
+```
+
+The image installs the exact versions in `uv.lock`. After changing a dependency, run `uv lock`.
+
 **Frontend dev** (hot reload, proxies `/v1` to `:8000`):
 
 ```bash
@@ -123,6 +134,9 @@ Response:
 ```
 
 The frontend uses the `edges` list to render each edge with its length, letting the user click the road-facing side before submitting.
+
+Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across.
+[Decision 4](docs/decisions/0004-limit-request-and-parcel-size.md) explains why.
 
 ### Other endpoints
 
@@ -263,6 +277,7 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 10 | Done | [Validation log](docs/validation.md): expected answers for 18 real parcels, failures included |
 | 11 | Done | Building footprints |
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
+| 13 | In progress | Live demo: sample parcel, size limits and Docker image are done; hosting is not set up |
 | 4 | Next | Shareable report links |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

@@ -687,6 +687,11 @@ A floodway is taken out of each lot's buildable area, and a split is dropped onl
 This replaces the earlier rule that dropped a split when half of a lot was blocked.
 High-risk zones add a warning and cost 40 buildability points, and moderate-risk zones cost 10.
 
+**Phase 13 — Live demo.**
+Done: a one-click sample parcel, limits on request and parcel size, and a Docker image that CI builds and starts.
+Not done: choosing a host and putting the app online.
+The app used about 270 MB of memory with one building tile loaded. It keeps up to two, so plan for 1 GB.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

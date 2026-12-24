@@ -11,6 +11,7 @@ import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import { CollapsibleSection } from './components/shared';
 import { useParcels } from './hooks/useParcels';
+import { SAMPLE } from './sample';
 import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
 
 const NO_LOTS = [];
@@ -73,6 +74,20 @@ export default function App() {
       const data = await parseGeojson(geojson);
       drawCountRef.current += 1;
       const id = add('draw', `Drawn parcel ${drawCountRef.current}`, data.polygon, data.edges);
+      _fetchAndStoreBuildings(id, data.polygon);
+    } catch (err) {
+      setApiError(err.message);
+    }
+  }, [add, _fetchAndStoreBuildings]);
+
+  const handleLoadSample = useCallback(async () => {
+    setApiError(null);
+    try {
+      const data = await parseGeojson(SAMPLE.geojson);
+      const id = add('sample', SAMPLE.label, data.polygon, data.edges, {
+        selectedEdgeIndices: SAMPLE.roadEdges,
+        zoningForm: SAMPLE.zoning,
+      });
       _fetchAndStoreBuildings(id, data.polygon);
     } catch (err) {
       setApiError(err.message);
@@ -292,6 +307,7 @@ export default function App() {
                 parcelCount={parcels.length}
                 onUploadFiles={handleUploadFiles}
                 onStartDraw={() => { setDrawMode(true); setSplitMode(false); }}
+                onLoadSample={handleLoadSample}
                 onClearAll={handleClearAll}
               />
             </CollapsibleSection>

@@ -10,6 +10,8 @@ from shapely.ops import transform
 
 from app.parsers.parcel_polygon import single_parcel
 
+_MAX_UNZIPPED_BYTES = 20_000_000
+
 
 def parse_shapefile_zip(zip_bytes: bytes) -> Polygon:
     """Read the one parcel in a zipped shapefile, converted from its own CRS to WGS84."""
@@ -30,6 +32,8 @@ def parse_shapefile_zip(zip_bytes: bytes) -> Polygon:
 def _find_shapefile(zip_bytes: bytes) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
+            if sum(info.file_size for info in archive.infolist()) > _MAX_UNZIPPED_BYTES:
+                raise ValueError("The unzipped shapefile is too large. Upload one parcel per file.")
             # macOS adds a "__MACOSX/._name.shp" twin that is not a shapefile.
             names = [n for n in archive.namelist() if not n.startswith("__MACOSX/")]
     except zipfile.BadZipFile as exc:

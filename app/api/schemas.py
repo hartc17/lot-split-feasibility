@@ -28,9 +28,9 @@ class ZoningRulesRequest(BaseModel):
     district_code: str = ""
     min_lot_area_sqft: float = Field(..., gt=0)
     min_lot_width_ft: float = Field(..., gt=0)
-    setback_front_ft: float = Field(..., gt=0)
-    setback_side_ft: float = Field(..., gt=0)
-    setback_rear_ft: float = Field(..., gt=0)
+    setback_front_ft: float = Field(..., ge=0)
+    setback_side_ft: float = Field(..., ge=0)
+    setback_rear_ft: float = Field(..., ge=0)
     requires_public_road_frontage: bool = True
     allows_flag_lots: bool = False
     flag_lot_min_access_strip_ft: float = Field(default=20.0, gt=0)
@@ -41,7 +41,7 @@ class ZoningRulesRequest(BaseModel):
 class ComputeSplitRequest(BaseModel):
     geometry: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
     split_lines: list[dict] = Field(
-        ..., min_length=1, description="GeoJSON LineStrings to split along"
+        ..., min_length=1, max_length=20, description="GeoJSON LineStrings to split along"
     )
     frontage_edge_indices: list[int] = Field(default_factory=list)
     zoning: ZoningRulesRequest
@@ -78,10 +78,14 @@ class FeasibilityRequest(BaseModel):
     )
     zoning: ZoningRulesRequest
     split_lines: list[dict] | None = Field(
-        default=None, description="Optional GeoJSON LineStrings for manual split evaluation"
+        default=None,
+        max_length=20,
+        description="Optional GeoJSON LineStrings for manual split evaluation",
     )
     existing_footprints: list[dict] | None = Field(
-        default=None, description="GeoJSON Polygons of existing building footprints (EPSG:4326)"
+        default=None,
+        max_length=200,
+        description="GeoJSON Polygons of existing building footprints (EPSG:4326)",
     )
 
     @model_validator(mode="after")

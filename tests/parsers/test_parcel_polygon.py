@@ -51,3 +51,8 @@ def test_single_parcel_self_crossing_raises():
 def test_single_parcel_projected_coordinates_raises():
     with pytest.raises(ValueError, match="longitude and latitude"):
         single_parcel([box(2_300_000, 13_900_000, 2_300_200, 13_900_200)])
+
+
+def test_single_parcel_too_wide_to_be_a_parcel_raises():
+    with pytest.raises(ValueError, match="too large"):
+        single_parcel([box(-98.5, 29.5, -97.5, 30.5)])

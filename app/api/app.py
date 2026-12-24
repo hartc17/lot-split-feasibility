@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.limits import RequestSizeLimit
 from app.api.routes.buildings import router as buildings_router
 from app.api.routes.feasibility import router as feasibility_router
 from app.api.routes.parse import router as parse_router
@@ -16,6 +17,7 @@ app = FastAPI(
     version="0.3.0",
     description="Determine whether a residential parcel can be subdivided and how many lots it yields.",
 )
+app.add_middleware(RequestSizeLimit)
 
 app.include_router(parse_router, prefix="/v1/parse")
 app.include_router(feasibility_router, prefix="/v1/feasibility")

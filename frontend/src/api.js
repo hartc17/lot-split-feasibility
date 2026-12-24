@@ -1,7 +1,15 @@
+import { snakeToTitle } from './config';
+
+// Invalid form values come back as a list with one entry per field.
+function errorMessage(detail) {
+  if (!Array.isArray(detail)) return detail;
+  return detail.map((e) => `${snakeToTitle(String(e.loc.at(-1)))}: ${e.msg}`).join('. ');
+}
+
 async function handleResponse(res) {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || res.statusText);
+    throw new Error(errorMessage(err.detail) || res.statusText);
   }
   return res.json();
 }

@@ -69,7 +69,7 @@ def project_footprints_to_feet(
 
 def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
     """Construct ZoningRulesInput from a user-submitted dict.
-    Raises ValueError if required fields are missing or non-positive."""
+    Raises ValueError if required fields are missing or out of range. Setbacks may be zero."""
     required = [
         "min_lot_area_sqft",
         "min_lot_width_ft",
@@ -82,9 +82,12 @@ def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
     if missing:
         raise ValueError(f"Missing required zoning fields: {missing}")
 
-    non_positive = [k for k in required if data.get(k, 0) <= 0]
+    non_positive = [k for k in required if data[k] <= 0 and not k.startswith("setback_")]
     if non_positive:
         raise ValueError(f"Zoning fields must be positive: {non_positive}")
+    negative = [k for k in required if data[k] < 0]
+    if negative:
+        raise ValueError(f"Zoning fields must not be negative: {negative}")
 
     return ZoningRulesInput(
         min_lot_area_sqft=float(data["min_lot_area_sqft"]),

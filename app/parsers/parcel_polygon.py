@@ -2,10 +2,13 @@
 
 from collections.abc import Iterable, Iterator
 
-from shapely import force_2d
+from shapely import count_coordinates, force_2d
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.validation import explain_validity
+
+_MAX_POINTS = 1_000
+_MAX_SPAN_DEG = 0.1  # about 10 km
 
 
 def single_parcel(geometries: Iterable[BaseGeometry]) -> Polygon:
@@ -25,6 +28,12 @@ def single_parcel(geometries: Iterable[BaseGeometry]) -> Polygon:
     min_lon, min_lat, max_lon, max_lat = parcel.bounds
     if not (-180 <= min_lon and max_lon <= 180 and -90 <= min_lat and max_lat <= 90):
         raise ValueError("Coordinates must be longitude and latitude (WGS84).")
+    if max_lon - min_lon > _MAX_SPAN_DEG or max_lat - min_lat > _MAX_SPAN_DEG:
+        raise ValueError("The shape is too large to be a single parcel.")
+    if count_coordinates(parcel) > _MAX_POINTS:
+        raise ValueError(
+            f"The parcel boundary has more than {_MAX_POINTS:,} points. Simplify it and try again."
+        )
     if not parcel.is_valid:
         problem = explain_validity(parcel)
         if problem.startswith("Self-intersection"):
