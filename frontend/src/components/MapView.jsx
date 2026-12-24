@@ -90,8 +90,11 @@ export default function MapView({
     });
     mapRef.current = map;
 
+    // While drawing, clicks place points and must not also select edges or parcels.
+    const isDrawing = () => drawInteractionRef.current !== null || splitDrawInterRef.current !== null;
+
     map.on('pointermove', (evt) => {
-      const hit = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
+      const hit = !isDrawing() && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
       edgeSource.getFeatures().forEach((f) => f.set('hovered', f === hit, true));
@@ -100,6 +103,7 @@ export default function MapView({
     });
 
     map.on('click', (evt) => {
+      if (isDrawing()) return;
       const edgeFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
@@ -110,11 +114,7 @@ export default function MapView({
       const parcelFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === parcelLayer,
       });
-      if (parcelFeature) {
-        onActivateParcelRef.current(parcelFeature.get('parcelId'));
-      } else if (!drawInteractionRef.current) {
-        onActivateParcelRef.current(null);
-      }
+      onActivateParcelRef.current(parcelFeature?.get('parcelId') ?? null);
     });
 
     return () => map.setTarget(null);
@@ -215,7 +215,7 @@ export default function MapView({
 
     if (splitMode) {
       if (splitDrawInterRef.current) return;
-      const interaction = new Draw({ source: new VectorSource(), type: 'LineString' });
+      const interaction = new Draw({ source: new VectorSource(), type: 'LineString', maxPoints: 2 });
       interaction.on('drawend', (evt) => {
         const geom = evt.feature.getGeometry().clone().transform('EPSG:3857', 'EPSG:4326');
         onSplitLineAddedRef.current({ type: 'LineString', coordinates: geom.getCoordinates() });
