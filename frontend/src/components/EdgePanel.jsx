@@ -1,75 +1,66 @@
-import { Box, Typography, List, ListItemButton, ListItemText } from '@mui/material';
-import TouchAppIcon from '@mui/icons-material/TouchApp';
-import { StatusChip } from './shared';
+import { useState } from 'react';
+import { Box, Button, List, ListItemButton, Typography } from '@mui/material';
+import { formatFeet } from '../config';
 
-const MIN_DISPLAY_FT = 1;
+const SHORT_EDGE_FT = 10;
 
 export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) {
-  const visibleEdges = edges.filter((e) => e.length_ft >= MIN_DISPLAY_FT);
-  const totalFt = edges
-    .filter((e) => selectedEdgeIndices.includes(e.index))
-    .reduce((sum, e) => sum + e.length_ft, 0);
+  const [showShort, setShowShort] = useState(false);
+
+  const isSelected = (e) => selectedEdgeIndices.includes(e.index);
+  const isShort    = (e) => e.length_ft < SHORT_EDGE_FT && !isSelected(e);
+  const shortCount = edges.filter(isShort).length;
+  // A parcel made only of short edges, such as a circle, still needs something to pick.
+  const showAll    = showShort || shortCount === edges.length;
+  const visible    = showAll ? edges : edges.filter((e) => !isShort(e));
+  const totalFt    = edges.filter(isSelected).reduce((sum, e) => sum + e.length_ft, 0);
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 1 }}>
-        Click one or more contiguous edges on the map or in the list below.
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+        Click the side that faces the road, on the map or below. If the road side has several
+        pieces, pick them all.
       </Typography>
 
-      {selectedEdgeIndices.length > 0 && (
-        <Typography variant="caption" sx={{ color: '#15803d', display: 'block', mb: 1, fontWeight: 600 }}>
-          {selectedEdgeIndices.length} edge{selectedEdgeIndices.length > 1 ? 's' : ''} selected
-          &nbsp;·&nbsp;{totalFt.toLocaleString(undefined, { maximumFractionDigits: 0 })} ft total
+      <List dense disablePadding sx={{ maxHeight: 176, overflowY: 'auto' }}>
+        {visible.map((edge) => {
+          const selected = isSelected(edge);
+          return (
+            <ListItemButton
+              key={edge.index}
+              selected={selected}
+              aria-pressed={selected}
+              onClick={() => onToggleEdge(edge.index)}
+              sx={{
+                justifyContent: 'space-between',
+                borderRadius: 1,
+                py: 0.5,
+                px: 1,
+                mb: 0.25,
+                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: '#dcfce7', color: '#166534' },
+              }}
+            >
+              <Typography variant="caption" fontWeight={selected ? 600 : 400}>
+                Edge {edge.index + 1}
+              </Typography>
+              <Typography variant="caption" fontWeight={selected ? 600 : 400}>
+                {edge.length_ft < 1 ? 'under 1 ft' : formatFeet(edge.length_ft)}
+              </Typography>
+            </ListItemButton>
+          );
+        })}
+      </List>
+
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5, minHeight: 30 }}>
+        <Typography variant="caption" fontWeight={600} sx={{ px: 1 }}>
+          {selectedEdgeIndices.length > 0 && `${formatFeet(totalFt)} on the road`}
         </Typography>
-      )}
-
-      {visibleEdges.length > 0 && (
-        <List dense disablePadding sx={{ maxHeight: 180, overflowY: 'auto' }}>
-          {visibleEdges.map(({ index, length_ft }) => {
-            const selected = selectedEdgeIndices.includes(index);
-            return (
-              <ListItemButton
-                key={index}
-                selected={selected}
-                onClick={() => onToggleEdge(index)}
-                sx={{
-                  borderRadius: 1,
-                  border: '1px solid',
-                  borderColor: selected ? '#16a34a' : '#e2e8f0',
-                  mb: 0.5,
-                  bgcolor: selected ? '#f0fdf4' : 'transparent',
-                  '&.Mui-selected': { bgcolor: '#f0fdf4' },
-                  '&.Mui-selected:hover': { bgcolor: '#dcfce7' },
-                }}
-              >
-                <ListItemText
-                  primary={
-                    <Typography
-                      variant="caption"
-                      fontWeight={selected ? 600 : 400}
-                      color={selected ? '#15803d' : 'inherit'}
-                    >
-                      Edge {index}
-                    </Typography>
-                  }
-                />
-                <StatusChip
-                  label={`${length_ft.toLocaleString(undefined, { maximumFractionDigits: 0 })} ft`}
-                  color={selected ? 'green' : 'gray'}
-                  sx={{ height: 20 }}
-                />
-              </ListItemButton>
-            );
-          })}
-        </List>
-      )}
-
-      {visibleEdges.length === 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#94a3b8' }}>
-          <TouchAppIcon sx={{ fontSize: 16 }} />
-          <Typography variant="caption">No edges yet.</Typography>
-        </Box>
-      )}
+        {shortCount > 0 && shortCount < edges.length && (
+          <Button onClick={() => setShowShort((s) => !s)}>
+            {showShort ? 'Hide' : 'Show'} {shortCount} under {SHORT_EDGE_FT} ft
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 }

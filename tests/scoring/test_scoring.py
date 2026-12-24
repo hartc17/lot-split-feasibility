@@ -128,7 +128,7 @@ def test_zoning_no_scenarios_returns_ten():
 def test_zoning_clean_scenario_returns_100():
     score, exp = _zoning_score(_result(scenarios=[_scenario()]))
     assert score == 100
-    assert "as-of-right" in exp
+    assert "no variance" in exp
 
 
 def test_zoning_variance_deducts_30():

@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import {
   Box, TextField, Typography, ToggleButtonGroup, ToggleButton,
-  IconButton, FormControlLabel, Checkbox, List, ListItem,
+  IconButton, FormControlLabel, Checkbox, List, ListItemButton,
   Popover, Tooltip, Divider,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -10,9 +10,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import { fromLonLat } from 'ol/proj';
-import OSM from 'ol/source/OSM';
-import XYZ from 'ol/source/XYZ';
 import { BASE_MAPS } from '../config';
+import { showBaseMap } from '../baseMaps';
+import { SectionLabel } from './shared';
 
 function ToolButton({ icon, active, onClick, tooltip }) {
   return (
@@ -25,12 +25,12 @@ function ToolButton({ icon, active, onClick, tooltip }) {
           borderRadius: 1,
           bgcolor: active ? '#eff6ff' : '#fff',
           border: '1px solid',
-          borderColor: active ? '#3b82f6' : '#e2e8f0',
-          color: active ? '#2563eb' : '#475569',
+          borderColor: active ? 'primary.main' : 'divider',
+          color: active ? 'primary.main' : 'text.secondary',
           boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
           '&:hover': {
             bgcolor: active ? '#dbeafe' : '#f8fafc',
-            borderColor: active ? '#2563eb' : '#94a3b8',
+            borderColor: active ? 'primary.main' : 'text.secondary',
           },
         }}
       >
@@ -51,7 +51,8 @@ function ZoomWidget({ mapRef }) {
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        border: '1px solid #e2e8f0',
+        border: '1px solid',
+        borderColor: 'divider',
         borderRadius: 1,
         overflow: 'hidden',
         bgcolor: '#fff',
@@ -62,7 +63,7 @@ function ZoomWidget({ mapRef }) {
         <IconButton
           size="small"
           onClick={() => zoom(1)}
-          sx={{ width: 36, height: 36, borderRadius: 0, color: '#475569', '&:hover': { bgcolor: '#f8fafc' } }}
+          sx={{ width: 36, height: 36, borderRadius: 0, color: 'text.secondary', '&:hover': { bgcolor: '#f8fafc' } }}
         >
           <AddIcon sx={{ fontSize: 16 }} />
         </IconButton>
@@ -72,7 +73,7 @@ function ZoomWidget({ mapRef }) {
         <IconButton
           size="small"
           onClick={() => zoom(-1)}
-          sx={{ width: 36, height: 36, borderRadius: 0, color: '#475569', '&:hover': { bgcolor: '#f8fafc' } }}
+          sx={{ width: 36, height: 36, borderRadius: 0, color: 'text.secondary', '&:hover': { bgcolor: '#f8fafc' } }}
         >
           <RemoveIcon sx={{ fontSize: 16 }} />
         </IconButton>
@@ -84,28 +85,30 @@ function ZoomWidget({ mapRef }) {
 function Geocoder({ onFlyTo, onClose }) {
   const [query, setQuery]     = useState('');
   const [results, setResults] = useState([]);
-  const debounceRef           = useRef(null);
+  const [status, setStatus]   = useState(null);
   const abortRef              = useRef(null);
 
-  const search = useCallback(async (q) => {
-    if (abortRef.current) abortRef.current.abort();
-    if (!q.trim()) { setResults([]); return; }
-    abortRef.current = new AbortController();
+  // Searches only on submit, because Nominatim's usage policy forbids autocomplete.
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setResults([]);
+    setStatus('Searching…');
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`,
-        { signal: abortRef.current.signal },
+        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`,
+        { signal: controller.signal },
       );
+      if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       setResults(data);
-    } catch { /* aborted or network error */ }
-  }, []);
-
-  const handleChange = (e) => {
-    const val = e.target.value;
-    setQuery(val);
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(val), 400);
+      setStatus(data.length ? null : 'No places found.');
+    } catch {
+      if (!controller.signal.aborted) setStatus('Search is not available right now.');
+    }
   };
 
   const handleSelect = (item) => {
@@ -116,31 +119,29 @@ function Geocoder({ onFlyTo, onClose }) {
   };
 
   return (
-    <Box sx={{ width: 240 }}>
+    <Box component="form" onSubmit={handleSubmit} sx={{ width: 260 }}>
       <TextField
         size="small"
-        placeholder="Search location…"
+        placeholder="Address or place, then Enter"
+        inputProps={{ 'aria-label': 'Address or place' }}
         value={query}
-        onChange={handleChange}
+        onChange={(e) => setQuery(e.target.value)}
         autoFocus
-        InputProps={{ startAdornment: <SearchIcon sx={{ fontSize: 16, color: '#94a3b8', mr: 0.5 }} /> }}
-        sx={{ '& .MuiInputBase-root': { fontSize: 12 } }}
+        InputProps={{ startAdornment: <SearchIcon sx={{ fontSize: 16, color: 'text.secondary', mr: 0.5 }} /> }}
         fullWidth
       />
+      {status && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>{status}</Typography>
+      )}
       {results.length > 0 && (
-        <Box sx={{ mt: 0.5, border: '1px solid #e2e8f0', borderRadius: 1, overflow: 'hidden' }}>
+        <Box sx={{ mt: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
           <List dense disablePadding>
             {results.map((r) => (
-              <ListItem
-                key={r.place_id}
-                button
-                onClick={() => handleSelect(r)}
-                sx={{ py: 0.5, cursor: 'pointer', '&:hover': { bgcolor: '#f1f5f9' } }}
-              >
+              <ListItemButton key={r.place_id} onClick={() => handleSelect(r)} sx={{ py: 0.5 }}>
                 <Typography variant="caption" sx={{ lineHeight: 1.4 }}>
                   {r.display_name}
                 </Typography>
-              </ListItem>
+              </ListItemButton>
             ))}
           </List>
         </Box>
@@ -164,12 +165,12 @@ function BaseMapPicker({ value, onChange }) {
           key={bm.id}
           value={bm.id}
           sx={{
-            fontSize: 11,
+            fontSize: 12,
             px: 1.5,
             py: 0.5,
             textTransform: 'none',
             justifyContent: 'flex-start',
-            '&.Mui-selected': { bgcolor: '#2563eb', color: '#fff', '&:hover': { bgcolor: '#1d4ed8' } },
+            '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
           }}
         >
           {bm.label}
@@ -181,12 +182,12 @@ function BaseMapPicker({ value, onChange }) {
 
 const LAYER_LABELS = {
   parcels:       'Parcels',
-  edges:         'Road Edges',
-  splitLines:    'Split Lines',
-  splitSections: 'Sections',
-  proposedLots:  'Suggested Lots',
+  edges:         'Parcel edges',
+  splitLines:    'Your split lines',
+  splitSections: 'Your split pieces',
+  proposedLots:  'Suggested lots',
   footprints:    'Buildings',
-  floodZones:    'Flood Zones',
+  floodZones:    'Flood zones',
 };
 
 function LayerList({ layerVisible, onToggle }) {
@@ -211,18 +212,6 @@ function LayerList({ layerVisible, onToggle }) {
   );
 }
 
-function PopoverLabel({ children }) {
-  return (
-    <Typography
-      variant="caption"
-      fontWeight={700}
-      sx={{ color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', mb: 1 }}
-    >
-      {children}
-    </Typography>
-  );
-}
-
 export default function MapControls({
   mapRef,
   baseTileLayerRef,
@@ -234,7 +223,7 @@ export default function MapControls({
   floodZoneLayerRef,
   footprintLayerRef,
 }) {
-  const [baseMapId, setBaseMapId]       = useState('osm');
+  const [baseMapId, setBaseMapId]       = useState(BASE_MAPS[0].id);
   const [layerVisible, setLayerVisible] = useState({
     parcels: true, edges: true, splitLines: true, splitSections: true, proposedLots: true, footprints: true,
     floodZones: true,
@@ -249,9 +238,7 @@ export default function MapControls({
     setBaseMapId(id);
     const bm = BASE_MAPS.find((b) => b.id === id);
     if (!bm || !baseTileLayerRef.current) return;
-    baseTileLayerRef.current.setSource(
-      bm.url ? new XYZ({ url: bm.url, crossOrigin: 'anonymous' }) : new OSM(),
-    );
+    showBaseMap(baseTileLayerRef.current, bm);
   }, [baseTileLayerRef]);
 
   const handleLayerToggle = useCallback((key, visible) => {
@@ -293,7 +280,7 @@ export default function MapControls({
         icon={<SearchIcon sx={{ fontSize: 18 }} />}
         active={popover.panel === 'search'}
         onClick={openPanel('search')}
-        tooltip="Search location"
+        tooltip="Find a place"
       />
 
       <ZoomWidget mapRef={mapRef} />
@@ -327,13 +314,13 @@ export default function MapControls({
           )}
           {popover.panel === 'basemap' && (
             <>
-              <PopoverLabel>Base Map</PopoverLabel>
+              <SectionLabel>Base map</SectionLabel>
               <BaseMapPicker value={baseMapId} onChange={handleBaseMapChange} />
             </>
           )}
           {popover.panel === 'layers' && (
             <>
-              <PopoverLabel>Layers</PopoverLabel>
+              <SectionLabel>Layers</SectionLabel>
               <LayerList layerVisible={layerVisible} onToggle={handleLayerToggle} />
             </>
           )}

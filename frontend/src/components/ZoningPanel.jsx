@@ -1,133 +1,132 @@
 import { useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import {
   Box, Typography, TextField, Checkbox, FormControlLabel,
-  Grid, Autocomplete,
+  Grid, Autocomplete, InputAdornment,
 } from '@mui/material';
+import { SectionLabel } from './shared';
 
 // ── Field schema ───────────────────────────────────────────────────────────────
 
+const positive = (v) => {
+  if (v === '') return 'Required';
+  return parseFloat(v) > 0 ? null : 'Must be above 0';
+};
+const zeroOrMore = (v) => {
+  if (v === '') return 'Required';
+  return parseFloat(v) >= 0 ? null : 'Must be 0 or more';
+};
+
 const FIELDS = [
   {
-    key:     'district_code',
-    label:   'District code (optional)',
-    type:    'text',
-    xs:      12,
-    default: '',
-  },
-  {
     key:      'min_lot_area_sqft',
-    label:    'Min lot area (sqft)',
+    group:    'Smallest lot allowed',
+    label:    'Area',
+    unit:     'sq ft',
     type:     'number',
-    xs:       12,
+    xs:       6,
     required: true,
     default:  '',
     presets:  [5000, 6000, 7500, 8000, 10000, 12000],
-    validate: (v) => {
-      if (v === '') return 'Required';
-      if (isNaN(parseFloat(v)) || parseFloat(v) <= 0) return 'Must be greater than 0';
-      return null;
-    },
+    validate: positive,
   },
   {
     key:      'min_lot_width_ft',
-    label:    'Min lot width (ft)',
+    group:    'Smallest lot allowed',
+    label:    'Width',
+    unit:     'ft',
     type:     'number',
     xs:       6,
     required: true,
     default:  '',
     presets:  [40, 50, 60, 70, 80],
-    validate: (v) => {
-      if (v === '') return 'Required';
-      if (isNaN(parseFloat(v)) || parseFloat(v) <= 0) return 'Must be greater than 0';
-      return null;
-    },
-  },
-  {
-    key:      'minor_subdivision_threshold',
-    label:    'Minor subdiv. threshold',
-    type:     'number',
-    xs:       6,
-    default:  '4',
-    integer:  true,
-    presets:  [2, 3, 4, 5],
-    validate: (v) => {
-      if (v === '') return null;
-      const n = parseInt(v, 10);
-      if (isNaN(n) || n < 2) return 'Must be at least 2';
-      return null;
-    },
+    validate: positive,
   },
   {
     key:      'setback_front_ft',
-    label:    'Front setback (ft)',
+    group:    'Setbacks',
+    label:    'Front',
+    unit:     'ft',
     type:     'number',
     xs:       4,
     required: true,
     default:  '',
     presets:  [15, 20, 25],
-    validate: (v) => {
-      if (v === '') return 'Required';
-      if (isNaN(parseFloat(v)) || parseFloat(v) < 0) return 'Must be ≥ 0';
-      return null;
-    },
+    validate: zeroOrMore,
   },
   {
     key:      'setback_side_ft',
-    label:    'Side setback (ft)',
+    group:    'Setbacks',
+    label:    'Side',
+    unit:     'ft',
     type:     'number',
     xs:       4,
     required: true,
     default:  '',
     presets:  [3, 5, 10],
-    validate: (v) => {
-      if (v === '') return 'Required';
-      if (isNaN(parseFloat(v)) || parseFloat(v) < 0) return 'Must be ≥ 0';
-      return null;
-    },
+    validate: zeroOrMore,
   },
   {
     key:      'setback_rear_ft',
-    label:    'Rear setback (ft)',
+    group:    'Setbacks',
+    label:    'Rear',
+    unit:     'ft',
     type:     'number',
     xs:       4,
     required: true,
     default:  '',
     presets:  [15, 20, 25],
-    validate: (v) => {
-      if (v === '') return 'Required';
-      if (isNaN(parseFloat(v)) || parseFloat(v) < 0) return 'Must be ≥ 0';
-      return null;
-    },
+    validate: zeroOrMore,
+  },
+  {
+    key:      'minor_subdivision_threshold',
+    group:    'Other rules',
+    label:    'Most lots staff can approve without a hearing',
+    type:     'number',
+    xs:       12,
+    default:  '4',
+    integer:  true,
+    presets:  [2, 3, 4, 5],
+    validate: (v) => (v === '' || parseInt(v, 10) >= 2 ? null : 'Must be at least 2'),
+  },
+  {
+    key:     'district_code',
+    group:   'Other rules',
+    label:   'Zoning district (optional)',
+    type:    'text',
+    xs:      12,
+    default: '',
+  },
+  {
+    key:     'requires_public_road_frontage',
+    group:   'Other rules',
+    label:   'Every lot must touch a public road',
+    type:    'checkbox',
+    xs:      12,
+    default: true,
   },
   {
     key:     'allows_flag_lots',
-    label:   'Allows flag lots',
+    group:   'Other rules',
+    label:   'Flag lots are allowed',
     type:    'checkbox',
     xs:      12,
     default: false,
   },
   {
     key:      'flag_lot_min_access_strip_ft',
-    label:    'Flag lot access strip (ft)',
+    group:    'Other rules',
+    label:    'Flag lot driveway width',
+    unit:     'ft',
     type:     'number',
     xs:       12,
     default:  '20',
     show:     (form) => form.allows_flag_lots,
     presets:  [15, 20, 30],
-    validate: (v) => {
-      if (v === '') return null;
-      if (isNaN(parseFloat(v)) || parseFloat(v) < 0) return 'Must be ≥ 0';
-      return null;
-    },
-  },
-  {
-    key:     'requires_public_road_frontage',
-    label:   'Requires public road frontage',
-    type:    'checkbox',
-    xs:      12,
-    default: true,
+    validate: (v) => (v === '' ? null : zeroOrMore(v)),
   },
 ];
+
+const GROUPS = [...new Set(FIELDS.map((f) => f.group))];
 
 // eslint-disable-next-line react-refresh/only-export-components -- ZONING_DEFAULTS is derived from FIELDS defined in this file; moving it out would split the schema
 export const ZONING_DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.default]));
@@ -188,59 +187,78 @@ const ZoningPanel = forwardRef(function ZoningPanel({
 
   useImperativeHandle(ref, () => ({ submit: handleSubmit }), [handleSubmit]);
 
-  const visibleFields = FIELDS.filter((f) => !f.show || f.show(form));
+  const renderField = (field) => {
+    const fieldError = touched.has(field.key) ? (errors[field.key] ?? null) : null;
+
+    if (field.type === 'checkbox') {
+      return (
+        <FormControlLabel
+          sx={{ my: -0.5 }}
+          control={<Checkbox checked={form[field.key]} onChange={set(field.key)} size="small" />}
+          label={<Typography variant="body2">{field.label}</Typography>}
+        />
+      );
+    }
+
+    const common = {
+      label: field.label,
+      error: !!fieldError,
+      helperText: fieldError,
+      required: !!field.required,
+    };
+    if (!field.presets) {
+      return (
+        <TextField
+          {...common}
+          type={field.type}
+          value={form[field.key]}
+          onChange={set(field.key)}
+          onBlur={() => touch(field.key)}
+          fullWidth
+        />
+      );
+    }
+    return (
+      <Autocomplete
+        freeSolo
+        disableClearable
+        size="small"
+        options={field.presets.map(String)}
+        filterOptions={(options) => options}
+        inputValue={String(form[field.key] ?? '')}
+        onInputChange={(_, val) => setVal(field.key, val)}
+        onBlur={() => touch(field.key)}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            {...common}
+            inputProps={{ ...params.inputProps, inputMode: 'decimal' }}
+            InputProps={{
+              ...params.InputProps,
+              endAdornment: field.unit && (
+                <InputAdornment position="end" disableTypography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {field.unit}
+                </InputAdornment>
+              ),
+            }}
+          />
+        )}
+      />
+    );
+  };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Grid container spacing={1}>
-        {visibleFields.map((field) => {
-          const fieldError = touched.has(field.key) ? (errors[field.key] ?? null) : null;
-
-          return (
-            <Grid item xs={field.xs} key={field.key}>
-              {field.type === 'checkbox' ? (
-                <FormControlLabel
-                  control={
-                    <Checkbox checked={form[field.key]} onChange={set(field.key)} size="small" />
-                  }
-                  label={<Typography variant="caption">{field.label}</Typography>}
-                />
-              ) : field.presets ? (
-                <Autocomplete
-                  freeSolo
-                  disableClearable
-                  size="small"
-                  options={field.presets.map(String)}
-                  inputValue={String(form[field.key] ?? '')}
-                  onInputChange={(_, val) => setVal(field.key, val)}
-                  onBlur={() => touch(field.key)}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label={field.label}
-                      error={!!fieldError}
-                      helperText={fieldError}
-                      required={!!field.required}
-                    />
-                  )}
-                />
-              ) : (
-                <TextField
-                  label={field.label}
-                  type={field.type}
-                  value={form[field.key]}
-                  onChange={set(field.key)}
-                  onBlur={() => touch(field.key)}
-                  error={!!fieldError}
-                  helperText={fieldError}
-                  fullWidth
-                  required={!!field.required}
-                />
-              )}
-            </Grid>
-          );
-        })}
-      </Grid>
+    <Box>
+      {GROUPS.map((group) => (
+        <Box key={group} sx={{ '& + &': { mt: 2 } }}>
+          <SectionLabel sx={{ mb: 1, color: 'text.secondary' }}>{group}</SectionLabel>
+          <Grid container spacing={1.25}>
+            {FIELDS.filter((f) => f.group === group && (!f.show || f.show(form))).map((field) => (
+              <Grid item xs={field.xs} key={field.key}>{renderField(field)}</Grid>
+            ))}
+          </Grid>
+        </Box>
+      ))}
     </Box>
   );
 });

@@ -103,7 +103,7 @@ def _check_flag_lot_would_help(
                     f"This parcel's frontage ({frontage:.0f} ft) is too narrow for a "
                     f"side-by-side split (requires {2 * zoning.min_lot_width_ft:.0f} ft). "
                     "A flag lot arrangement could provide access to a rear lot, but flag "
-                    "lots are not permitted in this zoning district as-of-right."
+                    "lots are not allowed by the zoning rules you entered."
                 ),
             )
         )

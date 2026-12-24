@@ -44,10 +44,10 @@ def check_eligibility(
                 category=RiskCategory.ZONING_AREA_SHORTFALL,
                 severity=ConstraintSeverity.BLOCKING,
                 message=(
-                    f"A 2-lot split requires at least {required_area:,.0f} sqft "
-                    f"(2 × {zoning.min_lot_area_sqft:,.0f} sqft minimum lot size). "
-                    f"This parcel is {parcel_area:,.0f} sqft, "
-                    f"{required_area - parcel_area:,.0f} sqft short. "
+                    f"A 2-lot split requires at least {required_area:,.0f} sq ft "
+                    f"(2 × {zoning.min_lot_area_sqft:,.0f} sq ft minimum lot size). "
+                    f"This parcel is {parcel_area:,.0f} sq ft, "
+                    f"{required_area - parcel_area:,.0f} sq ft short. "
                     "A variance would be required for any subdivision."
                 ),
             )

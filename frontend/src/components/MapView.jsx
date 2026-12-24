@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 import Map from 'ol/Map';
 import View from 'ol/View';
+import { getCenter } from 'ol/extent';
 import TileLayer from 'ol/layer/Tile';
 import VectorSource from 'ol/source/Vector';
-import OSM from 'ol/source/OSM';
-import { fromLonLat } from 'ol/proj';
+import { transformExtent } from 'ol/proj';
 import Draw from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import Collection from 'ol/Collection';
@@ -12,6 +12,10 @@ import { defaults as defaultControls } from 'ol/control';
 import ScaleLine from 'ol/control/ScaleLine';
 import { useMapLayers } from '../hooks/useMapLayers';
 import MapControls from './MapControls';
+import { BASE_MAPS } from '../config';
+import { showBaseMap } from '../baseMaps';
+
+const CONTINENTAL_US = transformExtent([-125, 24.5, -66.5, 49.5], 'EPSG:4326', 'EPSG:3857');
 
 export default function MapView({
   parcels,
@@ -68,7 +72,8 @@ export default function MapView({
     const edgeSource  = edgeSourceRef.current;
     const parcelLayer = parcelLayerRef.current;
 
-    const baseLayer = new TileLayer({ source: new OSM() });
+    const baseLayer = new TileLayer();
+    showBaseMap(baseLayer, BASE_MAPS[0]);
     baseTileLayerRef.current = baseLayer;
 
     const map = new Map({
@@ -86,8 +91,9 @@ export default function MapView({
         edgeLayer,
         splitLineLayerRef.current,
       ],
-      view: new View({ center: fromLonLat([-98, 38]), zoom: 4 }),
+      view: new View({ center: getCenter(CONTINENTAL_US), zoom: 4 }),
     });
+    map.getView().fit(CONTINENTAL_US, { size: map.getSize() });
     mapRef.current = map;
 
     // While drawing, clicks place points and must not also select edges or parcels.
@@ -153,7 +159,7 @@ export default function MapView({
     const activeFeature = activeParcelId ? parcelFeaturesRef.current[activeParcelId] : null;
     if (activeFeature && mapRef.current) {
       mapRef.current.getView().fit(activeFeature.getGeometry().getExtent(), {
-        padding: [60, 60, 60, 60], duration: 300, maxZoom: 19,
+        padding: [60, 60, 60, 60], duration: 300, maxZoom: 19.5,
       });
     }
   }, [activeParcelId]); // eslint-disable-line react-hooks/exhaustive-deps
