@@ -66,7 +66,8 @@ export async function runFeasibility(geometry, frontageEdgeIndices, zoning, spli
         frontage_edge_indices: frontageEdgeIndices,
         zoning,
         ...(splitLines?.length ? { split_lines: splitLines } : {}),
-        ...(footprints?.length ? { existing_footprints: footprints } : {}),
+        // An empty list means "checked, none found"; omitting it means "not checked".
+        ...(footprints ? { existing_footprints: footprints } : {}),
       }),
     }),
   );

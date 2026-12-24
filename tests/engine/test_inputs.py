@@ -149,6 +149,11 @@ def test_build_zoning_rules_input_returns_correct_type():
     assert isinstance(result, ZoningRulesInput)
 
 
+def test_build_zoning_rules_input_keeps_fractional_setback():
+    result = build_zoning_rules_input({**_ZONING_DICT, "setback_side_ft": 7.5})
+    assert result.setback_side_ft == 7.5
+
+
 def test_build_zoning_rules_input_missing_field_raises():
     bad = {k: v for k, v in _ZONING_DICT.items() if k != "min_lot_area_sqft"}
     with pytest.raises(ValueError, match="Missing required"):

@@ -23,6 +23,7 @@ export default function MapView({
   splitMode,
   splitLines,
   splitSections,
+  proposedLots,
   footprints,
   footprintsConflict,
   onEdgeToggle,
@@ -55,9 +56,9 @@ export default function MapView({
 
   const {
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
-    splitLineLayerRef, splitSectionLayerRef, footprintLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections, updateFootprints,
+    updateSplitLines, updateSplitSections, updateProposedLots, updateFootprints,
   } = useMapLayers(activeIdRef, selectedIdxRef);
 
   // Map lifecycle — runs once
@@ -79,6 +80,7 @@ export default function MapView({
         splitSectionLayerRef.current,
         footprintLayerRef.current,
         parcelLayer,
+        proposedLotLayerRef.current,
         edgeLayer,
         splitLineLayerRef.current,
       ],
@@ -236,6 +238,11 @@ export default function MapView({
     updateSplitSections(splitSections ?? null);
   }, [splitSections]); // eslint-disable-line react-hooks/exhaustive-deps -- updateSplitSections is stable
 
+  // Sync the lots of the scenario selected in the results panel
+  useEffect(() => {
+    updateProposedLots(proposedLots);
+  }, [proposedLots]); // eslint-disable-line react-hooks/exhaustive-deps -- updateProposedLots is stable
+
   // Sync footprint layer
   useEffect(() => {
     updateFootprints(footprints ?? [], footprintsConflict ?? false);
@@ -251,6 +258,7 @@ export default function MapView({
         edgeLayerRef={edgeLayerRef}
         splitLineLayerRef={splitLineLayerRef}
         splitSectionLayerRef={splitSectionLayerRef}
+        proposedLotLayerRef={proposedLotLayerRef}
         footprintLayerRef={footprintLayerRef}
       />
     </div>

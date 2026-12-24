@@ -13,6 +13,8 @@ import { CollapsibleSection } from './components/shared';
 import { useParcels } from './hooks/useParcels';
 import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
 
+const NO_LOTS = [];
+
 export default function App() {
   const { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId } =
     useParcels(ZONING_DEFAULTS);
@@ -22,6 +24,7 @@ export default function App() {
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const drawCountRef    = useRef(0);
+  const latestLookupRef = useRef({});
   const resultsRef      = useRef(null);
   const zoningPanelRef  = useRef(null);
 
@@ -32,16 +35,21 @@ export default function App() {
   }, [activeParcel?.results]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
+    // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
+    const lookup = Symbol(id);
+    latestLookupRef.current[id] = lookup;
+    const isLatest = () => latestLookupRef.current[id] === lookup;
     update(id, { footprintsLoading: true });
     try {
       const data = await fetchBuildings(polygon4326);
+      if (!isLatest()) return;
       update(id, {
         footprints: data.footprints,
         footprintsLoading: false,
         footprintsDataGap: data.data_gap,
       });
     } catch {
-      update(id, { footprintsLoading: false, footprintsDataGap: true });
+      if (isLatest()) update(id, { footprintsLoading: false, footprintsDataGap: true });
     }
   }, [update]);
 
@@ -77,13 +85,16 @@ export default function App() {
       selectedEdgeIndices: current.includes(index)
         ? current.filter((i) => i !== index)
         : [...current, index],
+      results: null,
     });
   }, [activeParcelId, activeParcel?.selectedEdgeIndices, update]);
 
   const handleZoningChange = useCallback((values) => {
     if (!activeParcelId) return;
-    update(activeParcelId, { zoningForm: values });
-  }, [activeParcelId, update]);
+    // Autocomplete fields re-report their initial value on mount, which must not discard results.
+    const changed = Object.keys(values).some((k) => values[k] !== activeParcel?.zoningForm[k]);
+    if (changed) update(activeParcelId, { zoningForm: values, results: null });
+  }, [activeParcelId, activeParcel?.zoningForm, update]);
 
   const handleZoningSubmit = useCallback(async (zoningData) => {
     if (!activeParcel) return;
@@ -92,15 +103,15 @@ export default function App() {
     setApiError(null);
     try {
       const splitLineGeoms = (activeParcel.splitLines ?? []).map((l) => l.geometry4326);
-      const footprints = (activeParcel.footprints ?? []).length ? activeParcel.footprints : null;
+      const footprintsKnown = !activeParcel.footprintsLoading && !activeParcel.footprintsDataGap;
       const data = await runFeasibility(
         activeParcel.polygon4326,
         activeParcel.selectedEdgeIndices,
         zoningData,
         splitLineGeoms.length ? splitLineGeoms : null,
-        footprints,
+        footprintsKnown ? activeParcel.footprints : null,
       );
-      update(activeParcelId, { results: data, loading: false });
+      update(activeParcelId, { results: data, selectedScenario: 0, loading: false });
     } catch (err) {
       update(activeParcelId, { loading: false });
       setApiError(err.message);
@@ -207,15 +218,20 @@ export default function App() {
   const edgeSelected         = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
   const canSubmit            = parcelLoaded && (requiresRoadFrontage ? edgeSelected : true);
 
+  const runBlockedBy         = activeParcel?.loading ? 'Running…'
+    : activeParcel?.footprintsLoading ? 'Looking up buildings…'
+    : null;
+
+  const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
+  const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
+  const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <AppBar position="static" elevation={0} sx={{ bgcolor: '#1e293b', flexShrink: 0 }}>
         <Toolbar variant="dense">
-          <Typography variant="subtitle2" fontWeight={600} letterSpacing="0.01em" sx={{ flexGrow: 1 }}>
+          <Typography variant="subtitle2" fontWeight={600} letterSpacing="0.01em">
             Lot Split Feasibility
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#94a3b8' }}>
-            General Purpose
           </Typography>
         </Toolbar>
       </AppBar>
@@ -232,6 +248,7 @@ export default function App() {
             splitMode={splitMode}
             splitLines={activeParcel?.splitLines ?? []}
             splitSections={activeParcel?.splitSections ?? null}
+            proposedLots={proposedLots}
             footprints={activeParcel?.footprints ?? []}
             footprintsConflict={
               activeParcel?.splitSections?.flags?.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false
@@ -335,7 +352,12 @@ export default function App() {
             {activeParcel?.results && !activeParcel.loading && (
               <Box ref={resultsRef}>
                 <CollapsibleSection title="Results">
-                  <ResultsPanel results={activeParcel.results} />
+                  <ResultsPanel
+                    results={activeParcel.results}
+                    selectedScenario={activeParcel.selectedScenario}
+                    onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
+                    lotsHiddenBySplitLines={hasSplitLines}
+                  />
                 </CollapsibleSection>
               </Box>
             )}
@@ -357,15 +379,15 @@ export default function App() {
                 <Button
                   variant="contained"
                   color="success"
-                  disabled={!canSubmit || activeParcel.loading}
+                  disabled={!canSubmit || runBlockedBy !== null}
                   onClick={() => zoningPanelRef.current?.submit()}
                   startIcon={
-                    activeParcel.loading
+                    runBlockedBy
                       ? <CircularProgress size={16} color="inherit" />
                       : <PlayArrowIcon />
                   }
                 >
-                  {activeParcel.loading ? 'Running…' : 'Run Feasibility Analysis'}
+                  {runBlockedBy ?? 'Run Feasibility Analysis'}
                 </Button>
               </Box>
             )}

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from shapely.geometry import Polygon
 
+from app.adapters.buildings import FootprintResult, FootprintSource
 from app.api.app import app
 
 client = TestClient(app)
@@ -42,7 +43,10 @@ def test_buildings_endpoint_returns_footprints():
             [(-97.7438, 30.2672), (-97.7432, 30.2672), (-97.7432, 30.2677), (-97.7438, 30.2677)]
         )
     ]
-    with patch("app.api.routes.buildings.fetch_footprints", return_value=(mock_footprints, False)):
+    with patch(
+        "app.api.routes.buildings.fetch_footprints",
+        return_value=FootprintResult(mock_footprints, FootprintSource.MICROSOFT),
+    ):
         resp = client.post("/v1/buildings", json={"polygon": _PARCEL_POLYGON})
     assert resp.status_code == 200
     body = resp.json()
@@ -53,7 +57,10 @@ def test_buildings_endpoint_returns_footprints():
 
 
 def test_buildings_endpoint_data_gap():
-    with patch("app.api.routes.buildings.fetch_footprints", return_value=([], True)):
+    with patch(
+        "app.api.routes.buildings.fetch_footprints",
+        return_value=FootprintResult([], FootprintSource.NONE),
+    ):
         resp = client.post("/v1/buildings", json={"polygon": _PARCEL_POLYGON})
     assert resp.status_code == 200
     body = resp.json()
@@ -63,12 +70,16 @@ def test_buildings_endpoint_data_gap():
 
 
 def test_buildings_endpoint_empty_result():
-    with patch("app.api.routes.buildings.fetch_footprints", return_value=([], False)):
+    with patch(
+        "app.api.routes.buildings.fetch_footprints",
+        return_value=FootprintResult([], FootprintSource.BOTH),
+    ):
         resp = client.post("/v1/buildings", json={"polygon": _PARCEL_POLYGON})
     assert resp.status_code == 200
     body = resp.json()
     assert body["data_gap"] is False
     assert body["footprints"] == []
+    assert body["source"] == "microsoft_global_ml_and_osm_overpass"
 
 
 def test_buildings_endpoint_invalid_geometry_type():

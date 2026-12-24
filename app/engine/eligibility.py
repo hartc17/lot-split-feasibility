@@ -46,7 +46,7 @@ def check_eligibility(
                 message=(
                     f"A 2-lot split requires at least {required_area:,.0f} sqft "
                     f"(2 × {zoning.min_lot_area_sqft:,.0f} sqft minimum lot size). "
-                    f"This parcel is {parcel_area:,.0f} sqft — "
+                    f"This parcel is {parcel_area:,.0f} sqft, "
                     f"{required_area - parcel_area:,.0f} sqft short. "
                     "A variance would be required for any subdivision."
                 ),

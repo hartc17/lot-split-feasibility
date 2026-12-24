@@ -25,6 +25,7 @@ def _make_dummy_scenario(lot_geometries: list[Polygon]) -> ScenarioResult:
             meets_min_lot_size=True,
             meets_min_frontage=True,
             has_buildable_envelope=True,
+            buildable_area=g,
         )
         for g in lot_geometries
     ]

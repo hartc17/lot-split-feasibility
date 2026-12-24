@@ -9,7 +9,7 @@ import Point from 'ol/geom/Point';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import GeoJSONFormat from 'ol/format/GeoJSON';
-import { MAP_LAYER_STYLES as S } from '../config';
+import { MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
 
 const _fmt = new GeoJSONFormat();
 
@@ -30,19 +30,25 @@ function buildParcelLayer(source, activeIdRef) {
   });
 }
 
-function buildEdgeLayer(source, selectedIdxRef) {
+function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
   return new VectorLayer({
     source,
+    declutter: true,
     style: (feature) => {
       const idx        = feature.get('edgeIndex');
       const isSelected = selectedIdxRef.current?.includes(idx);
       const isHovered  = feature.get('hovered');
-      const stroke     = isSelected ? S.edge.selected : isHovered ? S.edge.hovered : S.edge.default;
+      const lotsShown  = !proposedLotSource.isEmpty();
+      const selected   = lotsShown ? S.edge.selectedBesideLots : S.edge.selected;
+      const stroke     = isSelected ? selected : isHovered ? S.edge.hovered : S.edge.default;
       const lbl        = S.edge.label;
+      const line       = new Style({ stroke: new Stroke(stroke) });
+      if (lotsShown && !isHovered) return line;
 
       return [
-        new Style({ stroke: new Stroke(stroke) }),
+        line,
         new Style({
+          zIndex: isHovered ? 3 : isSelected ? 2 : 1,
           geometry: new Point(feature.getGeometry().getCoordinateAt(0.5)),
           text: new TextStyle({
             text:              `${idx}  (${feature.get('lengthFt')} ft)`,
@@ -87,6 +93,31 @@ function buildSplitSectionLayer(source) {
   });
 }
 
+function buildProposedLotLayer(source) {
+  const cfg = S.proposedLot;
+  return new VectorLayer({
+    source,
+    style: (feature) => {
+      const color = cfg.colors[feature.get('lotIndex') % cfg.colors.length];
+      if (feature.get('kind') === 'buildable') {
+        return new Style({ stroke: new Stroke({ color, ...cfg.buildable }) });
+      }
+      return new Style({
+        stroke: new Stroke({ color, width: cfg.lineWidth }),
+        fill:   new Fill({ color: `${color}${cfg.fillAlpha}` }),
+        text:   new TextStyle({
+          text:     feature.get('label'),
+          font:     cfg.label.font,
+          fill:     new Fill({ color: cfg.label.color }),
+          stroke:   new Stroke(cfg.label.halo),
+          overflow: true,
+        }),
+      });
+    },
+    zIndex: 6,
+  });
+}
+
 function buildFootprintLayer(source, conflictRef) {
   return new VectorLayer({
     source,
@@ -112,6 +143,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
   const splitLineLayerRef      = useRef(null);
   const splitSectionSourceRef  = useRef(null);
   const splitSectionLayerRef   = useRef(null);
+  const proposedLotSourceRef   = useRef(null);
+  const proposedLotLayerRef    = useRef(null);
   const footprintSourceRef     = useRef(null);
   const footprintLayerRef      = useRef(null);
   const footprintConflictRef   = useRef(false);
@@ -121,16 +154,19 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     const edgeSource         = new VectorSource();
     const splitLineSource    = new VectorSource();
     const splitSectionSource = new VectorSource();
+    const proposedLotSource  = new VectorSource();
     const footprintSource    = new VectorSource();
     parcelSourceRef.current       = parcelSource;
     edgeSourceRef.current         = edgeSource;
     splitLineSourceRef.current    = splitLineSource;
     splitSectionSourceRef.current = splitSectionSource;
+    proposedLotSourceRef.current  = proposedLotSource;
     footprintSourceRef.current    = footprintSource;
     parcelLayerRef.current        = buildParcelLayer(parcelSource, activeIdRef);
-    edgeLayerRef.current          = buildEdgeLayer(edgeSource, selectedIdxRef);
+    edgeLayerRef.current          = buildEdgeLayer(edgeSource, selectedIdxRef, proposedLotSource);
     splitLineLayerRef.current     = buildSplitLineLayer(splitLineSource);
     splitSectionLayerRef.current  = buildSplitSectionLayer(splitSectionSource);
+    proposedLotLayerRef.current   = buildProposedLotLayer(proposedLotSource);
     footprintLayerRef.current     = buildFootprintLayer(footprintSource, footprintConflictRef);
   }
 
@@ -200,6 +236,26 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     });
   }, []);
 
+  const updateProposedLots = useCallback((lots) => {
+    const source = proposedLotSourceRef.current;
+    source.clear();
+    const projection = { dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857' };
+    lots.forEach((lot, i) => {
+      const feature = _fmt.readFeature(lot.geometry, projection);
+      feature.setProperties({
+        kind: 'lot',
+        lotIndex: i,
+        label: `Lot ${i + 1}\n${formatSqft(lot.area_sqft)}\n${formatFeet(lot.frontage_ft)} on road`,
+      });
+      source.addFeature(feature);
+      if (!lot.buildable_area) return;
+      const buildable = _fmt.readFeature(lot.buildable_area, projection);
+      buildable.setProperties({ kind: 'buildable', lotIndex: i });
+      source.addFeature(buildable);
+    });
+    edgeLayerRef.current.changed();
+  }, []);
+
   const updateFootprints = useCallback((footprints, conflict = false) => {
     const source = footprintSourceRef.current;
     source.clear();
@@ -216,8 +272,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
 
   return {
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
-    splitLineLayerRef, splitSectionLayerRef, footprintLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections, updateFootprints,
+    updateSplitLines, updateSplitSections, updateProposedLots, updateFootprints,
   };
 }

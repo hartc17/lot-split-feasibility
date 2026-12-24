@@ -24,7 +24,8 @@ This phase should complete before Phase 10 begins, even though it is numbered hi
 
 Microsoft publishes ML-derived footprints for the entire planet.
 The dataset is indexed by quadkey (Bing tile scheme).
-Tiles are served as gzip-compressed GeoJSON line-delimited files from a public Azure Blob Storage endpoint, queryable without authentication.
+Tiles are served as gzip-compressed GeoJSON line-delimited files from a public endpoint, queryable without authentication.
+Tile addresses are listed in `dataset-links.csv`, which maps each quadkey to its current URL.
 At quadkey zoom 9 each tile covers roughly 80 km × 80 km.
 The fetch strategy is: compute all zoom-9 quadkeys covering the parcel's bounding box (typically one tile), fetch each tile, decompress, filter to footprints whose centroid or geometry intersects the parcel polygon, return.
 
@@ -79,8 +80,9 @@ Response: {
 2. Compute the parcel's bounding box.
 3. Derive the set of zoom-9 quadkeys covering that bbox (typically one; rarely two if the parcel straddles a tile boundary).
 4. For each quadkey, fetch and decompress the tile from Microsoft's public endpoint.
-   Cache the raw tile bytes in an in-process LRU cache keyed by quadkey — tiles are large (~5–50 MB each) and a single session will re-request the same tile for every parcel in the same neighborhood.
-   If fetch fails, set `data_gap = True` and continue.
+   Cache the decompressed tile and one vertex per building in an in-process LRU cache keyed by quadkey — tiles are large (~5–50 MB each) and a single session will re-request the same tile for every parcel in the same neighborhood.
+   If the fetch fails or finds nothing, ask OSM Overpass.
+   Set `data_gap = True` unless a building was found or both sources agree there is none.
 5. Parse the GeoJSON line-delimited tile, filter to footprints intersecting the parcel polygon (Shapely `intersects`).
 6. Clip each footprint to the parcel polygon (`shapely.intersection`) so the returned geometries are entirely within the parcel.
 7. Return as a `BuildingsResponse`.
@@ -321,8 +323,9 @@ Update scoring tests in `tests/scoring/` to cover the new flag deductions.
    The right zoom level should be chosen empirically during Task 2 implementation by benchmarking tile sizes for target suburban areas.
    The `bbox_to_quadkeys` utility abstracts this so the zoom can be changed without touching the adapter logic.
 
-2. **Microsoft tile URL scheme** — the exact URL pattern for the public Azure Blob Storage tiles should be confirmed against the Microsoft GlobalMLBuildingFootprints GitHub repo during Task 2 implementation, as Microsoft has revised the hosting scheme at least once.
+2. **Microsoft tile URL scheme (resolved)** — the exact URL pattern for the public Azure Blob Storage tiles should be confirmed against the Microsoft GlobalMLBuildingFootprints GitHub repo during Task 2 implementation, as Microsoft has revised the hosting scheme at least once.
    If the public tile scheme is unavailable or too slow, the fallback is OSM Overpass with a `building=*` filter, which is less reliable in suburban areas but requires no data download infrastructure.
+   Resolved: the fixed blob URL stopped allowing public access, so tile URLs now come from the dataset index.
 
 3. **Footprint accuracy** — Microsoft's ML-derived footprints are good but not survey-grade.
    A footprint boundary may be off by 1–3 feet.
