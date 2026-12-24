@@ -30,7 +30,7 @@ It does not estimate cost, value or profit.
 - Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
 
 You supply the parcel and the rules, so nothing is tied to one county.
-Flood zones are loaded for Hays County, Texas, and are reported as not checked elsewhere.
+The live demo has flood zones for Hays County, Texas and Wake County, North Carolina, and reports them as not checked elsewhere.
 
 ## How it is built
 
@@ -123,7 +123,7 @@ alembic upgrade head
 python scripts/load_flood_zones.py    # Hays County, Texas; about 3 minutes
 ```
 
-Use `--dfirm` to load another county by its FEMA map ID.
+Use `--dfirm` to load another county by its FEMA map ID, such as `37183C` for Wake County, North Carolina, where the sample parcel is.
 
 **Spatial SQL tests** run against a throwaway database on the same server:
 
