@@ -11,6 +11,6 @@ repos:
       - id: eslint
         name: ESLint
         language: system
-        entry: bash -c 'cd frontend && npm run lint'
+        entry: npm --prefix frontend run lint
         files: \.(js|jsx)$
         pass_filenames: false

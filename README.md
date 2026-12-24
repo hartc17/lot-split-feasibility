@@ -1,5 +1,7 @@
 # Lot Split Feasibility Engine
 
+[![CI](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml/badge.svg)](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml)
+
 Automated screening tool that determines whether a residential parcel can be legally subdivided, how many lots it could yield, what each would look like, and whether doing so is financially worth pursuing — without a surveyor or land-use attorney involved up front.
 
 **Status:** Phases 0–3, 6, 7, 9 complete. Full-stack tool: FastAPI backend, React + OpenLayers frontend, multi-parcel workspace, scoring engine. Works for any parcel in any US jurisdiction.
@@ -22,7 +24,7 @@ Output is a `FeasibilityResponse` — structured data ready for report rendering
 
 ## Local setup
 
-**Prerequisites:** Python 3.12+, Node 18+
+**Prerequisites:** Python 3.12+, Node 20.19+
 
 ```bash
 git clone https://github.com/hartc17/lot-split-feasibility
@@ -30,6 +32,7 @@ cd lot-split-feasibility
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+pre-commit install
 
 # Run backend tests
 pytest
@@ -82,7 +85,7 @@ lot-split-feasibility/
 │   │   └── hooks/
 │   │       ├── useParcels.js      # Per-parcel state collection (add/update/remove/active)
 │   │       └── useMapLayers.js    # OL layer builders and parcel-to-map sync helpers
-│   ├── eslint.config.js     # ESLint 9 flat config (react-hooks, react-refresh)
+│   ├── eslint.config.js     # ESLint flat config (react-hooks, react-refresh)
 │   ├── vite.config.js       # base: '/static/', proxies /v1 to :8000 in dev
 │   └── package.json
 ├── app/
@@ -124,6 +127,9 @@ lot-split-feasibility/
 │       ├── subdivision_scenario.py
 │       └── feasibility_report.py
 ├── migrations/              # Alembic migrations
+├── docs/decisions/          # Short notes on notable tradeoffs
+├── .github/workflows/       # CI: tests, lint, UI build check
+├── .claude/                 # Claude Code rules, permissions and edit hooks
 ├── tests/
 │   ├── engine/              # Unit tests — no DB, no network
 │   ├── parsers/             # Parser + projection tests
@@ -307,4 +313,4 @@ Silently picking one shape would screen the wrong land.
 | Future: Reports | Jinja2 + Playwright |
 | Frontend | Vite 5 + React 18 + MUI v5 |
 | Map | OpenLayers 9.x (parcel/edge layers, draw, vertex edit) |
-| Linting | ESLint 9 (JS) + ruff (Python) enforced via pre-commit |
+| Linting | ESLint (JS) + ruff (Python), run by pre-commit and enforced in CI |
