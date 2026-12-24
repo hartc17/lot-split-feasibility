@@ -10,6 +10,7 @@ _ALLOWED = (
     "collections",
     "dataclasses",
     "enum",
+    "itertools",
     "math",
     "typing",
     "numpy",

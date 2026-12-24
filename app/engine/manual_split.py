@@ -6,6 +6,7 @@ from shapely.ops import split as shapely_split
 
 from app.engine.constraints import exposure_flags, remove_blocked_land
 from app.engine.geometry import (
+    SETBACK_TOLERANCE_FT,
     buildable_area,
     frontage_length,
     has_buildable_envelope,
@@ -121,8 +122,6 @@ def evaluate_manual_split(
             )
         )
 
-    _SETBACK_TOLERANCE_FT = 1.0
-
     flags: list[RiskFlag] = []
     has_crossing = False
     has_proximity = False
@@ -133,7 +132,7 @@ def evaluate_manual_split(
                 has_crossing = True
             elif not has_proximity:
                 dist = fp.distance(split_line)
-                if dist < zoning.setback_side_ft - _SETBACK_TOLERANCE_FT:
+                if dist < zoning.setback_side_ft - SETBACK_TOLERANCE_FT:
                     has_proximity = True
 
     if has_crossing:

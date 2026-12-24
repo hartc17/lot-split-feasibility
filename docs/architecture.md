@@ -134,7 +134,7 @@ flowchart LR
     FRAME --> STRAT
 
     subgraph STRAT["Strategy Layer"]
-        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\n3–6 equal-width strips"]
+        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\n3–6 equal-width strips"]
         FLG["run_flag_lot()\nif allows_flag_lots\nstrip on either side"]
     end
 

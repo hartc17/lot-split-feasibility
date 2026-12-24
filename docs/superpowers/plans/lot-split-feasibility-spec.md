@@ -428,6 +428,8 @@ Rank surviving scenarios (highest-value first once 7.3 is wired in; before that,
 Steps 3 and 4 run in a road-aligned frame (`app/engine/frame.py`), and the resulting lots are converted back to map coordinates.
 The existing-structure check from Step 1 is now an outcome of Step 3: a conflict is reported when the parcel could be split if vacant but no split clears the structures.
 `UNEVEN_SPLIT` is used when an equal split fails, choosing the valid split closest to equal.
+A lot line that keeps the full side setback to existing buildings is preferred. The 1 ft allowance for imprecise building outlines is only used when no line can keep it.
+`FRONTAGE_STRIP` only tries equal widths, so it can miss a layout that needs one wider lot (parcel R110483 in `docs/validation.md`).
 
 ### 6.3 Required unit test fixtures
 
@@ -664,9 +666,10 @@ Section 5.6/7.3 — financial quick-screen. Intentionally last; the rest of the 
 **Phase 9 — Multi-parcel workspace (✅ complete).**
 `frontend/src/hooks/useParcels.js` + `useMapLayers.js`. Multi-file upload, multi-draw, per-parcel state, `ParcelListPanel`, shape editing for all parcels (not just drawn), collapsible sidebar sections, `ZoningPanel` with Autocomplete presets + inline field validation, docked sticky Run button via `useImperativeHandle`, parcel deselect on empty map click.
 
-**Phase 10 — Validation log.**
-Check about a dozen real parcels by hand, in more than one UTM zone.
-Write down the expected result before running each one, and keep a log of the failures.
+**Phase 10 — Validation log (✅ complete).**
+`docs/validation.md` covers 18 real parcels in two UTM zones.
+The expected results were written down and committed before running the app, and the failures are kept in the log.
+`tests/validation/` repeats the check on every change.
 This replaces the original plan of 50-100 parcels, because a small set checked properly says more than a large one that was not.
 
 **Phase 11 — Building footprints. (Complete)**

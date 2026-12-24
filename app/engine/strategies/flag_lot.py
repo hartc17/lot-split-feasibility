@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from itertools import product
+
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 
@@ -11,6 +13,7 @@ from app.engine.geometry import (
     frontage_length,
     has_buildable_envelope,
     meets_minimum,
+    structure_clearances,
 )
 from app.engine.types import (
     LotLayoutType,
@@ -56,6 +59,7 @@ def _try_layout(
     front_right: float,
     split_depth: float,
     strip_width: float,
+    clearance_ft: float,
 ) -> ScenarioResult | None:
     """Evaluate one front-lot rectangle; everything else becomes the rear flag lot."""
     min_x, min_y, max_x, max_y = parcel.boundary.bounds
@@ -66,7 +70,7 @@ def _try_layout(
         return None
 
     new_lot_line = front_lot.boundary.intersection(rear_lot.boundary)
-    if not clears_structures(new_lot_line, existing_structures, zoning.setback_side_ft):
+    if not clears_structures(new_lot_line, existing_structures, clearance_ft):
         return None
     if not _strip_stays_open(rear_lot, parcel.frontage_edge, strip_width):
         return None
@@ -140,17 +144,20 @@ def run_flag_lot(
         return []
 
     num_candidates = min(_MAX_DEPTH_CANDIDATES, int(max_depth - min_depth) + 2)
-    for depth in np.linspace(min_depth, max_depth, num_candidates):
-        for front_left in (left, left + strip_width):
-            scenario = _try_layout(
-                parcel,
-                zoning,
-                existing_structures,
-                front_left,
-                front_left + front_width,
-                float(depth),
-                strip_width,
-            )
-            if scenario:
-                return [scenario]
+    depths = np.linspace(min_depth, max_depth, num_candidates)
+    for clearance_ft, depth, front_left in product(
+        structure_clearances(zoning, existing_structures), depths, (left, left + strip_width)
+    ):
+        scenario = _try_layout(
+            parcel,
+            zoning,
+            existing_structures,
+            front_left,
+            front_left + front_width,
+            float(depth),
+            strip_width,
+            clearance_ft,
+        )
+        if scenario:
+            return [scenario]
     return []

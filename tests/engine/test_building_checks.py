@@ -255,3 +255,40 @@ def test_manual_split_coverage_computed_per_lot():
 
     assert left_lot.existing_coverage_sqft == pytest.approx(structure.footprint.area, rel=0.01)
     assert right_lot.existing_coverage_sqft == pytest.approx(0.0, abs=1.0)
+
+
+# ── Suggested lot lines keep the full setback when they can ───────────────────
+
+
+def test_suggested_split_keeps_full_setback_when_a_valid_line_exists():
+    # Halving at x=50 would pass 4.5 ft from the house; moving the line half a foot fixes it.
+    house = _structure(54.5, 40, 90, 80)
+
+    result = calculate_subdivision_scenarios(_parcel(100, 150), _base_zoning(), [], [house])
+
+    left_lot = min(
+        result.scenarios[0].resulting_lots, key=lambda lot: lot.geometry.centroid.x
+    ).geometry
+    assert left_lot.bounds[2] <= 49.5 + 0.01
+
+
+def test_suggested_split_allows_for_imprecise_outline_when_no_line_keeps_full_setback():
+    # Each lot needs 40 of the 80 ft, so x=40 is the only line, 4.5 ft from the house.
+    house = _structure(44.5, 40, 75, 80)
+
+    result = calculate_subdivision_scenarios(_parcel(80, 150), _base_zoning(), [], [house])
+
+    assert result.scenarios[0].num_resulting_lots == 2
+
+
+def test_suggested_flag_lot_keeps_full_setback_when_a_valid_line_exists():
+    # The shallowest front lot is 5000 / 50 = 100 ft deep, 4.5 ft short of the house.
+    parcel = _parcel(70, 300)
+    zoning = _base_zoning(allows_flag_lots=True, flag_lot_min_access_strip_ft=20)
+    house = _structure(25, 104.5, 60, 130)
+
+    result = calculate_subdivision_scenarios(parcel, zoning, [], [house])
+
+    lots = result.scenarios[0].resulting_lots
+    new_line = lots[0].geometry.boundary.intersection(lots[1].geometry.boundary)
+    assert new_line.distance(house.footprint) >= 5 - 0.01
