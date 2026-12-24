@@ -14,18 +14,18 @@ export function useParcels(defaultZoningForm) {
   const [parcels, setParcels] = useState([]);
   const [activeParcelId, setActiveParcelId] = useState(null);
 
-  const add = useCallback((source, label, polygon4326, edges) => {
+  const add = useCallback((source, label, polygon4326, edges, initial = {}) => {
     const id = crypto.randomUUID();
     setParcels((prev) => [
       ...prev,
       {
         id,
-        source,   // 'upload' | 'draw'
+        source,   // 'upload' | 'draw' | 'sample'
         label,
         polygon4326,
         edges,
-        selectedEdgeIndices: [],
-        zoningForm: { ...defaultZoningForm },
+        selectedEdgeIndices: initial.selectedEdgeIndices ?? [],
+        zoningForm: { ...defaultZoningForm, ...initial.zoningForm },
         results: null,
         selectedScenario: 0,    // index into results.scenarios, drawn on the map
         loading: false,

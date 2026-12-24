@@ -7,6 +7,7 @@ export default function UploadPanel({
   parcelCount,
   onUploadFiles,
   onStartDraw,
+  onLoadSample,
   onClearAll,
 }) {
   const fileInputRef = useRef(null);
@@ -40,6 +41,11 @@ export default function UploadPanel({
         <Button variant="outlined" startIcon={<EditIcon />} onClick={onStartDraw}>
           Draw
         </Button>
+        {parcelCount === 0 && (
+          <Button variant="text" onClick={onLoadSample}>
+            Try a sample
+          </Button>
+        )}
         {parcelCount > 0 && (
           <Button variant="text" color="inherit" onClick={onClearAll} sx={{ color: '#94a3b8' }}>
             Clear All
