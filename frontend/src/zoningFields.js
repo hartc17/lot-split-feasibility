@@ -1,13 +1,23 @@
 /** The zoning rules: one entry per field drives the form, its checks and the report. */
 
-const positive = (v) => {
+const THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
+
+/** The number in what the user typed, or NaN. "6,000" is 6000, and "6000 sq ft" is not a number. */
+function toNumber(raw) {
+  const text = String(raw ?? '').trim();
+  if (text === '') return NaN;
+  return Number(THOUSANDS.test(text) ? text.replaceAll(',', '') : text);
+}
+
+const atLeast = (isEnough, message) => (v) => {
   if (v === '') return 'Required';
-  return parseFloat(v) > 0 ? null : 'Must be above 0';
+  const n = toNumber(v);
+  if (!Number.isFinite(n)) return 'Enter a number';
+  return isEnough(n) ? null : message;
 };
-const zeroOrMore = (v) => {
-  if (v === '') return 'Required';
-  return parseFloat(v) >= 0 ? null : 'Must be 0 or more';
-};
+const positive   = atLeast((n) => n > 0, 'Must be above 0');
+const zeroOrMore = atLeast((n) => n >= 0, 'Must be 0 or more');
+const lotCount   = atLeast((n) => Number.isInteger(n) && n >= 2, 'Must be a whole number, 2 or more');
 
 export const FIELDS = [
   {
@@ -19,7 +29,7 @@ export const FIELDS = [
     xs:       6,
     required: true,
     default:  '',
-    presets:  [5000, 6000, 7500, 8000, 10000, 12000],
+    example:  '6,000',
     validate: positive,
   },
   {
@@ -31,7 +41,7 @@ export const FIELDS = [
     xs:       6,
     required: true,
     default:  '',
-    presets:  [40, 50, 60, 70, 80],
+    example:  '50',
     validate: positive,
   },
   {
@@ -43,7 +53,7 @@ export const FIELDS = [
     xs:       4,
     required: true,
     default:  '',
-    presets:  [15, 20, 25],
+    example:  '20',
     validate: zeroOrMore,
   },
   {
@@ -55,7 +65,7 @@ export const FIELDS = [
     xs:       4,
     required: true,
     default:  '',
-    presets:  [3, 5, 10],
+    example:  '5',
     validate: zeroOrMore,
   },
   {
@@ -67,7 +77,7 @@ export const FIELDS = [
     xs:       4,
     required: true,
     default:  '',
-    presets:  [15, 20, 25],
+    example:  '20',
     validate: zeroOrMore,
   },
   {
@@ -77,9 +87,8 @@ export const FIELDS = [
     type:     'number',
     xs:       12,
     default:  '4',
-    integer:  true,
-    presets:  [2, 3, 4, 5],
-    validate: (v) => (v === '' || parseInt(v, 10) >= 2 ? null : 'Must be at least 2'),
+    example:  '3',
+    validate: (v) => (v === '' ? null : lotCount(v)),
   },
   {
     key:     'district_code',
@@ -114,7 +123,7 @@ export const FIELDS = [
     xs:       12,
     default:  '20',
     show:     (form) => form.allows_flag_lots,
-    presets:  [15, 20, 30],
+    example:  '20',
     validate: (v) => (v === '' ? null : zeroOrMore(v)),
   },
 ];
@@ -123,11 +132,13 @@ export const GROUPS = [...new Set(FIELDS.map((f) => f.group))];
 
 export const ZONING_DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.default]));
 
-export function parseValue(field, raw) {
-  if (field.type !== 'number') return raw;
-  const n = field.integer ? parseInt(raw, 10) : parseFloat(raw);
-  if (!isNaN(n)) return n;
-  return field.integer ? parseInt(field.default, 10) : parseFloat(field.default);
+/** The form as the API takes it. Empty number fields fall back to their default. */
+export function parseForm(form) {
+  return Object.fromEntries(FIELDS.map(({ key, type, default: fallback }) => {
+    if (type !== 'number') return [key, form[key]];
+    const n = toNumber(form[key]);
+    return [key, Number.isNaN(n) ? toNumber(fallback) : n];
+  }));
 }
 
 export function getErrors(form) {
@@ -135,7 +146,7 @@ export function getErrors(form) {
   for (const field of FIELDS) {
     if (field.type === 'checkbox' || !field.validate) continue;
     if (field.show && !field.show(form)) continue;
-    const err = field.validate(String(form[field.key] ?? ''));
+    const err = field.validate(String(form[field.key] ?? '').trim());
     if (err) errors[field.key] = err;
   }
   return errors;

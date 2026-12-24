@@ -10,7 +10,7 @@ Data flow is in `docs/architecture.md`. Phase status lives only in `README.md`.
 - Test: `python -m pytest`
 - Test spatial SQL, with Docker running: `docker compose up -d`, then `python -m pytest -m postgis tests/postgis`
 - Lint everything, as CI does: `python -m pre_commit run --all-files`
-- Frontend, from `frontend/`: `npm run dev`, `npm run lint`, `npm run build`
+- Frontend, from `frontend/`: `npm run dev`, `npm test`, `npm run lint`, `npm run build`
 
 ## Hard boundaries
 
