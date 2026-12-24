@@ -39,11 +39,11 @@ Tick boxes in the PR that does the work, so this file always shows where to resu
 
 ## Slice 2: README (`claude/readme-showcase`)
 
-- [ ] Screenshot of a finished result near the top, stored in `docs/images/`
-- [ ] Opening that says what it is, what is technically interesting, and links the demo
-- [ ] Move the long API reference to `docs/api.md`
-- [ ] Follow the setup steps from a fresh clone and fix anything that fails
-- [ ] Set the GitHub repo description, website and topics
+- [x] Screenshot of a finished result near the top, stored in `docs/images/`
+- [x] Opening that says what it is, what is technically interesting, and links the demo
+- [x] Move the long API reference to `docs/api.md`
+- [x] Follow the setup steps from a fresh clone and fix anything that fails
+- [x] Set the GitHub repo description, website and topics
 - [ ] LICENSE: the choice belongs to the repo owner, so ask and do not add one
 
 ## Slice 3: Shareable reports (`claude/report-links`)

@@ -1,0 +1,110 @@
+# API
+
+Start the server with `uvicorn app.api.app:app --reload`.
+Interactive docs are at `/docs`.
+
+## Parse endpoints
+
+```
+POST /v1/parse/geojson     JSON body: GeoJSON Polygon/Feature/FeatureCollection
+POST /v1/parse/kml         Multipart file upload (.kml)
+POST /v1/parse/shapefile   Multipart file upload (.zip containing .shp, .shx, .dbf, .prj)
+
+Response:
+{
+  "polygon": { ...GeoJSON Polygon... },
+  "edges": [ { "index": 0, "length_ft": 82.3 }, ... ],
+  "area_sqft": 9840.0,
+  "area_acres": 0.226
+}
+```
+
+The frontend uses the `edges` list to render each edge with its length, letting the user click the road-facing side before submitting.
+
+Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across.
+[Decision 4](decisions/0004-limit-request-and-parcel-size.md) explains why.
+
+## Other endpoints
+
+```
+POST /v1/feasibility   Find and score splits
+POST /v1/split/compute Check a split line you drew
+POST /v1/buildings     Find existing buildings on a parcel
+GET  /health           Health check
+```
+
+## Feasibility request
+
+```
+POST /v1/feasibility
+{
+  "geometry": { ...GeoJSON Polygon... },
+  "frontage_edge_indices": [0],
+  "zoning": {
+    "district_code": "R-1-2",
+    "min_lot_area_sqft": 6825,
+    "min_lot_width_ft": 65,
+    "setback_front_ft": 25,
+    "setback_side_ft": 8,
+    "setback_rear_ft": 15,
+    "minor_subdivision_threshold": 4,
+    "allows_flag_lots": false
+  }
+}
+
+Response:
+{
+  "report_id": null,
+  "status": "complete",
+  "max_theoretical_lots": 2,
+  "scenarios": [
+    {
+      "num_resulting_lots": 2,
+      "lot_layout_type": "SIMPLE_HALVE",
+      "subdivision_review_tier": "ADMINISTRATIVE_MINOR",
+      "risk_flags": [ { "category": "...", "severity": "...", "message": "..." } ],
+      "lots": [
+        {
+          "geometry": { ...GeoJSON Polygon... },
+          "buildable_area": { ...GeoJSON geometry inside the setbacks... },
+          "area_sqft": 9750, "frontage_ft": 75, "width_ft": 75, "depth_ft": 130,
+          "has_direct_frontage": true, "existing_coverage_pct": 0
+        }
+      ],
+      ...
+    }
+  ],
+  "disqualifying_flags": [],
+  "flood_zones": [ { "geometry": { ... }, "zone": "AE", "risk": "HIGH", "parcel_pct": 0.16 } ],
+  "not_checked": ["WETLANDS", "STEEP_SLOPES", ...],
+  "score": { ... },
+  "data_gap": false
+}
+```
+
+
+## Running the engine directly
+
+```python
+from shapely.geometry import Polygon, LineString
+from app.engine.calculator import calculate_subdivision_scenarios
+from app.engine.types import ParcelGeometryInput, ZoningRulesInput
+
+parcel = ParcelGeometryInput(
+    boundary=Polygon([(0,0),(80,0),(80,125),(0,125),(0,0)]),
+    frontage_edge=LineString([(0,0),(80,0)]),
+    zoning_district_code="R-1-2",
+)
+zoning = ZoningRulesInput(
+    min_lot_area_sqft=6825,
+    min_lot_width_ft=65,
+    setback_front_ft=25,
+    setback_side_ft=8,
+    setback_rear_ft=15,
+    requires_public_road_frontage=True,
+    allows_flag_lots=False,
+    minor_subdivision_threshold=4,
+)
+result = calculate_subdivision_scenarios(parcel, zoning, constraints=[], existing_structures=[])
+print(result.max_theoretical_lots)
+```

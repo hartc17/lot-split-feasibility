@@ -1,32 +1,72 @@
-# Lot Split Feasibility Engine
-
-**[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample parcel**.
+# Lot Split Feasibility
 
 [![CI](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml/badge.svg)](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml)
 
-A screening tool for one early question: could this parcel be split into two or more lots under its zoning rules?
-Upload or draw a parcel, mark the edge that faces the road, and enter the zoning rules.
-It draws the lots that would fit, explains what blocks a split, and lists what it did not check.
+Can this parcel be split into more lots?
+Give it a parcel and the zoning rules, and it draws the lots that fit, explains what blocks a split, and lists what it did not check.
+
+**[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample parcel**.
+
+![A parcel in Kyle, Texas split into two lots that keep the existing house](docs/images/result.png)
+
+## Why it is useful
+
+Lot size alone is misleading.
+The parcel below has the area for nine lots, but FEMA floodway covers 87% of it, so every split leaves a lot with no room to build.
+
+![A parcel where a FEMA floodway rules out every split](docs/images/floodway.png)
 
 It is a first look, not legal advice or a survey.
 It does not estimate cost, value or profit.
 
----
-
 ## What it does
 
-1. Reads a parcel from GeoJSON, KML or a zipped shapefile, or from a shape drawn on the map
-2. Projects it from longitude and latitude to local feet
-3. Looks up existing buildings from Microsoft's building footprints and OpenStreetMap
-4. Looks up FEMA flood zones stored in PostGIS, and shades them on the map
-5. Tries side-by-side and flag-lot splits against the minimum lot size, lot width and setbacks you enter
-6. Ranks the splits that work, with each lot's area, road frontage and buildable area
-7. Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
+- Reads GeoJSON, KML or a zipped shapefile, or a shape drawn on the map
+- Tries side-by-side and flag-lot layouts against minimum lot size, lot width and setbacks
+- Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
+- Measures FEMA flood zones on each lot, using data stored in PostGIS
+- Checks a split line you draw yourself against the same rules
+- Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
 
-You can also draw your own split line and have it checked against the same rules.
+You supply the parcel and the rules, so nothing is tied to one county.
+Flood zones are loaded for Hays County, Texas, and are reported as not checked elsewhere.
 
-**Where it works:** you supply the parcel and the zoning rules, so nothing is tied to one county.
-The regression tests run on 12 real parcels from Hays County, Texas.
+## How it is built
+
+| Layer | Technology |
+|---|---|
+| Geometry | Python 3.12, Shapely 2, pyproj |
+| API | FastAPI, Pydantic |
+| Spatial data | PostgreSQL 16, PostGIS 3.4, SQLAlchemy, Alembic |
+| File parsing | fiona (shapefile), fastkml (KML) |
+| Frontend | React 18, MUI, OpenLayers |
+| Hosting and CI | Docker, Fly.io, Neon, GitHub Actions |
+
+**It was checked against answers written down first.**
+For 18 real parcels in Texas and North Carolina, the expected result was worked out and committed before the app ran.
+It matched on 17, and the [validation log](docs/validation.md) explains the miss.
+
+**Results do not depend on which way a parcel faces.**
+The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
+Tests run the same parcel at different angles and compare the results.
+
+**Measurements hold across the US.**
+Each parcel is projected to its own UTM zone.
+Tests check that areas stay within 0.2% of true ground area.
+
+**Flood zones come from PostGIS, not a live FEMA call.**
+FEMA's service often drops connections, and stored data keeps a lookup well under a second.
+Large zones are cut into small pieces so the spatial index can skip most of them ([decision 3](docs/decisions/0003-store-flood-zones-in-postgis.md)).
+
+**It says what it did not check.**
+A parcel only counts as having no buildings when both building sources agree, and missing data is shown as a warning.
+Unclear uploads are refused with a message saying what to fix ([decision 1](docs/decisions/0001-reject-unclear-parcel-geometry.md)).
+
+**The engine is pure.**
+The split calculation takes plain data in and returns plain data out.
+A test fails the build if it imports anything that reaches a database, network or file.
+
+More detail: [architecture diagrams](docs/architecture.md), [API reference](docs/api.md) and [decision notes](docs/decisions/).
 
 ---
 
@@ -37,17 +77,13 @@ The regression tests run on 12 real parcels from Hays County, Texas.
 ```bash
 git clone https://github.com/hartc17/lot-split-feasibility
 cd lot-split-feasibility
-python3.12 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 pre-commit install
 
-# Run backend tests
-pytest
-
-# Start API server
-uvicorn app.api.app:app --reload
-# Open http://localhost:8000  (serves the production build of the UI)
+pytest                           # no database or network needed
+uvicorn app.api.app:app --reload # open http://localhost:8000
 ```
 
 Choose **Try a sample parcel** in the app to load a real parcel with its road edge and zoning rules filled in.
@@ -122,158 +158,10 @@ app/
 frontend/       React + MUI + OpenLayers source
 migrations/     Alembic migrations
 tests/          Mirrors app/, plus shared fixtures
-data/           Real Hays County parcels used by the regression tests
+data/           Real Texas and North Carolina parcels used by the tests
 scripts/        Command-line helpers, including the flood zone loader
 docs/           Architecture diagrams, decision notes, original spec and phase plans
 ```
-
----
-
-## API
-
-Start the server: `uvicorn app.api.app:app --reload`
-
-### Parse endpoints
-
-```
-POST /v1/parse/geojson     JSON body: GeoJSON Polygon/Feature/FeatureCollection
-POST /v1/parse/kml         Multipart file upload (.kml)
-POST /v1/parse/shapefile   Multipart file upload (.zip containing .shp, .shx, .dbf, .prj)
-
-Response:
-{
-  "polygon": { ...GeoJSON Polygon... },
-  "edges": [ { "index": 0, "length_ft": 82.3 }, ... ],
-  "area_sqft": 9840.0,
-  "area_acres": 0.226
-}
-```
-
-The frontend uses the `edges` list to render each edge with its length, letting the user click the road-facing side before submitting.
-
-Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across.
-[Decision 4](docs/decisions/0004-limit-request-and-parcel-size.md) explains why.
-
-### Other endpoints
-
-```
-POST /v1/feasibility   Find and score splits
-POST /v1/split/compute Check a split line you drew
-POST /v1/buildings     Find existing buildings on a parcel
-GET  /health           Health check
-```
-
-### Feasibility request
-
-```
-POST /v1/feasibility
-{
-  "geometry": { ...GeoJSON Polygon... },
-  "frontage_edge_indices": [0],
-  "zoning": {
-    "district_code": "R-1-2",
-    "min_lot_area_sqft": 6825,
-    "min_lot_width_ft": 65,
-    "setback_front_ft": 25,
-    "setback_side_ft": 8,
-    "setback_rear_ft": 15,
-    "minor_subdivision_threshold": 4,
-    "allows_flag_lots": false
-  }
-}
-
-Response:
-{
-  "report_id": null,
-  "status": "complete",
-  "max_theoretical_lots": 2,
-  "scenarios": [
-    {
-      "num_resulting_lots": 2,
-      "lot_layout_type": "SIMPLE_HALVE",
-      "subdivision_review_tier": "ADMINISTRATIVE_MINOR",
-      "risk_flags": [ { "category": "...", "severity": "...", "message": "..." } ],
-      "lots": [
-        {
-          "geometry": { ...GeoJSON Polygon... },
-          "buildable_area": { ...GeoJSON geometry inside the setbacks... },
-          "area_sqft": 9750, "frontage_ft": 75, "width_ft": 75, "depth_ft": 130,
-          "has_direct_frontage": true, "existing_coverage_pct": 0
-        }
-      ],
-      ...
-    }
-  ],
-  "disqualifying_flags": [],
-  "flood_zones": [ { "geometry": { ... }, "zone": "AE", "risk": "HIGH", "parcel_pct": 0.16 } ],
-  "not_checked": ["WETLANDS", "STEEP_SLOPES", ...],
-  "score": { ... },
-  "data_gap": false
-}
-```
-
----
-
-## Running the engine directly
-
-```python
-from shapely.geometry import Polygon, LineString
-from app.engine.calculator import calculate_subdivision_scenarios
-from app.engine.types import ParcelGeometryInput, ZoningRulesInput
-
-parcel = ParcelGeometryInput(
-    boundary=Polygon([(0,0),(80,0),(80,125),(0,125),(0,0)]),
-    frontage_edge=LineString([(0,0),(80,0)]),
-    zoning_district_code="R-1-2",
-)
-zoning = ZoningRulesInput(
-    min_lot_area_sqft=6825,
-    min_lot_width_ft=65,
-    setback_front_ft=25,
-    setback_side_ft=8,
-    setback_rear_ft=15,
-    requires_public_road_frontage=True,
-    allows_flag_lots=False,
-    minor_subdivision_threshold=4,
-)
-result = calculate_subdivision_scenarios(parcel, zoning, constraints=[], existing_structures=[])
-print(result.max_theoretical_lots)
-```
-
----
-
-## Architecture
-
-See [docs/architecture.md](docs/architecture.md) for diagrams.
-
-### Key design decisions
-
-**The engine is pure.** `app/engine/` takes plain dataclasses in and returns plain dataclasses out.
-A test only lets it import from a short approved list, so database, network and file access all fail the build.
-
-**Results do not depend on which way a parcel faces.** The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
-Tests run the same parcel at different angles and compare the results.
-
-**It was checked against answers written down first.** For 18 real parcels in Texas and North Carolina, the expected result was worked out and committed before the app ran.
-It matched on 17. The [validation log](docs/validation.md) explains the miss.
-
-**It says what it did not check.** Every response lists the common deal-breakers this tool does not look at.
-A parcel only counts as having no buildings when both building sources agree, and missing data is shown as a warning.
-
-**Flood zones come from PostGIS, not a live FEMA call.** FEMA's service often drops connections, and stored data keeps a lookup well under a second.
-Large zones are cut into small pieces so the spatial index can skip most of them.
-See [decision 3](docs/decisions/0003-store-flood-zones-in-postgis.md).
-
-**It rejects unclear uploads instead of guessing.** Files with several parcels, boundaries that cross themselves, and shapefiles without a `.prj` are refused with a message saying what to fix.
-See [decision 1](docs/decisions/0001-reject-unclear-parcel-geometry.md).
-
-**Projection is automatic.** The UTM zone is chosen from the parcel's location, so no setup is needed per county.
-Tests check that areas stay within 0.2% of true ground area across the US.
-
-**You pick the road edge.** This avoids depending on a road dataset, at the cost of one click.
-
-**CI enforces the rules.** Tests, lint and a fresh UI build run on every pull request.
-See [decision 2](docs/decisions/0002-ci-enforces-hooks-advise.md).
 
 ---
 
@@ -297,23 +185,3 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 4 | Next | Shareable report links |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |
-
----
-
-## Tech stack
-
-| Layer | Technology |
-|---|---|
-| Language | Python 3.12 |
-| Geometry | Shapely 2 + pyproj |
-| File parsing | fastkml (KML), fiona (Shapefile), built-in json (GeoJSON) |
-| API | FastAPI + uvicorn |
-| Request validation | Pydantic v2 |
-| ORM | SQLAlchemy 2.x + GeoAlchemy2 |
-| Database | PostgreSQL 16 + PostGIS 3.4 |
-| Migrations | Alembic |
-| HTTP client | requests |
-| Testing | pytest + pytest-mock |
-| Frontend | Vite 5 + React 18 + MUI v5 |
-| Map | OpenLayers 9.x (parcel/edge layers, draw, vertex edit) |
-| Linting | ESLint (JS) + ruff (Python), run by pre-commit and enforced in CI |
