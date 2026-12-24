@@ -206,7 +206,7 @@ See [docs/architecture.md](docs/architecture.md) for diagrams.
 ### Key design decisions
 
 **The engine is pure.** `app/engine/` takes plain dataclasses in and returns plain dataclasses out.
-A test scans its imports and fails if it touches a database, the network or the ORM.
+A test only lets it import from a short approved list, so database, network and file access all fail the build.
 
 **Results do not depend on which way a parcel faces.** The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
 Tests run the same parcel at different angles and compare the results.
