@@ -67,7 +67,7 @@ flowchart TB
         ARC --> NORM
     end
 
-    subgraph DB["PostgreSQL + PostGIS (Phase 4+)"]
+    subgraph DB["PostgreSQL + PostGIS (not yet used by the app)"]
         REPORTS["reports\ngeometry_geojson, zoning_rules\nresult (JSONB), status"]
         JURISDICTIONS["jurisdictions (optional)\ngis_feature_server_url\ngis_field_map"]
         JURISDICTIONS --> CFG

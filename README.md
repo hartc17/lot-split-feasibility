@@ -2,23 +2,28 @@
 
 [![CI](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml/badge.svg)](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml)
 
-Automated screening tool that determines whether a residential parcel can be legally subdivided, how many lots it could yield, what each would look like, and whether doing so is financially worth pursuing — without a surveyor or land-use attorney involved up front.
+A screening tool for one early question: could this parcel be split into two or more lots under its zoning rules?
+Upload or draw a parcel, mark the edge that faces the road, and enter the zoning rules.
+It draws the lots that would fit, explains what blocks a split, and lists what it did not check.
 
-**Status:** Phases 0–3, 6, 7, 9 complete. Full-stack tool: FastAPI backend, React + OpenLayers frontend, multi-parcel workspace, scoring engine. Works for any parcel in any US jurisdiction.
+It is a first look, not legal advice or a survey.
+It does not estimate cost, value or profit.
 
 ---
 
 ## What it does
 
-The user provides a parcel and zoning rules. The system:
+1. Reads a parcel from GeoJSON, KML or a zipped shapefile, or from a shape drawn on the map
+2. Projects it from longitude and latitude to local feet
+3. Looks up existing buildings from Microsoft's building footprints and OpenStreetMap
+4. Tries side-by-side and flag-lot splits against the minimum lot size, lot width and setbacks you enter
+5. Ranks the splits that work, with each lot's area, road frontage and buildable area
+6. Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as flood zones and sewer service
 
-1. Accepts parcel geometry from a file upload (GeoJSON, KML, Shapefile), a map draw, or an optional APN lookup
-2. Projects the geometry from WGS84 to local feet (auto-UTM)
-3. Lets the user identify which edge faces the road
-4. Runs a pure-function feasibility engine that tests geometric split strategies (side-by-side strips, flag lots) against the user-entered zoning rules (minimum lot size, frontage, setbacks)
-5. Returns ranked subdivision scenarios with risk flags and a review tier (administrative minor vs. planning commission)
+You can also draw your own split line and have it checked against the same rules.
 
-Output is a `FeasibilityResponse` — structured data ready for report rendering (Phase 5).
+**Where it works:** you supply the parcel and the zoning rules, so nothing is tied to one county.
+The regression tests run on 10 real parcels from Hays County, Texas.
 
 ---
 
@@ -30,7 +35,7 @@ Output is a `FeasibilityResponse` — structured data ready for report rendering
 git clone https://github.com/hartc17/lot-split-feasibility
 cd lot-split-feasibility
 python3.12 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 pre-commit install
 
@@ -55,7 +60,7 @@ cd frontend && npm install && npm run dev
 cd frontend && npm run build
 ```
 
-PostgreSQL + Docker are only needed once the report persistence feature is activated (Phase 4+):
+The app runs without a database. To work on the database models and migrations, copy `.env.example` to `.env`, then:
 
 ```bash
 docker compose up -d
@@ -67,87 +72,20 @@ alembic upgrade head
 ## Project structure
 
 ```
-lot-split-feasibility/
-├── frontend/                # React + MUI + OpenLayers UI (Vite 5)
-│   ├── src/
-│   │   ├── App.jsx          # Root component — sidebar layout, parcel/draw/submit wiring
-│   │   ├── api.js           # Typed wrappers for /v1/parse/* and /v1/feasibility
-│   │   ├── config.js        # Display config: verdict labels, score colors, sub-score names
-│   │   ├── theme.js         # MUI theme overrides (global button/input defaults)
-│   │   ├── components/
-│   │   │   ├── shared.jsx         # CollapsibleSection, SectionLabel, StatRow, StatusChip
-│   │   │   ├── MapView.jsx        # OpenLayers map: parcel/edge layers, draw, modify
-│   │   │   ├── UploadPanel.jsx    # Upload / Draw buttons
-│   │   │   ├── ParcelListPanel.jsx # Parcel list with score badge, edit, delete
-│   │   │   ├── EdgePanel.jsx      # Road-facing edge selection list
-│   │   │   ├── ZoningPanel.jsx    # Zoning rules form (Autocomplete presets, validation)
-│   │   │   └── ResultsPanel.jsx   # Verdict card, split options, lot table, flags, not-checked list
-│   │   └── hooks/
-│   │       ├── useParcels.js      # Per-parcel state collection (add/update/remove/active)
-│   │       └── useMapLayers.js    # OL layer builders and parcel-to-map sync helpers
-│   ├── eslint.config.js     # ESLint flat config (react-hooks, react-refresh)
-│   ├── vite.config.js       # base: '/static/', proxies /v1 to :8000 in dev
-│   └── package.json
-├── app/
-│   ├── engine/              # Pure feasibility calculation — zero I/O, zero DB
-│   │   ├── types.py         # Input/output dataclasses
-│   │   ├── geometry.py      # Shapely helpers
-│   │   ├── frame.py         # Road-aligned coordinate frame used by the split strategies
-│   │   ├── eligibility.py   # Fast-fail checks (area, multi-district)
-│   │   ├── strategies/      # Split strategies: strip, flag lot
-│   │   ├── constraints.py   # Per-lot environmental constraint filtering
-│   │   ├── inputs.py        # Bridge: parsed geometry + user form → engine types
-│   │   └── calculator.py    # Main entry point
-│   ├── scoring/             # 0–100 score + verdict (rule-based, post-engine)
-│   ├── parsers/             # File format parsers — WGS84 Polygon out, no DB
-│   │   ├── geojson.py       # GeoJSON (FeatureCollection, Feature, bare Polygon)
-│   │   ├── kml.py           # KML (Google Maps/Earth export)
-│   │   ├── shapefile.py     # Shapefile zip, converted from its own CRS
-│   │   ├── parcel_polygon.py # Shared rule: exactly one valid polygon
-│   │   └── projection.py    # WGS84 → local feet (auto-UTM zone detection)
-│   ├── api/                 # FastAPI app
-│   │   ├── app.py           # App + router registration + static file serving
-│   │   ├── schemas.py       # Pydantic request/response models
-│   │   └── routes/
-│   │       ├── parse.py        # POST /v1/parse/{geojson,kml,shapefile}
-│   │       └── feasibility.py  # POST /v1/feasibility
-│   ├── static/              # Built frontend assets — generated by `npm run build`, do not edit
-│   ├── adapters/            # Optional: ArcGIS parcel fetch (convenience path)
-│   │   ├── base.py          # ParcelRecord, JurisdictionConfig
-│   │   ├── arcgis.py        # Generic ArcGIS REST adapter (any county)
-│   │   ├── normalizer.py    # GeoJSON → Parcel fields, geodetic area
-│   │   ├── zoning_mapper.py # Raw GIS code → ZoningDistrict (DB-backed)
-│   │   └── ingestion.py     # Orchestrates fetch + normalize + DB upsert
-│   └── models/              # SQLAlchemy ORM models (PostgreSQL + PostGIS)
-│       ├── report.py        # Primary model: stores geometry + rules + result
-│       ├── jurisdiction.py  # Optional: multi-jurisdiction config
-│       ├── zoning_district.py
-│       ├── parcel.py
-│       ├── environmental_constraint.py
-│       ├── subdivision_scenario.py
-│       └── feasibility_report.py
-├── migrations/              # Alembic migrations
-├── docs/decisions/          # Short notes on notable tradeoffs
-├── .github/workflows/       # CI: tests, lint, UI build check
-├── .claude/                 # Claude Code rules, permissions and edit hooks
-├── tests/
-│   ├── engine/              # Unit tests — no DB, no network
-│   ├── parsers/             # Parser + projection tests
-│   ├── api/                 # Endpoint tests — DB mocked
-│   ├── adapters/            # Adapter tests — HTTP mocked, no DB
-│   ├── models/              # Model structure tests
-│   └── fixtures/            # Synthetic parcel/zoning fixtures
-├── scripts/
-│   ├── seed_hays_county.py  # Optional: seed Kyle TX jurisdiction for APN-lookup path
-│   └── validate_parcels.py  # Optional: CLI spot-check of real APNs
-├── docs/
-│   ├── architecture.md      # System + engine diagrams (Mermaid)
-│   ├── pilot-jurisdiction.md # Kyle TX zoning reference data
-│   └── superpowers/plans/   # Phase plan documents
-├── .pre-commit-config.yaml  # ruff + ruff-format + eslint hooks
-├── docker-compose.yml       # PostgreSQL 16 + PostGIS 3.4 (for persistence)
-├── pyproject.toml
-└── alembic.ini
+app/
+  engine/       Pure split calculation: no database, network or file access
+  scoring/      Rule-based 0-100 score and verdict
+  parsers/      GeoJSON, KML and shapefile readers, and projection to feet
+  adapters/     Outside data: building footprints, and an ArcGIS parcel client
+  api/          FastAPI app, request and response schemas, one router per resource
+  models/       SQLAlchemy models (PostgreSQL + PostGIS)
+  static/       Built frontend, generated by `npm run build`
+frontend/       React + MUI + OpenLayers source
+migrations/     Alembic migrations
+tests/          Mirrors app/, plus shared fixtures
+data/           Real Hays County parcels used by the regression tests
+scripts/        Command-line helpers for Hays County parcel and zoning data
+docs/           Architecture diagrams, decision notes, original spec and phase plans
 ```
 
 ---
@@ -156,7 +94,7 @@ lot-split-feasibility/
 
 Start the server: `uvicorn app.api.app:app --reload`
 
-### Parse endpoints — return polygon + labeled edges, no DB write
+### Parse endpoints
 
 ```
 POST /v1/parse/geojson     JSON body: GeoJSON Polygon/Feature/FeatureCollection
@@ -174,7 +112,16 @@ Response:
 
 The frontend uses the `edges` list to render each edge with its length, letting the user click the road-facing side before submitting.
 
-### Feasibility endpoint
+### Other endpoints
+
+```
+POST /v1/feasibility   Find and score splits
+POST /v1/split/compute Check a split line you drew
+POST /v1/buildings     Find existing buildings on a parcel
+GET  /health           Health check
+```
+
+### Feasibility request
 
 ```
 POST /v1/feasibility
@@ -254,45 +201,51 @@ print(result.max_theoretical_lots)
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for full Mermaid diagrams.
+See [docs/architecture.md](docs/architecture.md) for diagrams.
 
 ### Key design decisions
 
-**Engine isolation.** `app/engine/` is a pure function — zero imports from `app/models`, `app/adapters`, SQLAlchemy, or any I/O module. Enforced at test time by an AST scanner (`tests/engine/test_engine_isolation.py`). Takes plain Python dataclasses in, returns plain Python dataclasses out. Unit-testable without a database or network connection.
+**The engine is pure.** `app/engine/` takes plain dataclasses in and returns plain dataclasses out.
+A test scans its imports and fails if it touches a database, the network or the ORM.
 
-**Road-aligned frame.** The engine rotates each parcel so the road runs along +x and depth runs along +y, tests splits there, then rotates the resulting lots back. Results therefore do not depend on which way a parcel faces. Orientation tests and real Hays County parcels guard this.
+**Results do not depend on which way a parcel faces.** The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
+Tests run the same parcel at different angles and compare the results.
 
-**Says what it did not check.** Every response lists the common deal-breakers this tool does not look at, such as flood zones and sewer service.
-The score covers only what was actually checked, and missing building data is shown as a warning.
+**It says what it did not check.** Every response lists the common deal-breakers this tool does not look at.
+A parcel only counts as having no buildings when both building sources agree, and missing data is shown as a warning.
 
-**User-provided geometry and rules.** The primary flow does not require county GIS integration or a jurisdiction database. The user supplies parcel geometry (upload or draw) and zoning rules (web form). This makes the tool work for any parcel in any US jurisdiction on day one.
+**It rejects unclear uploads instead of guessing.** Files with several parcels, boundaries that cross themselves, and shapefiles without a `.prj` are refused with a message saying what to fix.
+See [decision 1](docs/decisions/0001-reject-unclear-parcel-geometry.md).
 
-**Auto-UTM projection.** Uploaded geometry arrives in WGS84. `app/parsers/projection.py` auto-detects the UTM zone from the parcel centroid, projects to meters, and scales to US feet — no per-jurisdiction CRS configuration required.
+**Projection is automatic.** The UTM zone is chosen from the parcel's location, so no setup is needed per county.
+Tests check that areas stay within 0.2% of true ground area across the US.
 
-**Reject instead of guess.** An upload must hold exactly one valid polygon.
-Files with several parcels, multi-part parcels, boundaries that cross themselves, and shapefiles without a `.prj` are rejected with a message saying what to fix.
-Silently picking one shape would screen the wrong land.
+**You pick the road edge.** This avoids depending on a road dataset, at the cost of one click.
 
-**User-selected frontage edge.** After parsing, the API returns each polygon edge with its length in feet. The frontend displays these so the user can click the road-facing side. No road centerline dataset or spatial join required.
-
-**Optional APN-lookup path.** The Phase 2 ArcGIS adapter (`app/adapters/`) remains available as a convenience path: given an APN, it fetches geometry from a county GIS and returns it in the same format as a file upload. Adding a new county that runs ArcGIS requires only a DB row, not new Python code.
+**CI enforces the rules.** Tests, lint and a fresh UI build run on every pull request.
+See [decision 2](docs/decisions/0002-ci-enforces-hooks-advise.md).
 
 ---
 
-## Build phases
+## Status
+
+Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibility-spec.md).
 
 | Phase | Status | Description |
 |---|---|---|
-| 0 | ✅ Complete | Jurisdiction research + zoning data (Kyle TX reference) |
-| 1 | ✅ Complete | Core feasibility engine + SQLAlchemy models, 88 tests |
-| 2 | ✅ Complete | Generic ArcGIS parcel adapter (optional path), Alembic migrations |
-| 3 | ✅ Complete | Geometry parsers (GeoJSON/KML/SHP), projection, FastAPI endpoints, 171 tests |
-| 4 | Pending | Report persistence (reports table → Postgres) |
-| 5 | Pending | Report rendering (HTML + PDF) |
-| 6 | ✅ Complete | React + MUI + OpenLayers UI — file upload, draw, edge selection, zoning form, results |
-| 7 | ✅ Complete | 0–100 scoring engine, verdict card, sub-score breakdown |
-| 8 | Pending | Pilot validation (50–100 real parcels) |
-| 9 | ✅ Complete | Multi-parcel workspace — multi-upload/draw, per-parcel state, parcel list, shape editing |
+| 0 | Done | Zoning research for Kyle, Texas |
+| 1 | Done | Split engine and database models |
+| 2 | Done | ArcGIS parcel client and migrations, used by scripts only |
+| 3 | Done | File parsers, projection and API |
+| 6 | Done | Web UI |
+| 7 | Done | Scoring and verdict |
+| 9 | Done | Multi-parcel workspace |
+| 11 | Done | Building footprints |
+| 12 | Next | FEMA flood zones, stored and queried in PostGIS |
+| 10 | Planned | Validation log: real parcels checked by hand, failures included |
+| 4 | Planned | Shareable report links |
+| 5 | Not planned | PDF reports |
+| 8 | Not planned | Sales comparisons and valuation |
 
 ---
 
@@ -301,16 +254,15 @@ Silently picking one shape would screen the wrong land.
 | Layer | Technology |
 |---|---|
 | Language | Python 3.12 |
-| Geometry | Shapely 2.x + pyproj (geodetic area + UTM projection) |
+| Geometry | Shapely 2 + pyproj |
 | File parsing | fastkml (KML), fiona (Shapefile), built-in json (GeoJSON) |
 | API | FastAPI + uvicorn |
 | Request validation | Pydantic v2 |
 | ORM | SQLAlchemy 2.x + GeoAlchemy2 |
-| Database | PostgreSQL 16 + PostGIS 3.4 (persistence, pending) |
+| Database | PostgreSQL 16 + PostGIS 3.4 (models and migrations; not yet used by the app) |
 | Migrations | Alembic |
-| HTTP client | requests (APN-lookup path only) |
-| Testing | pytest + pytest-mock + httpx (TestClient) |
-| Future: Reports | Jinja2 + Playwright |
+| HTTP client | requests |
+| Testing | pytest + pytest-mock |
 | Frontend | Vite 5 + React 18 + MUI v5 |
 | Map | OpenLayers 9.x (parcel/edge layers, draw, vertex edit) |
 | Linting | ESLint (JS) + ruff (Python), run by pre-commit and enforced in CI |

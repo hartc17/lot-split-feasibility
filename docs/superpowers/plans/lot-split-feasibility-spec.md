@@ -635,18 +635,20 @@ This sequencing exists to make sure the hardest-to-validate, most central piece 
 Jurisdiction research for Kyle TX (City of Kyle zoning districts, GIS sources). Retained as reference data for testing realistic inputs. No longer a blocking prerequisite — the engine can be tested with any synthetic inputs.
 
 **Phase 1 — Data models & core engine, fixture-driven (✅ complete).**
-SQLAlchemy models. Calculation engine against hand-written test fixtures (Section 6.3). 88 tests passing. Fully unit-tested, zero external dependencies.
+SQLAlchemy models. Calculation engine against hand-written test fixtures (Section 6.3). Fully unit-tested, zero external dependencies.
 
 **Phase 2 — Generic ArcGIS parcel adapter (✅ complete, optional path).**
-`ArcGISParcelAdapter` parameterized by `JurisdictionConfig` from a `Jurisdiction` DB row. Alembic migration. Kyle TX seed script. 32 adapter tests. This is the APN-lookup convenience path, not required for core functionality.
+`ArcGISParcelAdapter` parameterized by `JurisdictionConfig` from a `Jurisdiction` DB row. Alembic migration. Kyle TX seed script.  This is the APN-lookup convenience path, not required for core functionality.
 
 **Phase 3 — Geometry input layer + FastAPI (✅ complete).**
-Parsers for GeoJSON, KML, Shapefile. Auto-UTM projection to feet. `app/engine/inputs.py` bridge. FastAPI app with `/v1/parse/*` and `/v1/feasibility`. 132 tests total, all passing. API works without a database.
+Parsers for GeoJSON, KML, Shapefile. Auto-UTM projection to feet. `app/engine/inputs.py` bridge. FastAPI app with `/v1/parse/*` and `/v1/feasibility`. API works without a database.
 
 **Phase 4 — Report persistence.**
 Activate the `reports` table (migration `b2a3f91dc017` already written). Wire `POST /v1/feasibility` to store inputs + result. Requires PostgreSQL to be running (`docker compose up -d && alembic upgrade head`).
 
-**Phase 5 — Report rendering.**
+**Phase 5 — Report rendering (not planned).**
+Cut from scope: the results screen and shareable links cover the need.
+Original plan:
 HTML template (Jinja2) + SVG lot diagram from engine geometry output. PDF export (Playwright). `GET /v1/feasibility/{id}/pdf`.
 
 **Phase 6 — Web UI (✅ complete).**
@@ -655,14 +657,17 @@ React 18 + MUI v5 + OpenLayers 9.x SPA. Source in `frontend/`, built to `app/sta
 **Phase 7 — Scoring & risk model (✅ complete).**
 `app/scoring/scoring.py` — deterministic 0–100 score across four weighted sub-scores (zoning compliance 40%, physical buildability 30%, access/utility 15%, process complexity 15%). Financial upside is left out until Phase 8 supplies real values, because a placeholder would have skewed every score. `score_result()` returns a `FeasibilityScore` with sub-score breakdowns and a `Recommendation` enum (PURSUE / PURSUE_WITH_CAUTION / UNLIKELY / NOT_FEASIBLE). The response also lists what was not checked. Score and verdict card rendered in the UI.
 
-**Phase 8 — Comps/valuation layer.**
+**Phase 8 — Comps/valuation layer (not planned).**
+Cut from scope: reliable sales data needs a paid license.
 Section 5.6/7.3 — financial quick-screen. Intentionally last; the rest of the product is complete without it.
 
 **Phase 9 — Multi-parcel workspace (✅ complete).**
 `frontend/src/hooks/useParcels.js` + `useMapLayers.js`. Multi-file upload, multi-draw, per-parcel state, `ParcelListPanel`, shape editing for all parcels (not just drawn), collapsible sidebar sections, `ZoningPanel` with Autocomplete presets + inline field validation, docked sticky Run button via `useImperativeHandle`, parcel deselect on empty map click.
 
-**Phase 10 — Pilot validation.**
-Run against 50–100 real parcels (any jurisdiction; users can provide their own zoning inputs). Manually audit a sample of reports for correctness.
+**Phase 10 — Validation log.**
+Check about a dozen real parcels by hand, in more than one UTM zone.
+Write down the expected result before running each one, and keep a log of the failures.
+This replaces the original plan of 50-100 parcels, because a small set checked properly says more than a large one that was not.
 
 **Phase 11 — Building footprints. (Complete)**
 Auto-fetches Microsoft Global ML Building Footprints for every parsed parcel, with OSM Overpass as a second source when Microsoft fails or finds nothing.
@@ -670,6 +675,9 @@ Wired into the engine: split line crossing check (`SPLIT_LINE_CROSSES_STRUCTURE`
 New `POST /v1/buildings` endpoint, `app/adapters/buildings.py` with LRU tile cache, `app/parsers/quadkey.py` for tile indexing.
 Frontend shows footprints as a togglable map layer (conflict-highlighted in red), inline warnings in SplitPanel, coverage stats in ResultsPanel.
 Plan: `docs/superpowers/plans/2026-07-06-lot-split-phase11-building-footprints.md`.
+
+**Phase 12 — FEMA flood zones.**
+Load FEMA flood hazard areas into PostGIS, find the overlap with each lot using spatial SQL, and shade the zones on the map.
 
 ---
 
