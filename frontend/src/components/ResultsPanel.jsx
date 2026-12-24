@@ -43,32 +43,35 @@ function SubScores({ subScores }) {
     <Box>
       <SectionLabel sx={{ mb: 1 }}>How the score is made up</SectionLabel>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {Object.entries(subScores).map(([key, sub]) => (
-          <Box key={key}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.25 }}>
-              <Typography variant="caption" fontWeight={600}>
-                {SUBSCORE_LABELS[key] ?? key}
-                <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.75 }}>
-                  {Math.round(sub.weight * 100)}% of score
+        {Object.entries(SUBSCORE_LABELS).map(([key, label]) => {
+          const sub = subScores[key];
+          return (
+            <Box key={key}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.25 }}>
+                <Typography variant="caption" fontWeight={600}>
+                  {label}
+                  <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.75 }}>
+                    {Math.round(sub.weight * 100)}% of score
+                  </Typography>
                 </Typography>
+                <Typography variant="caption" fontWeight={700}>{sub.score}</Typography>
+              </Box>
+              <LinearProgress
+                variant="determinate"
+                value={sub.score}
+                sx={{
+                  height: 5,
+                  borderRadius: 3,
+                  bgcolor: 'divider',
+                  '& .MuiLinearProgress-bar': { bgcolor: scoreColor(sub.score), borderRadius: 3 },
+                }}
+              />
+              <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+                {sub.explanation}
               </Typography>
-              <Typography variant="caption" fontWeight={700}>{sub.score}</Typography>
             </Box>
-            <LinearProgress
-              variant="determinate"
-              value={sub.score}
-              sx={{
-                height: 5,
-                borderRadius: 3,
-                bgcolor: 'divider',
-                '& .MuiLinearProgress-bar': { bgcolor: scoreColor(sub.score), borderRadius: 3 },
-              }}
-            />
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-              {sub.explanation}
-            </Typography>
-          </Box>
-        ))}
+          );
+        })}
       </Box>
     </Box>
   );
@@ -261,6 +264,13 @@ export default function ResultsPanel({
         <Alert severity="warning" sx={{ mb: 1.5 }}>
           We could not confirm whether this parcel has buildings on it, so these results assume it
           is vacant. Check aerial imagery first.
+        </Alert>
+      )}
+
+      {scenario && !not_checked.includes('EXISTING_BUILDINGS') && (
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
+          Building data can miss newer buildings. Switch the map to Satellite and check that nothing
+          else stands on these lots.
         </Alert>
       )}
 
