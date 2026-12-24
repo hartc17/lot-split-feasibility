@@ -8,6 +8,7 @@ from app.api.limits import RequestSizeLimit
 from app.api.routes.buildings import router as buildings_router
 from app.api.routes.feasibility import router as feasibility_router
 from app.api.routes.parse import router as parse_router
+from app.api.routes.reports import router as reports_router
 from app.api.routes.split import router as split_router
 
 _STATIC_DIR = pathlib.Path(__file__).parent.parent / "static"
@@ -23,6 +24,7 @@ app.include_router(parse_router, prefix="/v1/parse")
 app.include_router(feasibility_router, prefix="/v1/feasibility")
 app.include_router(split_router, prefix="/v1/split")
 app.include_router(buildings_router, prefix="/v1/buildings")
+app.include_router(reports_router, prefix="/v1/reports")
 
 
 @app.get("/health")
@@ -33,6 +35,13 @@ async def health() -> dict:
 @app.get("/")
 async def root() -> FileResponse:
     return FileResponse(_STATIC_DIR / "index.html")
+
+
+@app.get("/r/{report_id}")
+async def report_page(report_id: str) -> FileResponse:
+    """The same page as "/". It loads the report itself, and says so if there is none."""
+    # Reports are for whoever has the link, so they stay out of search engines.
+    return FileResponse(_STATIC_DIR / "index.html", headers={"X-Robots-Tag": "noindex"})
 
 
 # Serve CSS, JS, and other static assets at /static/*

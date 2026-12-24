@@ -26,6 +26,7 @@ flowchart TB
         PARSE["/v1/parse/*\nReturns polygon + labeled edges\n(user picks road side)"]
         FEAS["/v1/feasibility POST\nRuns engine, returns result"]
         BLDG["/v1/buildings POST\nFetches footprints for a parcel"]
+        REP["/v1/reports\nSaves and loads shared reports"]
         HEALTH["/health"]
     end
 
@@ -68,7 +69,7 @@ flowchart TB
     end
 
     subgraph DB["PostgreSQL + PostGIS"]
-        REPORTS["reports\ngeometry_geojson, zoning_rules\nresult (JSONB), status"]
+        REPORTS["reports\nrequest, result (JSONB)"]
         JURISDICTIONS["jurisdictions (optional)\ngis_feature_server_url\ngis_field_map"]
         JURISDICTIONS --> CFG
     end
@@ -90,8 +91,9 @@ flowchart TB
     BPG --> CA
     BZR --> CA
 
-    CA --> REPORTS
     CA --> FEAS
+    FEAS --> REP
+    REP --> REPORTS
 ```
 
 ## Input → Parse → Select Edge → Run Flow
@@ -164,6 +166,7 @@ Only the position of each building stays in memory, because a dense city's tile 
 Microsoft misses recent construction and OSM misses unmapped areas.
 A parcel therefore only counts as having no buildings when both sources agree.
 Otherwise the response sets `data_gap`.
+Both can still miss the same building, so every suggested split tells the user to check the satellite map.
 
 ## Flood Zone Lookup
 
@@ -180,6 +183,13 @@ flowchart LR
 
 FEMA maps low-risk land as well as flood zones, so a gap means missing data and not safety.
 A parcel only counts as checked when zones with a known risk cover all of it.
+
+## Shared Reports
+
+A shared link opens a saved copy of the request and the response, so it keeps showing the original answer.
+The server runs the analysis itself when a link is made, and never stores a result sent by the browser.
+The `/r/{id}` page is the same frontend, which loads the report and shows it read-only.
+See [decision 6](decisions/0006-store-report-snapshots.md).
 
 ## Projection Pipeline
 
@@ -199,14 +209,10 @@ flowchart LR
 erDiagram
     reports {
         uuid id PK
-        jsonb geometry_geojson
-        int frontage_edge_index
-        jsonb zoning_rules
+        string label
+        jsonb request
         jsonb result
-        string status
-        text error_message
         timestamp created_at
-        timestamp completed_at
     }
 
     jurisdictions {
@@ -250,7 +256,7 @@ erDiagram
     zoning_districts ||--o{ parcels : "governs"
 ```
 
-> **Note:** The `reports` table is the primary table for the user-input flow and requires only PostgreSQL (no PostGIS). The `jurisdictions`, `zoning_districts`, and `parcels` tables support the optional APN-lookup path and are only needed if that feature is activated.
+> **Note:** The app uses `reports` and `flood_zones`, and runs without either. The `jurisdictions`, `zoning_districts`, and `parcels` tables support the optional APN-lookup path and are only needed if that feature is activated.
 
 ## Engine Isolation Contract
 

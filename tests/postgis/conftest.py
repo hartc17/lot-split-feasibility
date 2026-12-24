@@ -47,8 +47,9 @@ def migrated_engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def database(migrated_engine: Engine, mocker) -> Engine:
-    """The test database with no flood zones, used by the app in place of its own."""
+    """The test database with no rows, used by the app in place of its own."""
     with migrated_engine.begin() as connection:
-        connection.execute(text("TRUNCATE flood_zones"))
-    mocker.patch("app.adapters.flood_zones.get_engine", return_value=migrated_engine)
+        connection.execute(text("TRUNCATE flood_zones, reports"))
+    for module in ("flood_zones", "reports"):
+        mocker.patch(f"app.adapters.{module}.get_engine", return_value=migrated_engine)
     return migrated_engine

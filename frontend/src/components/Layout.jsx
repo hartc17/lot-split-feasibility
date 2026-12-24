@@ -1,0 +1,34 @@
+import { Box } from '@mui/material';
+import Header from './Header';
+
+/** Header, map and side panel. The panel moves below the map on narrow screens. */
+export default function Layout({ map, children, hidePanel = false }) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Header />
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
+        <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative' }}>
+          {map}
+        </Box>
+        {!hidePanel && (
+          <Box
+            component="aside"
+            sx={{
+              width: { xs: '100%', md: 384 },
+              flex: { xs: '1 1 0', md: '0 0 auto' },
+              minHeight: 0,
+              bgcolor: 'background.paper',
+              borderStyle: 'solid',
+              borderWidth: { xs: '1px 0 0', md: '0 0 0 1px' },
+              borderColor: 'divider',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {children}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}

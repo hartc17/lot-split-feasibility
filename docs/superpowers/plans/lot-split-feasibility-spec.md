@@ -564,21 +564,25 @@ POST   /v1/parse/shapefile
 
 POST   /v1/feasibility
   Body: { geometry (GeoJSON), frontage_edge_indices (int[]), zoning (ZoningRulesRequest) }
-  Response: { report_id, status, max_theoretical_lots, scenarios[], disqualifying_flags[], data_gap }
+  Response: { status, max_theoretical_lots, scenarios[], disqualifying_flags[], data_gap }
 
-GET    /v1/feasibility/{report_id}
-  Response: same FeasibilityResponse (once report persistence is activated in Phase 4)
+POST   /v1/reports
+  Body: same as /v1/feasibility, plus label
+  Response: { id }
+
+GET    /v1/reports/{id}
+  Response: { id, label, created_at, request, result }
 ```
 
 ### 9.2 Request lifecycle
 
-`POST /v1/feasibility` is synchronous in the current implementation — it runs the engine inline and returns within milliseconds (the engine has no I/O). Report persistence to the `reports` table is the only async concern; it is deferred until Phase 4 (Postgres setup). No task queue is required for the core engine path.
+`POST /v1/feasibility` is synchronous in the current implementation — it runs the engine inline and returns within milliseconds (the engine has no I/O). Saving a report to the `reports` table is synchronous too. No task queue is required for the core engine path.
 
 A task queue (Celery + Redis) would be appropriate if environmental constraint adapters (Phase 4+) or external data fetches (APN-lookup path) are added to the report pipeline, since those introduce variable latency from external APIs. That decision should be deferred until the latency profile of the full pipeline is known.
 
 ### 9.3 Idempotency
 
-User-submitted geometry inputs have no natural key for deduplication. For now, every `POST /v1/feasibility` creates a new report row. Future: allow a client-supplied `idempotency_key` to return a cached result for identical inputs within a time window.
+User-submitted geometry inputs have no natural key for deduplication. For now, every `POST /v1/reports` creates a new report row, and `POST /v1/feasibility` stores nothing. Future: allow a client-supplied `idempotency_key` to return a cached result for identical inputs within a time window.
 
 ---
 
@@ -645,8 +649,9 @@ SQLAlchemy models. Calculation engine against hand-written test fixtures (Sectio
 **Phase 3 — Geometry input layer + FastAPI (✅ complete).**
 Parsers for GeoJSON, KML, Shapefile. Auto-UTM projection to feet. `app/engine/inputs.py` bridge. FastAPI app with `/v1/parse/*` and `/v1/feasibility`. API works without a database.
 
-**Phase 4 — Report persistence.**
-Activate the `reports` table (migration `b2a3f91dc017` already written). Wire `POST /v1/feasibility` to store inputs + result. Requires PostgreSQL to be running (`docker compose up -d && alembic upgrade head`).
+**Phase 4 — Report persistence (✅ complete).**
+`POST /v1/reports` saves the inputs and result when the user asks for a link, and `/r/{id}` opens it.
+See [decision 6](../../decisions/0006-store-report-snapshots.md).
 
 **Phase 5 — Report rendering (not planned).**
 Cut from scope: the results screen and shareable links cover the need.

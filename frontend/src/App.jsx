@@ -1,18 +1,22 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from '@mui/material';
 import MapView from './components/MapView';
-import Header from './components/Header';
+import Layout from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
 import AddParcelButtons from './components/AddParcelButtons';
 import ParcelListPanel from './components/ParcelListPanel';
 import EdgePanel from './components/EdgePanel';
-import ZoningPanel, { ZONING_DEFAULTS, isZoningComplete } from './components/ZoningPanel';
+import ZoningPanel from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
+import ShareBar from './components/ShareBar';
 import { CollapsibleSection, Section } from './components/shared';
 import { useParcels } from './hooks/useParcels';
 import { SAMPLE } from './sample';
-import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
+import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields';
+import {
+  parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings,
+} from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
 const NO_LOTS = [];
@@ -95,7 +99,7 @@ export default function App() {
     }
   }, [add, _fetchAndStoreBuildings]);
 
-  const handleEdgeToggle = useCallback((index) => {
+  const handleEdgeToggle = (index) => {
     if (!activeParcelId) return;
     const current = activeParcel?.selectedEdgeIndices ?? [];
     update(activeParcelId, {
@@ -105,36 +109,42 @@ export default function App() {
       results: null,
       splitSections: null,
     });
-  }, [activeParcelId, activeParcel?.selectedEdgeIndices, update]);
+  };
 
-  const handleZoningChange = useCallback((values) => {
+  const handleZoningChange = (values) => {
     if (!activeParcelId) return;
     // Autocomplete fields re-report their initial value on mount, which must not discard results.
     const changed = Object.keys(values).some((k) => values[k] !== activeParcel?.zoningForm[k]);
     if (changed) update(activeParcelId, { zoningForm: values, results: null, splitSections: null });
-  }, [activeParcelId, activeParcel?.zoningForm, update]);
+  };
 
   const handleZoningSubmit = useCallback(async (zoningData) => {
     if (!activeParcel) return;
     update(activeParcelId, { loading: true, results: null });
     setApiError(null);
     try {
-      const splitLineGeoms = (activeParcel.splitLines ?? []).map((l) => l.geometry4326);
       const footprintsKnown = !activeParcel.footprintsLoading && !activeParcel.footprintsDataGap;
-      const data = await runFeasibility(
-        activeParcel.polygon4326,
-        activeParcel.selectedEdgeIndices,
-        zoningData,
-        splitLineGeoms.length ? splitLineGeoms : null,
-        footprintsKnown ? activeParcel.footprints : null,
-      );
-      update(activeParcelId, { results: data, selectedScenario: 0, loading: false });
+      const request = feasibilityRequest({
+        geometry: activeParcel.polygon4326,
+        frontageEdgeIndices: activeParcel.selectedEdgeIndices,
+        zoning: zoningData,
+        splitLines: activeParcel.splitLines.map((l) => l.geometry4326),
+        footprints: footprintsKnown ? activeParcel.footprints : null,
+      });
+      const data = await runFeasibility(request);
+      update(activeParcelId, { results: data, request, reportId: null, selectedScenario: 0, loading: false });
       setTab('results');
     } catch (err) {
       update(activeParcelId, { loading: false });
       setApiError(err.message);
     }
   }, [activeParcel, activeParcelId, update]);
+
+  const handleShare = async () => {
+    const { id, label, request } = activeParcel;
+    const report = await createReport(label, request);
+    update(id, { reportId: report.id });
+  };
 
   const handleParcelModified = useCallback(async (geojson) => {
     if (!activeParcelId) return;
@@ -174,7 +184,7 @@ export default function App() {
   }, [activeParcelId, setActiveParcelId]);
 
   const {
-    polygon4326, selectedEdgeIndices, zoningForm, splitLines, results, footprints, footprintsLoading, footprintsDataGap,
+    polygon4326, selectedEdgeIndices, zoningForm, splitLines, results, request, footprints, footprintsLoading, footprintsDataGap,
   } = activeParcel ?? {};
   const canCheckSplit = splitLines?.length > 0 && selectedEdgeIndices.length > 0 && isZoningComplete(zoningForm);
 
@@ -210,8 +220,10 @@ export default function App() {
       splitLines: lines,
       splitSections: null,
       results: results && { ...results, manual_split: null },
+      request: { ...request, split_lines: undefined },
+      reportId: null,
     });
-  }, [activeParcelId, results, update]);
+  }, [activeParcelId, results, request, update]);
 
   const handleSplitLineAdded = useCallback((geometry4326) => {
     setSplitLines([...(splitLines ?? []), { id: crypto.randomUUID(), geometry4326 }]);
@@ -269,11 +281,10 @@ export default function App() {
   const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Header />
-
-      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
-        <Box sx={{ flex: { xs: drawMode ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative' }}>
+    <Layout
+      hidePanel={drawMode}
+      map={(
+        <>
           <MapView
             parcels={parcels}
             activeParcelId={activeParcelId}
@@ -310,140 +321,127 @@ export default function App() {
               <Button variant="contained" onClick={() => setDrawMode(false)}>Done</Button>
             </Box>
           )}
-        </Box>
+        </>
+      )}
+    >
+      {parcels.length > 0 && (
+        <Tabs
+          value={showResults ? 'results' : 'setup'}
+          onChange={(_, value) => setTab(value)}
+          variant="fullWidth"
+          sx={{ flexShrink: 0, minHeight: 44, borderBottom: '1px solid', borderColor: 'divider' }}
+        >
+          <Tab value="setup" label="Parcel and rules" />
+          <Tab value="results" label="Results" disabled={!results} />
+        </Tabs>
+      )}
 
-        {!drawMode && (
-          <Box
-            component="aside"
-            sx={{
-              width: { xs: '100%', md: 384 },
-              flex: { xs: '1 1 0', md: '0 0 auto' },
-              minHeight: 0,
-              bgcolor: 'background.paper',
-              borderStyle: 'solid',
-              borderWidth: { xs: '1px 0 0', md: '0 0 0 1px' },
-              borderColor: 'divider',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {parcels.length > 0 && (
-              <Tabs
-                value={showResults ? 'results' : 'setup'}
-                onChange={(_, value) => setTab(value)}
-                variant="fullWidth"
-                sx={{ flexShrink: 0, minHeight: 44, borderBottom: '1px solid', borderColor: 'divider' }}
-              >
-                <Tab value="setup" label="Parcel and rules" />
-                <Tab value="results" label="Results" disabled={!results} />
-              </Tabs>
-            )}
-
-            <Box key={showResults ? activeParcelId : 'setup'} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-              {apiError && (
-                <Box ref={errorRef} sx={{ px: 2.5, pt: 2 }}>
-                  <Alert severity="error" onClose={() => setApiError(null)}>{apiError}</Alert>
-                </Box>
-              )}
-
-              {parcels.length === 0 && (
-                <WelcomePanel
-                  onLoadSample={handleLoadSample}
-                  onUploadFiles={handleUploadFiles}
-                  onStartDraw={handleStartDraw}
-                />
-              )}
-
-              {parcels.length > 0 && !showResults && (
-                <Section
-                  title={parcels.length === 1 ? 'Parcel' : 'Parcels'}
-                  action={<Button color="inherit" onClick={handleClearAll}>Clear all</Button>}
-                >
-                  <ParcelListPanel
-                    parcels={parcels}
-                    activeParcelId={activeParcelId}
-                    editMode={editMode}
-                    onActivate={handleActivateParcel}
-                    onEditParcel={handleEditParcel}
-                    onRemove={remove}
-                  />
-                  <AddParcelButtons onUploadFiles={handleUploadFiles} onStartDraw={handleStartDraw} />
-                </Section>
-              )}
-
-              {parcelLoaded && !showResults && (
-                <>
-                  <Section title="Road side">
-                    <EdgePanel
-                      key={activeParcelId}
-                      edges={activeParcel.edges}
-                      selectedEdgeIndices={activeParcel.selectedEdgeIndices}
-                      onToggleEdge={handleEdgeToggle}
-                    />
-                  </Section>
-                  <Box ref={zoningRef}>
-                    <Section title="Zoning rules">
-                      <ZoningPanel
-                        key={activeParcelId}
-                        ref={zoningPanelRef}
-                        onSubmit={handleZoningSubmit}
-                        initialValues={activeParcel.zoningForm}
-                        onFormChange={handleZoningChange}
-                      />
-                    </Section>
-                  </Box>
-                  <CollapsibleSection
-                    key={`split-${activeParcelId}`}
-                    title="Your own split lines"
-                    defaultOpen={hasSplitLines || splitMode}
-                  >
-                    <SplitPanel
-                      splitLines={activeParcel.splitLines}
-                      splitSections={activeParcel.splitSections}
-                      splitSectionsLoading={activeParcel.splitSectionsLoading}
-                      waitingFor={canCheckSplit ? null : 'Pick the road side and fill in the zoning rules to check these pieces.'}
-                      buildingsUnknown={footprintsLoading || footprintsDataGap}
-                      splitMode={splitMode}
-                      onToggleSplitMode={handleToggleSplitMode}
-                      onRemoveSplitLine={handleSplitLineRemoved}
-                      onClearSplitLines={handleSplitLinesClear}
-                    />
-                  </CollapsibleSection>
-                </>
-              )}
-
-              {showResults && (
-                <ResultsPanel
-                  results={results}
-                  selectedScenario={activeParcel.selectedScenario}
-                  onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
-                  lotsHiddenBySplitLines={hasSplitLines}
-                />
-              )}
-            </Box>
-
-            {parcelLoaded && !showResults && (
-              <Box sx={{ flexShrink: 0, px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-                <Button
-                  fullWidth
-                  size="large"
-                  variant="contained"
-                  disabled={!canSubmit || runBlockedBy !== null}
-                  onClick={handleRun}
-                  startIcon={runBlockedBy ? <CircularProgress size={16} color="inherit" /> : null}
-                >
-                  {runBlockedBy ?? 'Check this parcel'}
-                </Button>
-                {!canSubmit && (
-                  <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75 }}>
-                    Pick the side that faces the road first.
-                  </Typography>
-                )}
-              </Box>
-            )}
+      <Box key={showResults ? activeParcelId : 'setup'} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        {apiError && (
+          <Box ref={errorRef} sx={{ px: 2.5, pt: 2 }}>
+            <Alert severity="error" onClose={() => setApiError(null)}>{apiError}</Alert>
           </Box>
         )}
+
+        {parcels.length === 0 && (
+          <WelcomePanel
+            onLoadSample={handleLoadSample}
+            onUploadFiles={handleUploadFiles}
+            onStartDraw={handleStartDraw}
+          />
+        )}
+
+        {parcels.length > 0 && !showResults && (
+          <Section
+            title={parcels.length === 1 ? 'Parcel' : 'Parcels'}
+            action={<Button color="inherit" onClick={handleClearAll}>Clear all</Button>}
+          >
+            <ParcelListPanel
+              parcels={parcels}
+              activeParcelId={activeParcelId}
+              editMode={editMode}
+              onActivate={handleActivateParcel}
+              onEditParcel={handleEditParcel}
+              onRemove={remove}
+            />
+            <AddParcelButtons onUploadFiles={handleUploadFiles} onStartDraw={handleStartDraw} />
+          </Section>
+        )}
+
+        {parcelLoaded && !showResults && (
+          <>
+            <Section title="Road side">
+              <EdgePanel
+                key={activeParcelId}
+                edges={activeParcel.edges}
+                selectedEdgeIndices={activeParcel.selectedEdgeIndices}
+                onToggleEdge={handleEdgeToggle}
+              />
+            </Section>
+            <Box ref={zoningRef}>
+              <Section title="Zoning rules">
+                <ZoningPanel
+                  key={activeParcelId}
+                  ref={zoningPanelRef}
+                  onSubmit={handleZoningSubmit}
+                  initialValues={activeParcel.zoningForm}
+                  onFormChange={handleZoningChange}
+                />
+              </Section>
+            </Box>
+            <CollapsibleSection
+              key={`split-${activeParcelId}`}
+              title="Your own split lines"
+              defaultOpen={hasSplitLines || splitMode}
+            >
+              <SplitPanel
+                splitLines={activeParcel.splitLines}
+                splitSections={activeParcel.splitSections}
+                splitSectionsLoading={activeParcel.splitSectionsLoading}
+                waitingFor={canCheckSplit ? null : 'Pick the road side and fill in the zoning rules to check these pieces.'}
+                buildingsUnknown={footprintsLoading || footprintsDataGap}
+                splitMode={splitMode}
+                onToggleSplitMode={handleToggleSplitMode}
+                onRemoveSplitLine={handleSplitLineRemoved}
+                onClearSplitLines={handleSplitLinesClear}
+              />
+            </CollapsibleSection>
+          </>
+        )}
+
+        {showResults && (
+          <ResultsPanel
+            results={results}
+            selectedScenario={activeParcel.selectedScenario}
+            onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
+            lotsHiddenBySplitLines={hasSplitLines}
+          />
+        )}
       </Box>
-    </Box>
+
+      {parcelLoaded && !showResults && (
+        <Box sx={{ flexShrink: 0, px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+          <Button
+            fullWidth
+            size="large"
+            variant="contained"
+            disabled={!canSubmit || runBlockedBy !== null}
+            onClick={handleRun}
+            startIcon={runBlockedBy ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {runBlockedBy ?? 'Check this parcel'}
+          </Button>
+          {!canSubmit && (
+            <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75 }}>
+              Pick the side that faces the road first.
+            </Typography>
+          )}
+        </Box>
+      )}
+
+      {showResults && (
+        <ShareBar key={activeParcel.reportId ?? activeParcelId} reportId={activeParcel.reportId} onShare={handleShare} />
+      )}
+    </Layout>
   );
 }

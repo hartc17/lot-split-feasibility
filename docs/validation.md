@@ -18,6 +18,20 @@ The app allows 1 ft of error in building outlines, and it was using that allowan
 
 `tests/validation/` repeats this check on every change, with the open problem marked as a known failure.
 
+## Checked against aerial imagery
+
+On 2026-12-24 the 7 parcels that can be split were compared with satellite imagery.
+
+**One suggestion matches what was really built.**
+On R21450 the building data shows one house, and the app suggested a new lot beside it.
+The imagery shows that a second house has since been built there, with the suggested line running between the two.
+The county still maps the land as one parcel, so this shows that a second home fits, not that a split was approved.
+
+**The building data can be out of date.**
+Neither Microsoft nor OpenStreetMap has that second house, or a warehouse that fills the middle of R110483.
+The app cannot detect this, so every result that suggests a split asks the user to check the satellite map.
+The sample parcel in the app is 1703425523, where the data and the imagery agree.
+
 ## Question asked
 
 How many lots fit side by side along the road, if each one:

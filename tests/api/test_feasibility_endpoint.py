@@ -77,11 +77,6 @@ def test_feasibility_invalid_geometry_type_returns_422():
     assert resp.status_code == 422
 
 
-def test_feasibility_report_id_is_none_without_db():
-    resp = client.post("/v1/feasibility", json=_VALID_BODY)
-    assert resp.json()["report_id"] is None
-
-
 def test_feasibility_large_parcel_returns_multiple_scenarios():
     # ~4-acre parcel — should yield multiple split scenarios
     large_polygon = {

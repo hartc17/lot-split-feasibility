@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import uuid
+from datetime import datetime
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -161,7 +164,6 @@ class FloodZoneInfo(BaseModel):
 
 
 class FeasibilityResponse(BaseModel):
-    report_id: str | None = None
     status: str
     max_theoretical_lots: int | None
     scenarios: list[ScenarioSummary]
@@ -171,3 +173,19 @@ class FeasibilityResponse(BaseModel):
     data_gap: bool
     score: FeasibilityScore
     manual_split: ManualSplitEvaluation | None = None
+
+
+class ReportRequest(FeasibilityRequest):
+    label: str = Field(..., min_length=1, max_length=100, description="Name shown on the report")
+
+
+class ReportCreated(BaseModel):
+    id: uuid.UUID
+
+
+class ReportResponse(BaseModel):
+    id: uuid.UUID
+    label: str
+    created_at: datetime
+    request: FeasibilityRequest
+    result: FeasibilityResponse

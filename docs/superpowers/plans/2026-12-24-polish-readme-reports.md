@@ -62,13 +62,13 @@ Design:
 
 Tasks:
 
-- [ ] New migration that replaces the unused `reports` columns (never edit `b2a3f91dc017`)
-- [ ] Model, adapter functions, router, response models
-- [ ] Remove the always-null `report_id` from the feasibility response
-- [ ] Limit storage growth: cap the total number of saved reports
-- [ ] Share button that copies the link, and a read-only report view with its date
-- [ ] Unit tests, and PostGIS tests for save, load and missing IDs
-- [ ] `docs/decisions/0006-store-report-snapshots.md`, README, architecture and spec updates
+- [x] New migration that replaces the unused `reports` columns (never edit `b2a3f91dc017`)
+- [x] Model, adapter functions, router, response models
+- [x] Remove the always-null `report_id` from the feasibility response
+- [x] Limit storage growth: cap the total number of saved reports
+- [x] Share button that copies the link, and a read-only report view with its date
+- [x] Unit tests, and PostGIS tests for save, load and missing IDs
+- [x] `docs/decisions/0006-store-report-snapshots.md`, README, architecture and spec updates
 
 ## Resuming
 

@@ -64,21 +64,39 @@ export async function fetchBuildings(polygon4326) {
   );
 }
 
-export async function runFeasibility(geometry, frontageEdgeIndices, zoning, splitLines = null, footprints = null) {
+export function feasibilityRequest({ geometry, frontageEdgeIndices, zoning, splitLines, footprints }) {
+  return {
+    geometry,
+    frontage_edge_indices: frontageEdgeIndices,
+    zoning,
+    ...(splitLines.length ? { split_lines: splitLines } : {}),
+    // An empty list means "checked, none found"; omitting it means "not checked".
+    ...(footprints ? { existing_footprints: footprints } : {}),
+  };
+}
+
+export async function runFeasibility(request) {
   return handleResponse(
     await fetch('/v1/feasibility', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        geometry,
-        frontage_edge_indices: frontageEdgeIndices,
-        zoning,
-        ...(splitLines?.length ? { split_lines: splitLines } : {}),
-        // An empty list means "checked, none found"; omitting it means "not checked".
-        ...(footprints ? { existing_footprints: footprints } : {}),
-      }),
+      body: JSON.stringify(request),
     }),
   );
+}
+
+export async function createReport(label, request) {
+  return handleResponse(
+    await fetch('/v1/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...request, label: label.slice(0, 100) }),
+    }),
+  );
+}
+
+export async function fetchReport(id) {
+  return handleResponse(await fetch(`/v1/reports/${encodeURIComponent(id)}`));
 }
 
 export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitLines, footprints = null) {
