@@ -5,13 +5,15 @@
  *   Section            - titled panel section, always open
  *   CollapsibleSection - titled panel section with expand/collapse toggle
  *   SectionLabel       - small heading for sub-sections
+ *   SplitFlags         - what is wrong with a split line the user drew
  *   StatRow            - label / value pair in a horizontal layout
  *   StatusChip         - small categorical badge; color keyed to CHIP_COLORS below
  */
 
 import { useState } from 'react';
-import { Box, Typography, Chip, ButtonBase, Collapse } from '@mui/material';
+import { Alert, Box, Typography, Chip, ButtonBase, Collapse } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { SPLIT_FLAG_CONFIG, snakeToTitle } from '../config';
 
 // ── Color palette for StatusChip ─────────────────────────────────────────────
 // Add entries here when a new semantic color is needed.
@@ -84,6 +86,14 @@ export function SectionLabel({ children, sx }) {
       {children}
     </Typography>
   );
+}
+
+export function SplitFlags({ flags }) {
+  return [...new Set(flags)].map((flag) => (
+    <Alert key={flag} severity={SPLIT_FLAG_CONFIG[flag]?.severity ?? 'warning'} sx={{ mb: 1 }}>
+      {SPLIT_FLAG_CONFIG[flag]?.message ?? snakeToTitle(flag)}
+    </Alert>
+  ));
 }
 
 /**

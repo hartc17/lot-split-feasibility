@@ -19,7 +19,7 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
     <Box>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
         Click the side that faces the road, on the map or below. If the road side has several
-        pieces, pick them all.
+        pieces, pick the first and last.
       </Typography>
 
       <List dense disablePadding sx={{ maxHeight: 176, overflowY: 'auto' }}>

@@ -2,8 +2,8 @@ import { Box, Typography, Button, IconButton, CircularProgress, Alert } from '@m
 import ContentCutIcon from '@mui/icons-material/ContentCut';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
 import StopIcon from '@mui/icons-material/Stop';
-import { SectionLabel, StatRow, StatusChip } from './shared';
-import { snakeToTitle, formatFeet, formatSqft } from '../config';
+import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
+import { formatFeet, formatSqft } from '../config';
 
 function SectionCard({ section, index }) {
   const viable = (
@@ -51,6 +51,8 @@ export default function SplitPanel({
   splitLines,
   splitSections,
   splitSectionsLoading,
+  waitingFor,
+  buildingsUnknown,
   splitMode,
   onToggleSplitMode,
   onRemoveSplitLine,
@@ -116,6 +118,14 @@ export default function SplitPanel({
         </Box>
       )}
 
+      {splitLines.length > 0 && waitingFor && (
+        <Alert severity="info">{waitingFor}</Alert>
+      )}
+
+      {hasSections && buildingsUnknown && (
+        <Alert severity="warning" sx={{ mb: 1 }}>Existing buildings were not checked.</Alert>
+      )}
+
       {splitSectionsLoading && (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={18} />
@@ -134,35 +144,11 @@ export default function SplitPanel({
             />
           </Box>
 
-          {splitSections.flags.includes('SPLIT_LINE_CROSSES_STRUCTURE') && (
-            <Alert severity="error" sx={{ mb: 1 }}>
-              This line crosses an existing building, so the split does not work as drawn.
-            </Alert>
-          )}
-
-          {splitSections.flags.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION') && (
-            <Alert severity="warning" sx={{ mb: 1 }}>
-              An existing building is closer to this line than the side setback allows.
-            </Alert>
-          )}
+          <SplitFlags flags={splitSections.flags} />
 
           {splitSections.sections.map((s, i) => (
             <SectionCard key={i} section={s} index={i} />
           ))}
-
-          {splitSections.flags.filter(
-            (f) => f !== 'SPLIT_LINE_CROSSES_STRUCTURE' && f !== 'EXISTING_STRUCTURE_SETBACK_VIOLATION'
-          ).length > 0 && (
-            <Box sx={{ mt: 0.5 }}>
-              {splitSections.flags
-                .filter((f) => f !== 'SPLIT_LINE_CROSSES_STRUCTURE' && f !== 'EXISTING_STRUCTURE_SETBACK_VIOLATION')
-                .map((f) => (
-                  <Alert key={f} severity="warning" sx={{ mb: 0.5 }}>
-                    {snakeToTitle(f)}
-                  </Alert>
-                ))}
-            </Box>
-          )}
         </Box>
       )}
     </Box>

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from shapely.geometry import mapping, shape
+from shapely.geometry import mapping
 
 from app.adapters.flood_zones import find_flood_zones
 from app.api.flooding import flood_constraints, flood_zone_info
@@ -19,7 +19,7 @@ from app.engine.calculator import calculate_subdivision_scenarios
 from app.engine.inputs import (
     build_parcel_geometry_input,
     build_zoning_rules_input,
-    project_footprints_to_feet,
+    structures_from_geojson,
 )
 from app.engine.types import LotResult, RiskFlag
 from app.parsers.geojson import parse_geojson
@@ -74,15 +74,10 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
-    existing_structures = []
-    if body.existing_footprints:
-        footprint_polys = []
-        for fp_dict in body.existing_footprints:
-            try:
-                footprint_polys.append(shape(fp_dict))
-            except Exception:
-                pass
-        existing_structures = project_footprints_to_feet(footprint_polys, utm_epsg)
+    try:
+        existing_structures = structures_from_geojson(body.existing_footprints, utm_epsg)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     flood = find_flood_zones(polygon_4326)
     constraints = flood_constraints(flood, utm_epsg)

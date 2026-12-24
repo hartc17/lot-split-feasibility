@@ -78,6 +78,17 @@ export const FLAG_SEVERITY_CONFIG = {
   INFORMATIONAL: { alertSeverity: 'info' },
 };
 
+// ── Problems with a split line you drew (RiskCategory values in ManualSplitEvaluation.flags) ──
+
+export const SPLIT_FLAG_CONFIG = {
+  SPLIT_LINE_CROSSES_STRUCTURE:         { severity: 'error',   message: 'This line cuts through an existing building.' },
+  EXISTING_STRUCTURE_SETBACK_VIOLATION: { severity: 'error',   message: 'An existing building is closer to this line than the side setback allows.' },
+  ZONING_AREA_SHORTFALL:                { severity: 'error',   message: 'At least one piece is smaller than the smallest lot allowed.' },
+  ZONING_FRONTAGE_SHORTFALL:            { severity: 'error',   message: 'At least one piece is too narrow at the road.' },
+  INSUFFICIENT_ROAD_ACCESS:             { severity: 'error',   message: 'At least one piece does not touch the road.' },
+  FLOOD_ZONE_EXPOSURE:                  { severity: 'warning', message: 'At least one piece is partly in a flood zone.' },
+};
+
 // ── Flood zones (from app/adapters/flood_zones.py FloodRisk) ─────────────────
 
 export const FLOOD_RISK_CONFIG = {

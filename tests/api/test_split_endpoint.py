@@ -207,3 +207,28 @@ def test_feasibility_manual_split_none_when_no_split_lines():
     )
     assert resp.status_code == 200
     assert resp.json()["manual_split"] is None
+
+
+def test_compute_split_line_through_building_is_not_viable():
+    house = {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [-97.7496, 30.2505],
+                [-97.7494, 30.2505],
+                [-97.7494, 30.2507],
+                [-97.7496, 30.2507],
+                [-97.7496, 30.2505],
+            ]
+        ],
+    }
+    body = {
+        "geometry": _PARCEL,
+        "split_lines": [_SPLIT_LINE],
+        "frontage_edge_indices": [0],
+        "zoning": _ZONING,
+        "existing_footprints": [house],
+    }
+    data = client.post("/v1/split/compute", json=body).json()
+    assert "SPLIT_LINE_CROSSES_STRUCTURE" in data["flags"]
+    assert data["all_sections_viable"] is False

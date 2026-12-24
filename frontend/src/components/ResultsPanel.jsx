@@ -6,7 +6,7 @@ import {
   VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
-import { SectionLabel, StatRow, StatusChip } from './shared';
+import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
 
 function VerdictCard({ score }) {
   const v = VERDICT_CONFIG[score.recommendation] ?? VERDICT_CONFIG.UNLIKELY;
@@ -210,8 +210,6 @@ function NotChecked({ risks }) {
 }
 
 function ManualSplitResults({ manualSplit }) {
-  const inFloodZone = manualSplit.flags?.includes('FLOOD_ZONE_EXPOSURE');
-  const hasSetbackIssue = manualSplit.flags?.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION');
   return (
     <Box sx={{ mt: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
@@ -220,8 +218,8 @@ function ManualSplitResults({ manualSplit }) {
           label={manualSplit.all_sections_viable ? 'All fit' : 'Problems found'}
           color={manualSplit.all_sections_viable ? 'green' : 'red'}
         />
-        {inFloodZone && <StatusChip label="Flood zone" color="yellow" />}
       </Box>
+      <SplitFlags flags={manualSplit.flags} />
       {manualSplit.sections.map((s, i) => {
         const viable = s.meets_min_lot_size && s.meets_min_frontage && s.has_buildable_envelope;
         const hasCoverage = s.existing_coverage_sqft > 0;
@@ -232,9 +230,6 @@ function ManualSplitResults({ manualSplit }) {
               value={formatSqft(s.area_sqft)}
             >
               <StatusChip label={viable ? 'Fits' : 'Problems'} color={viable ? 'green' : 'red'} />
-              {hasSetbackIssue && (
-                <StatusChip label="Too close to a building" color="red" />
-              )}
             </StatRow>
             {hasCoverage && (
               <StatRow

@@ -45,6 +45,11 @@ class ComputeSplitRequest(BaseModel):
     )
     frontage_edge_indices: list[int] = Field(default_factory=list)
     zoning: ZoningRulesRequest
+    existing_footprints: list[dict] | None = Field(
+        default=None,
+        max_length=200,
+        description="GeoJSON Polygons of existing building footprints (EPSG:4326)",
+    )
 
     @model_validator(mode="after")
     def geometry_must_be_polygon(self) -> ComputeSplitRequest:

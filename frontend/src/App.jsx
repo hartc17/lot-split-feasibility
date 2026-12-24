@@ -6,7 +6,7 @@ import WelcomePanel from './components/WelcomePanel';
 import AddParcelButtons from './components/AddParcelButtons';
 import ParcelListPanel from './components/ParcelListPanel';
 import EdgePanel from './components/EdgePanel';
-import ZoningPanel, { ZONING_DEFAULTS } from './components/ZoningPanel';
+import ZoningPanel, { ZONING_DEFAULTS, isZoningComplete } from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import { CollapsibleSection, Section } from './components/shared';
@@ -14,6 +14,7 @@ import { useParcels } from './hooks/useParcels';
 import { SAMPLE } from './sample';
 import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
 
+const SPLIT_CHECK_DELAY_MS = 300;
 const NO_LOTS = [];
 const NO_FLOOD_ZONES = [];
 
@@ -102,6 +103,7 @@ export default function App() {
         ? current.filter((i) => i !== index)
         : [...current, index],
       results: null,
+      splitSections: null,
     });
   }, [activeParcelId, activeParcel?.selectedEdgeIndices, update]);
 
@@ -109,12 +111,11 @@ export default function App() {
     if (!activeParcelId) return;
     // Autocomplete fields re-report their initial value on mount, which must not discard results.
     const changed = Object.keys(values).some((k) => values[k] !== activeParcel?.zoningForm[k]);
-    if (changed) update(activeParcelId, { zoningForm: values, results: null });
+    if (changed) update(activeParcelId, { zoningForm: values, results: null, splitSections: null });
   }, [activeParcelId, activeParcel?.zoningForm, update]);
 
   const handleZoningSubmit = useCallback(async (zoningData) => {
     if (!activeParcel) return;
-    if (zoningData.requires_public_road_frontage && activeParcel.selectedEdgeIndices.length === 0) return;
     update(activeParcelId, { loading: true, results: null });
     setApiError(null);
     try {
@@ -172,44 +173,55 @@ export default function App() {
     }
   }, [activeParcelId, setActiveParcelId]);
 
-  const _fetchSplitSections = useCallback(async (parcel, newSplitLines) => {
-    if (!newSplitLines.length || !parcel?.polygon4326) return;
-    try {
-      const data = await computeSplit(
-        parcel.polygon4326,
-        parcel.selectedEdgeIndices,
-        parcel.zoningForm,
-        newSplitLines.map((l) => l.geometry4326),
-      );
-      update(parcel.id, { splitSections: data, splitSectionsLoading: false });
-    } catch {
-      update(parcel.id, { splitSectionsLoading: false });
-    }
-  }, [update]);
+  const {
+    polygon4326, selectedEdgeIndices, zoningForm, splitLines, results, footprints, footprintsLoading, footprintsDataGap,
+  } = activeParcel ?? {};
+  const canCheckSplit = splitLines?.length > 0 && selectedEdgeIndices.length > 0 && isZoningComplete(zoningForm);
+
+  // Rechecks the user's own split lines whenever anything they depend on changes.
+  useEffect(() => {
+    if (!canCheckSplit) return undefined;
+    let isLatest = true;
+    const timer = setTimeout(async () => {
+      update(activeParcelId, { splitSectionsLoading: true });
+      try {
+        const footprintsKnown = !footprintsLoading && !footprintsDataGap;
+        const splitSections = await computeSplit(
+          polygon4326, selectedEdgeIndices, zoningForm,
+          splitLines.map((l) => l.geometry4326), footprintsKnown ? footprints : null,
+        );
+        if (isLatest) update(activeParcelId, { splitSections });
+      } catch (err) {
+        if (isLatest) setApiError(err.message);
+      } finally {
+        if (isLatest) update(activeParcelId, { splitSectionsLoading: false });
+      }
+    }, SPLIT_CHECK_DELAY_MS);
+    return () => { isLatest = false; clearTimeout(timer); update(activeParcelId, { splitSectionsLoading: false }); };
+  }, [
+    canCheckSplit, activeParcelId, polygon4326, selectedEdgeIndices, zoningForm, splitLines,
+    footprints, footprintsLoading, footprintsDataGap, update,
+  ]);
+
+  const setSplitLines = useCallback((lines) => {
+    if (!activeParcelId) return;
+    // The suggested layouts do not depend on these lines, so only the manual part goes stale.
+    update(activeParcelId, {
+      splitLines: lines,
+      splitSections: null,
+      results: results && { ...results, manual_split: null },
+    });
+  }, [activeParcelId, results, update]);
 
   const handleSplitLineAdded = useCallback((geometry4326) => {
-    if (!activeParcelId || !activeParcel) return;
-    const id = crypto.randomUUID();
-    const newSplitLines = [...(activeParcel.splitLines ?? []), { id, geometry4326 }];
-    update(activeParcelId, { splitLines: newSplitLines, splitSectionsLoading: true, splitSections: null });
-    _fetchSplitSections({ ...activeParcel, id: activeParcelId }, newSplitLines);
-  }, [activeParcelId, activeParcel, update, _fetchSplitSections]);
+    setSplitLines([...(splitLines ?? []), { id: crypto.randomUUID(), geometry4326 }]);
+  }, [splitLines, setSplitLines]);
 
   const handleSplitLineRemoved = useCallback((lineId) => {
-    if (!activeParcelId || !activeParcel) return;
-    const newSplitLines = (activeParcel.splitLines ?? []).filter((l) => l.id !== lineId);
-    if (newSplitLines.length === 0) {
-      update(activeParcelId, { splitLines: [], splitSections: null });
-      return;
-    }
-    update(activeParcelId, { splitLines: newSplitLines, splitSectionsLoading: true, splitSections: null });
-    _fetchSplitSections({ ...activeParcel, id: activeParcelId }, newSplitLines);
-  }, [activeParcelId, activeParcel, update, _fetchSplitSections]);
+    setSplitLines(splitLines.filter((l) => l.id !== lineId));
+  }, [splitLines, setSplitLines]);
 
-  const handleSplitLinesClear = useCallback(() => {
-    if (!activeParcelId) return;
-    update(activeParcelId, { splitLines: [], splitSections: null });
-  }, [activeParcelId, update]);
+  const handleSplitLinesClear = useCallback(() => setSplitLines([]), [setSplitLines]);
 
   const handleToggleSplitMode = useCallback(() => {
     setSplitMode((prev) => {
@@ -245,15 +257,12 @@ export default function App() {
   }, [clearAll]);
 
   const parcelLoaded         = !!activeParcel;
-  const requiresRoadFrontage = activeParcel?.zoningForm?.requires_public_road_frontage ?? true;
-  const edgeSelected         = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
-  const canSubmit            = parcelLoaded && (requiresRoadFrontage ? edgeSelected : true);
+  const canSubmit            = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
 
   const runBlockedBy         = activeParcel?.loading ? 'Checking layouts…'
     : activeParcel?.footprintsLoading ? 'Looking up buildings…'
     : null;
-  const results              = activeParcel?.loading ? null : activeParcel?.results;
-  const showResults          = tab === 'results' && !!results;
+  const showResults          = tab === 'results' && !!results && !activeParcel.loading;
 
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
@@ -364,16 +373,14 @@ export default function App() {
 
               {parcelLoaded && !showResults && (
                 <>
-                  {requiresRoadFrontage && (
-                    <Section title="Road side">
-                      <EdgePanel
-                        key={activeParcelId}
-                        edges={activeParcel.edges}
-                        selectedEdgeIndices={activeParcel.selectedEdgeIndices}
-                        onToggleEdge={handleEdgeToggle}
-                      />
-                    </Section>
-                  )}
+                  <Section title="Road side">
+                    <EdgePanel
+                      key={activeParcelId}
+                      edges={activeParcel.edges}
+                      selectedEdgeIndices={activeParcel.selectedEdgeIndices}
+                      onToggleEdge={handleEdgeToggle}
+                    />
+                  </Section>
                   <Box ref={zoningRef}>
                     <Section title="Zoning rules">
                       <ZoningPanel
@@ -394,6 +401,8 @@ export default function App() {
                       splitLines={activeParcel.splitLines}
                       splitSections={activeParcel.splitSections}
                       splitSectionsLoading={activeParcel.splitSectionsLoading}
+                      waitingFor={canCheckSplit ? null : 'Pick the road side and fill in the zoning rules to check these pieces.'}
+                      buildingsUnknown={footprintsLoading || footprintsDataGap}
                       splitMode={splitMode}
                       onToggleSplitMode={handleToggleSplitMode}
                       onRemoveSplitLine={handleSplitLineRemoved}

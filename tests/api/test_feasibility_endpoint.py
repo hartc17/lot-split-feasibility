@@ -141,3 +141,10 @@ def test_feasibility_zero_setbacks_are_accepted():
     for scenario in resp.json()["scenarios"]:
         for lot in scenario["lots"]:
             assert shape(lot["buildable_area"]).hausdorff_distance(shape(lot["geometry"])) < 1e-7
+
+
+def test_feasibility_unreadable_footprint_returns_422():
+    body = {**_VALID_BODY, "existing_footprints": [{"type": "Polygon"}]}
+    resp = client.post("/v1/feasibility", json=body)
+    assert resp.status_code == 422
+    assert "building footprint" in resp.json()["detail"]

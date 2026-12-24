@@ -149,6 +149,11 @@ function getErrors(form) {
   return errors;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- same reason as ZONING_DEFAULTS
+export function isZoningComplete(form) {
+  return Object.keys(getErrors(form)).length === 0;
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 const ZoningPanel = forwardRef(function ZoningPanel({
