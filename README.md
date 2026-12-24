@@ -224,6 +224,9 @@ A test only lets it import from a short approved list, so database, network and 
 **Results do not depend on which way a parcel faces.** The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
 Tests run the same parcel at different angles and compare the results.
 
+**It was checked against answers written down first.** For 18 real parcels in Texas and North Carolina, the expected result was worked out and committed before the app ran.
+It matched on 17. The [validation log](docs/validation.md) explains the miss.
+
 **It says what it did not check.** Every response lists the common deal-breakers this tool does not look at.
 A parcel only counts as having no buildings when both building sources agree, and missing data is shown as a warning.
 
@@ -257,10 +260,10 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 6 | Done | Web UI |
 | 7 | Done | Scoring and verdict |
 | 9 | Done | Multi-parcel workspace |
+| 10 | Done | [Validation log](docs/validation.md): expected answers for 18 real parcels, failures included |
 | 11 | Done | Building footprints |
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
-| 10 | Next | Validation log: real parcels checked by hand, failures included |
-| 4 | Planned | Shareable report links |
+| 4 | Next | Shareable report links |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |
 

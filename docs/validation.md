@@ -3,6 +3,21 @@
 18 real parcels, with the expected answer worked out from measurements before the app was run on them.
 The expected answers were committed first, so the Git history shows they were not adjusted to fit.
 
+## Result
+
+The app gave the expected answer, with the right reason, for **17 of 18** parcels.
+That covers 11 parcels that cannot be split and 6 that can.
+
+| Problem found | Parcels | Status |
+|---|---|---|
+| It found 4 lots where 5 fit. For 3 or more lots it only tries equal widths, and here one lot must be wider than the rest. | R110483 | Open |
+| The suggested line was 4.2 to 4.6 ft from a building when the rule is 5 ft, although a line that kept 5 ft was available. | R21450, 1703239478, 1703425523 | Fixed |
+
+The second problem did not change any answer. It showed up when reading the suggested lot sizes.
+The app allows 1 ft of error in building outlines, and it was using that allowance even when it did not need to.
+
+`tests/validation/` repeats this check on every change, with the open problem marked as a known failure.
+
 ## Question asked
 
 How many lots fit side by side along the road, if each one:
