@@ -26,7 +26,7 @@ async def parse_kml_endpoint(file: UploadFile = File(...)) -> ParseResponse:
     kml_bytes = await file.read()
     try:
         polygon_4326 = parse_kml(kml_bytes)
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _build_parse_response(polygon_4326)
 
@@ -36,7 +36,7 @@ async def parse_shapefile_endpoint(file: UploadFile = File(...)) -> ParseRespons
     zip_bytes = await file.read()
     try:
         polygon_4326 = parse_shapefile_zip(zip_bytes)
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _build_parse_response(polygon_4326)
 

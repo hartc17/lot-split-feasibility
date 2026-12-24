@@ -298,7 +298,7 @@ These are now nice-to-haves, not blockers for shipping.
 |---|---|---|
 | GeoJSON | `app/parsers/geojson.py` | FeatureCollection, Feature, or bare Polygon |
 | KML | `app/parsers/kml.py` | Google Maps/Earth export |
-| Shapefile | `app/parsers/shapefile.py` | ZIP containing .shp, .shx, .dbf |
+| Shapefile | `app/parsers/shapefile.py` | ZIP containing .shp, .shx, .dbf, .prj; converted to WGS84 from the CRS in the .prj |
 | Draw on map | OpenLayers (app/static/app.js) | User draws polygon via ol.interaction.Draw, sends as GeoJSON |
 
 All parsers return a Shapely `Polygon` in EPSG:4326 (WGS84). `app/parsers/projection.py` then:

@@ -367,6 +367,7 @@ export default function App() {
                 sx={{
                   position: 'sticky',
                   bottom: 0,
+                  zIndex: 2,
                   mt: 'auto',
                   px: 2,
                   py: 1.5,

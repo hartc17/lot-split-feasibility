@@ -36,21 +36,21 @@ New module. Three parsers + one projection utility. Each parser returns a Shapel
 ```python
 def parse_geojson(data: dict) -> Polygon:
     """Accept a GeoJSON FeatureCollection, Feature, or raw Polygon geometry.
-    Returns the first polygon found."""
+    Raises ValueError unless there is exactly one valid polygon."""
 ```
 
 **`app/parsers/kml.py`**
 ```python
 def parse_kml(kml_bytes: bytes) -> Polygon:
     """Parse KML bytes (Google Maps/Earth export). Uses fastkml.
-    Returns the first Placemark polygon."""
+    Raises ValueError unless there is exactly one valid polygon."""
 ```
 
 **`app/parsers/shapefile.py`**
 ```python
 def parse_shapefile_zip(zip_bytes: bytes) -> Polygon:
     """Accept a zip containing .shp/.shx/.dbf/.prj. Uses fiona.
-    Returns the first feature's polygon geometry."""
+    Converts to WGS84. Raises ValueError unless there is exactly one valid polygon."""
 ```
 
 **`app/parsers/projection.py`**
@@ -220,7 +220,7 @@ fiona >= 1.9                 # Shapefile parsing
 
 - `test_geojson.py` — FeatureCollection, bare Feature, bare Polygon geometry, invalid type raises
 - `test_kml.py` — valid KML bytes → polygon; KML with no placemark raises
-- `test_shapefile.py` — valid zip → polygon; zip missing .shp raises
+- `test_shapefile.py` — valid zip → polygon; any CRS → WGS84; missing .shp, .shx, .dbf or .prj raises
 - `test_projection.py` — UTM zone detection (US locations); projected polygon is in feet (area ≈ sqft within 2%); `extract_edge()` returns correct LineString; out-of-range index raises
 
 **`tests/api/`** — 8 tests, DB mocked or SQLite in-memory:

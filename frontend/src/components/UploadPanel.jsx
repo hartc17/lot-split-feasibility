@@ -48,7 +48,7 @@ export default function UploadPanel({
       </Stack>
 
       <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 1 }}>
-        Accepts .geojson, .kml, .zip (shapefile). Multiple files supported.
+        Accepts .geojson, .kml, or .zip (shapefile). One parcel per file; you can add several files.
       </Typography>
     </Box>
   );

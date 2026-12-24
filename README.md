@@ -99,7 +99,8 @@ lot-split-feasibility/
 │   ├── parsers/             # File format parsers — WGS84 Polygon out, no DB
 │   │   ├── geojson.py       # GeoJSON (FeatureCollection, Feature, bare Polygon)
 │   │   ├── kml.py           # KML (Google Maps/Earth export)
-│   │   ├── shapefile.py     # Shapefile zip (.shp + sidecar files)
+│   │   ├── shapefile.py     # Shapefile zip, converted from its own CRS
+│   │   ├── parcel_polygon.py # Shared rule: exactly one valid polygon
 │   │   └── projection.py    # WGS84 → local feet (auto-UTM zone detection)
 │   ├── api/                 # FastAPI app
 │   │   ├── app.py           # App + router registration + static file serving
@@ -154,7 +155,7 @@ Start the server: `uvicorn app.api.app:app --reload`
 ```
 POST /v1/parse/geojson     JSON body: GeoJSON Polygon/Feature/FeatureCollection
 POST /v1/parse/kml         Multipart file upload (.kml)
-POST /v1/parse/shapefile   Multipart file upload (.zip containing .shp + sidecars)
+POST /v1/parse/shapefile   Multipart file upload (.zip containing .shp, .shx, .dbf, .prj)
 
 Response:
 {
@@ -261,6 +262,10 @@ The score covers only what was actually checked, and missing building data is sh
 **User-provided geometry and rules.** The primary flow does not require county GIS integration or a jurisdiction database. The user supplies parcel geometry (upload or draw) and zoning rules (web form). This makes the tool work for any parcel in any US jurisdiction on day one.
 
 **Auto-UTM projection.** Uploaded geometry arrives in WGS84. `app/parsers/projection.py` auto-detects the UTM zone from the parcel centroid, projects to meters, and scales to US feet — no per-jurisdiction CRS configuration required.
+
+**Reject instead of guess.** An upload must hold exactly one valid polygon.
+Files with several parcels, multi-part parcels, boundaries that cross themselves, and shapefiles without a `.prj` are rejected with a message saying what to fix.
+Silently picking one shape would screen the wrong land.
 
 **User-selected frontage edge.** After parsing, the API returns each polygon edge with its length in feet. The frontend displays these so the user can click the road-facing side. No road centerline dataset or spatial join required.
 

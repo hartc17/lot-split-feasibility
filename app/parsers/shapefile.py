@@ -1,46 +1,53 @@
 import io
 import zipfile
+from pathlib import PurePosixPath
 
+from fiona.errors import FionaError
+from fiona.io import ZipMemoryFile
+from pyproj import Transformer
 from shapely.geometry import Polygon, shape
+from shapely.ops import transform
+
+from app.parsers.parcel_polygon import single_parcel
 
 
 def parse_shapefile_zip(zip_bytes: bytes) -> Polygon:
-    """Accept a zip containing .shp/.shx/.dbf (and optionally .prj).
-    Returns the first feature's polygon geometry."""
+    """Read the one parcel in a zipped shapefile, converted from its own CRS to WGS84."""
+    shp_name = _find_shapefile(zip_bytes)
     try:
-        import fiona  # noqa: F401 — availability guard; actual use is `from fiona.io import MemoryFile` below
-    except ImportError as exc:
-        raise ImportError("fiona is required for Shapefile parsing") from exc
+        with ZipMemoryFile(zip_bytes) as archive, archive.open(shp_name) as collection:
+            crs_wkt = collection.crs_wkt
+            geometries = [shape(f.geometry) for f in collection if f.geometry is not None]
+    except FionaError as exc:
+        raise ValueError("The shapefile could not be read. It may be damaged.") from exc
 
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-        names = zf.namelist()
-        shp_names = [n for n in names if n.lower().endswith(".shp")]
-        if not shp_names:
-            raise ValueError("Zip archive contains no .shp file")
+    if not crs_wkt:
+        raise ValueError("The .prj file does not name a coordinate system.")
+    to_wgs84 = Transformer.from_crs(crs_wkt, "EPSG:4326", always_xy=True)
+    return single_parcel(transform(to_wgs84.transform, g) for g in geometries)
 
-        # extract all sidecar files into a temp dict and open via fiona's MemoryFile
-        file_data: dict[str, bytes] = {}
-        shp_base = shp_names[0].rsplit(".", 1)[0]
-        for ext in (".shp", ".shx", ".dbf", ".prj", ".cpg"):
-            candidate = shp_base + ext
-            if candidate in names:
-                file_data[candidate] = zf.read(candidate)
 
-    if ".shp" not in {k.rsplit(".", 1)[-1] for k in file_data}:
-        raise ValueError("Could not read required .shp sidecar files from zip")
+def _find_shapefile(zip_bytes: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as archive:
+            # macOS adds a "__MACOSX/._name.shp" twin that is not a shapefile.
+            names = [n for n in archive.namelist() if not n.startswith("__MACOSX/")]
+    except zipfile.BadZipFile as exc:
+        raise ValueError("The file is not a zip archive.") from exc
 
-    from fiona.io import MemoryFile
+    shp_names = [n for n in names if n.lower().endswith(".shp")]
+    if not shp_names:
+        raise ValueError("The zip has no .shp file.")
+    if len(shp_names) > 1:
+        raise ValueError("The zip has more than one shapefile. Upload one parcel per file.")
 
-    with MemoryFile(file_data[shp_names[0]]) as mem:
-        with mem.open() as collection:
-            for feature in collection:
-                geom_dict = feature["geometry"]
-                if geom_dict is None:
-                    continue
-                geom = shape(geom_dict)
-                if geom.geom_type == "Polygon":
-                    return geom
-                if geom.geom_type == "MultiPolygon":
-                    return max(geom.geoms, key=lambda g: g.area)
-
-    raise ValueError("No polygon geometry found in shapefile")
+    (shp_name,) = shp_names
+    present = {n.lower() for n in names}
+    missing = [
+        ext
+        for ext in (".shx", ".dbf", ".prj")
+        if str(PurePosixPath(shp_name).with_suffix(ext)).lower() not in present
+    ]
+    if missing:
+        raise ValueError(f"The shapefile is missing its {', '.join(missing)} file.")
+    return shp_name

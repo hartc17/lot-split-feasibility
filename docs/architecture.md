@@ -168,9 +168,9 @@ Otherwise the response sets `data_gap`.
 
 ```mermaid
 flowchart LR
-    RAW["Uploaded geometry\nEPSG:4326 (WGS84)\nPolygon Z or 2D"]
+    RAW["Uploaded geometry\nWGS84, or any CRS with a .prj\nPolygon Z or 2D"]
 
-    RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip"| POLY["Shapely Polygon\n(2D, WGS84)"]
+    RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip\n+ single_parcel() check"| POLY["Shapely Polygon\n(2D, WGS84)"]
     POLY -->|"get_utm_epsg(centroid)\nTransformer.from_crs()"| UTM["Polygon\n(UTM meters)"]
     UTM -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
     FEET -->|"extract_edges(indices)"| EDGE["LineString\nfrontage_edge\n(feet)"]

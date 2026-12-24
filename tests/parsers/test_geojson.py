@@ -43,7 +43,7 @@ def test_parse_feature_collection():
     assert isinstance(result, Polygon)
 
 
-def test_parse_multipolygon_returns_largest():
+def test_parse_multipolygon_with_two_parts_raises():
     multi = {
         "type": "MultiPolygon",
         "coordinates": [
@@ -59,8 +59,13 @@ def test_parse_multipolygon_returns_largest():
             ],
         ],
     }
-    result = parse_geojson(multi)
-    assert isinstance(result, Polygon)
+    with pytest.raises(ValueError, match="2 separate polygons"):
+        parse_geojson(multi)
+
+
+def test_parse_feature_collection_with_several_parcels_raises():
+    with pytest.raises(ValueError, match="2 separate polygons"):
+        parse_geojson({"type": "FeatureCollection", "features": [_FEATURE, _FEATURE]})
 
 
 def test_parse_point_raises():
