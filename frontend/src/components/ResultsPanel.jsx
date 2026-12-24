@@ -1,9 +1,9 @@
 import {
-  Box, ButtonBase, Typography, LinearProgress, Divider,
+  Box, Button, ButtonBase, Typography, LinearProgress, Divider,
   Table, TableHead, TableBody, TableRow, TableCell, Alert,
 } from '@mui/material';
 import {
-  VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
+  BASE_MAPS, SATELLITE, VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
 import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
@@ -247,31 +247,46 @@ function ManualSplitResults({ manualSplit }) {
   );
 }
 
+function CheckTheMap({ satelliteShown, onToggleSatellite, children }) {
+  return (
+    <Alert severity="warning" sx={{ mb: 1.5 }}>
+      {children}
+      <Button size="small" variant="outlined" onClick={onToggleSatellite} sx={{ display: 'flex', mt: 1 }}>
+        {satelliteShown ? 'Back to the map' : 'Show the satellite photo'}
+      </Button>
+    </Alert>
+  );
+}
+
 export default function ResultsPanel({
-  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines,
+  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines, baseMapId, onBaseMapChange,
 }) {
   const {
     score, max_theoretical_lots, scenarios, disqualifying_flags, flood_zones, not_checked,
     data_gap, manual_split,
   } = results;
   const scenario = scenarios[selectedScenario];
+  const satelliteShown = baseMapId === SATELLITE;
+  const satelliteProps = {
+    satelliteShown,
+    onToggleSatellite: () => onBaseMapChange(satelliteShown ? BASE_MAPS[0].id : SATELLITE),
+  };
 
   return (
     <Box sx={{ px: 2.5, py: 2.5 }}>
       <VerdictCard score={score} />
 
       {not_checked.includes('EXISTING_BUILDINGS') && (
-        <Alert severity="warning" sx={{ mb: 1.5 }}>
+        <CheckTheMap {...satelliteProps}>
           We could not confirm whether this parcel has buildings on it, so these results assume it
-          is vacant. Check aerial imagery first.
-        </Alert>
+          is vacant. Check the satellite photo first.
+        </CheckTheMap>
       )}
 
       {scenario && !not_checked.includes('EXISTING_BUILDINGS') && (
-        <Alert severity="warning" sx={{ mb: 1.5 }}>
-          Building data can miss newer buildings. Switch the map to Satellite and check that nothing
-          else stands on these lots.
-        </Alert>
+        <CheckTheMap {...satelliteProps}>
+          Building data can miss newer buildings. Check that nothing else stands on these lots.
+        </CheckTheMap>
       )}
 
       {disqualifying_flags.length > 0 && (

@@ -10,7 +10,7 @@
  *   StatusChip         - small categorical badge; color keyed to CHIP_COLORS below
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Box, Typography, Chip, ButtonBase, Collapse } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { SPLIT_FLAG_CONFIG, snakeToTitle } from '../config';
@@ -45,8 +45,10 @@ export function Section({ title, action, children }) {
 /** Like Section, but the heading opens and closes it. */
 export function CollapsibleSection({ title, children, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
+  const sectionRef = useRef(null);
+  const showContent = () => sectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   return (
-    <Box component="section" sx={SECTION_SX}>
+    <Box component="section" ref={sectionRef} sx={SECTION_SX}>
       <ButtonBase
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
@@ -69,7 +71,7 @@ export function CollapsibleSection({ title, children, defaultOpen = true }) {
           }}
         />
       </ButtonBase>
-      <Collapse in={open}>
+      <Collapse in={open} onEntered={showContent}>
         <Box sx={{ px: 2.5, pb: 2 }}>{children}</Box>
       </Collapse>
     </Box>

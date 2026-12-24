@@ -1,4 +1,5 @@
 import { snakeToTitle } from './config';
+import { parseForm } from './zoningFields';
 
 // Invalid form values come back as a list with one entry per field.
 function errorMessage(detail) {
@@ -18,15 +19,13 @@ export async function parseFile(file) {
   const name = file.name.toLowerCase();
 
   if (name.endsWith('.geojson') || name.endsWith('.json')) {
-    const text = await file.text();
-    const json = JSON.parse(text);
-    return handleResponse(
-      await fetch('/v1/parse/geojson', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(json),
-      }),
-    );
+    let geojson;
+    try {
+      geojson = JSON.parse(await file.text());
+    } catch {
+      throw new Error('This is not a valid GeoJSON file.');
+    }
+    return parseGeojson(geojson);
   }
 
   if (name.endsWith('.kml')) {
@@ -99,7 +98,7 @@ export async function fetchReport(id) {
   return handleResponse(await fetch(`/v1/reports/${encodeURIComponent(id)}`));
 }
 
-export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitLines, footprints = null) {
+export async function computeSplit(geometry, frontageEdgeIndices, zoningForm, splitLines, footprints = null) {
   return handleResponse(
     await fetch('/v1/split/compute', {
       method: 'POST',
@@ -107,7 +106,7 @@ export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitL
       body: JSON.stringify({
         geometry,
         frontage_edge_indices: frontageEdgeIndices,
-        zoning,
+        zoning: parseForm(zoningForm),
         split_lines: splitLines,
         ...(footprints ? { existing_footprints: footprints } : {}),
       }),

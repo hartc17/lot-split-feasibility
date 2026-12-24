@@ -2,9 +2,19 @@ import { Box } from '@mui/material';
 import Header from './Header';
 
 /** Header, map and side panel. The panel moves below the map on narrow screens. */
-export default function Layout({ map, children, hidePanel = false }) {
+export default function Layout({ map, children, hidePanel = false, onDropFiles }) {
+  const handleDrop = (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length) onDropFiles?.(e.dataTransfer.files);
+  };
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    // Without these handlers, dropping a file makes the browser leave the page to open it.
+    <Box
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDrop}
+      sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}
+    >
       <Header />
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
         <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative' }}>

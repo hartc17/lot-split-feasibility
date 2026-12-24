@@ -1,7 +1,7 @@
-import { CircularProgress, IconButton, List, ListItemButton, Tooltip, Typography } from '@mui/material';
+import { Box, CircularProgress, IconButton, List, ListItemButton, Tooltip, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import PolylineOutlinedIcon from '@mui/icons-material/PolylineOutlined';
-import { scoreColor } from '../config';
+import EditIcon from '@mui/icons-material/EditOutlined';
+import { formatParcelSize, scoreColor } from '../config';
 
 export default function ParcelListPanel({
   parcels, activeParcelId, editMode, onActivate, onEditParcel, onRemove,
@@ -16,7 +16,7 @@ export default function ParcelListPanel({
           <ListItemButton
             key={p.id}
             selected={isActive}
-            onClick={() => onActivate(isActive ? null : p.id)}
+            onClick={() => onActivate(p.id)}
             sx={{
               borderRadius: 1,
               border: '1px solid',
@@ -27,9 +27,12 @@ export default function ParcelListPanel({
               py: 0.25,
             }}
           >
-            <Typography variant="body2" fontWeight={isActive ? 600 : 400} noWrap sx={{ flexGrow: 1 }}>
-              {p.label}
-            </Typography>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={isActive ? 600 : 400} noWrap>{p.label}</Typography>
+              <Typography variant="caption" color="text.secondary" component="p">
+                {formatParcelSize(p.areaSqft)}
+              </Typography>
+            </Box>
             {score !== null && (
               <Typography variant="body2" fontWeight={700} sx={{ color: scoreColor(score), mx: 0.5 }}>
                 {score}
@@ -42,7 +45,7 @@ export default function ParcelListPanel({
                 color={isEditing ? 'primary' : 'default'}
                 onClick={(e) => { e.stopPropagation(); onEditParcel(p.id); }}
               >
-                <PolylineOutlinedIcon sx={{ fontSize: 18 }} />
+                <EditIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
             <Tooltip title="Remove parcel" placement="top">

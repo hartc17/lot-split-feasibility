@@ -1,20 +1,48 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
+
+// Rename this when the shape of a parcel changes, so old saved work is dropped instead of misread.
+const STORAGE_KEY = 'parcels-1';
+
+function loadSaved() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+    // Requests that were running when the page closed never finish.
+    return saved && {
+      ...saved,
+      parcels: saved.parcels.map((p) => ({ ...p, loading: false, splitSectionsLoading: false })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function save(work) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(work));
+  } catch {
+    // Storage can be full or blocked. The app works without it.
+  }
+}
 
 /**
  * Manages the collection of parcels in the workspace.
  *
  * Each parcel carries its own polygon, edges, edge selection, zoning form
  * values, and feasibility results. One parcel is "active" at a time; the
- * sidebar operates on the active parcel.
+ * sidebar operates on the active parcel. The work survives a refresh of the
+ * same browser tab.
  *
  * @param {object} defaultZoningForm  Initial zoning form values for new parcels.
  *   Pass ZONING_DEFAULTS from ZoningPanel so new parcels start with sensible values.
  */
 export function useParcels(defaultZoningForm) {
-  const [parcels, setParcels] = useState([]);
-  const [activeParcelId, setActiveParcelId] = useState(null);
+  const [saved] = useState(loadSaved);
+  const [parcels, setParcels] = useState(saved?.parcels ?? []);
+  const [activeParcelId, setActiveParcelId] = useState(saved?.activeParcelId ?? null);
 
-  const add = useCallback((source, label, polygon4326, edges, initial = {}) => {
+  useEffect(() => save({ parcels, activeParcelId }), [parcels, activeParcelId]);
+
+  const add = useCallback((source, label, parsed, initial = {}) => {
     const id = crypto.randomUUID();
     setParcels((prev) => [
       ...prev,
@@ -22,8 +50,9 @@ export function useParcels(defaultZoningForm) {
         id,
         source,   // 'upload' | 'draw' | 'sample'
         label,
-        polygon4326,
-        edges,
+        polygon4326: parsed.polygon,
+        edges: parsed.edges,
+        areaSqft: parsed.area_sqft,
         selectedEdgeIndices: initial.selectedEdgeIndices ?? [],
         zoningForm: { ...defaultZoningForm, ...initial.zoningForm },
         results: null,
