@@ -687,9 +687,9 @@ A floodway is taken out of each lot's buildable area, and a split is dropped onl
 This replaces the earlier rule that dropped a split when half of a lot was blocked.
 High-risk zones add a warning and cost 40 buildability points, and moderate-risk zones cost 10.
 
-**Phase 13 — Live demo.**
-Done: a one-click sample parcel, limits on request and parcel size, and a Docker image that CI builds and starts.
-Not done: choosing a host and putting the app online.
+**Phase 13 — Live demo (✅ complete).**
+Online at https://lot-split-feasibility.fly.dev, on Fly.io with a Neon database.
+It has a one-click sample parcel, limits on request and parcel size, and a Docker image that CI builds and starts.
 The app runs in 512 MB of memory: building tiles are kept on disk, so a dense city does not need more.
 This was checked by looking up buildings in five cities in a container limited to 512 MB, which crashed on the second city before the change.
 

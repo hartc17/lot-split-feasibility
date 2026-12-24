@@ -1,5 +1,7 @@
 # Lot Split Feasibility Engine
 
+**[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample**.
+
 [![CI](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml/badge.svg)](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml)
 
 A screening tool for one early question: could this parcel be split into two or more lots under its zoning rules?
@@ -89,6 +91,20 @@ Use `--dfirm` to load another county by its FEMA map ID.
 ```bash
 pytest -m postgis tests/postgis
 ```
+
+---
+
+## Deployment
+
+The demo runs on Fly.io with a Neon database, set up in `fly.toml`.
+[Decision 5](docs/decisions/0005-host-on-fly-and-neon.md) explains the choice.
+
+```bash
+fly deploy --local-only --ha=false
+```
+
+Migrations run before each new version starts.
+A new database needs `CREATE EXTENSION postgis`, then `fly secrets set DATABASE_URL=...` and the flood zone loader.
 
 ---
 
@@ -277,7 +293,7 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 10 | Done | [Validation log](docs/validation.md): expected answers for 18 real parcels, failures included |
 | 11 | Done | Building footprints |
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
-| 13 | In progress | Live demo: sample parcel, size limits and Docker image are done; hosting is not set up |
+| 13 | Done | [Live demo](https://lot-split-feasibility.fly.dev) on Fly.io and Neon |
 | 4 | Next | Shareable report links |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |
