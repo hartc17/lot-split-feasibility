@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import numpy as np
-from shapely.geometry import LineString, Polygon
-from shapely.ops import split as shapely_split
+from shapely.geometry import LineString, Polygon, box
 
 from app.engine.geometry import (
+    as_single_lot,
+    clears_structures,
+    frontage_length,
     has_buildable_envelope,
-    interior_normal,
-    measure_frontage_width,
+    meets_minimum,
 )
 from app.engine.types import (
     LotLayoutType,
@@ -19,72 +20,27 @@ from app.engine.types import (
     ZoningRulesInput,
 )
 
-
-def _make_perpendicular_cut(
-    frontage_edge: LineString,
-    offset_along_frontage: float,
-    extent: float = 50_000.0,
-) -> LineString:
-    """Cut line perpendicular to frontage at offset_along_frontage from the start."""
-    split_pt = frontage_edge.interpolate(offset_along_frontage)
-    coords = list(frontage_edge.coords)
-    p1, p2 = np.array(coords[0]), np.array(coords[-1])
-    u = p2 - p1
-    u_norm = u / np.linalg.norm(u)
-    perp = np.array([-u_norm[1], u_norm[0]])
-
-    start = (split_pt.x - perp[0] * extent, split_pt.y - perp[1] * extent)
-    end = (split_pt.x + perp[0] * extent, split_pt.y + perp[1] * extent)
-    return LineString([start, end])
-
-
-def _structure_blocks_split_at(
-    t: float,
-    existing_structures: list[StructureInput],
-    side_setback: float,
-    min_lot_width: float,
-) -> bool:
-    """Return True if any structure prevents a clean split at x=t (after setback check)."""
-    for structure in existing_structures:
-        coords = np.array(structure.footprint.exterior.coords)
-        struct_left = coords[:, 0].min()
-        struct_right = coords[:, 0].max()
-        # Structure must be entirely left (right edge + setback <= t)
-        # or entirely right (left edge - setback >= t)
-        in_left = struct_right + side_setback <= t
-        in_right = struct_left - side_setback >= t
-        if not (in_left or in_right):
-            return True
-    return False
+_MAX_CUT_CANDIDATES = 200
 
 
 def _build_lot_result(
     lot: Polygon,
-    frontage_edge: LineString,
-    parcel: Polygon,
+    strip_frontage: float,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
 ) -> LotResult:
-    coords = list(frontage_edge.coords)
-    p1, p2 = np.array(coords[0]), np.array(coords[-1])
-    u_norm = (p2 - p1) / np.linalg.norm(p2 - p1)
-    v = interior_normal(frontage_edge, parcel)
-
-    area = lot.area
-    frontage_w = measure_frontage_width(lot, u_norm)
-    depth = measure_frontage_width(lot, v)
-
+    min_x, min_y, max_x, max_y = lot.bounds
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
 
     return LotResult(
         geometry=lot,
-        area_sqft=area,
-        frontage_ft=frontage_w,
-        buildable_width_ft=frontage_w,
-        buildable_depth_ft=depth,
+        area_sqft=lot.area,
+        frontage_ft=strip_frontage,
+        buildable_width_ft=max_x - min_x,
+        buildable_depth_ft=max_y - min_y,
         has_direct_frontage=True,
-        meets_min_lot_size=area >= zoning.min_lot_area_sqft,
-        meets_min_frontage=frontage_w >= min_road_frontage,
+        meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
+        meets_min_frontage=meets_minimum(strip_frontage, min_road_frontage),
         has_buildable_envelope=has_buildable_envelope(lot, zoning, existing_structures),
     )
 
@@ -95,73 +51,57 @@ def _classify_tier(num_lots: int, zoning: ZoningRulesInput) -> SubdivisionReview
     return SubdivisionReviewTier.PLANNING_COMMISSION_MAJOR
 
 
-def _try_n_strip_split(
+def _min_strip_width(zoning: ZoningRulesInput) -> float:
+    return max(zoning.min_road_frontage_ft or 0, zoning.min_lot_width_ft)
+
+
+def _try_cuts(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
-    n_lots: int,
+    cut_offsets: list[float],
     layout_type: LotLayoutType,
 ) -> ScenarioResult | None:
     """
-    Try splitting the parcel into n_lots equal-width strips perpendicular to frontage.
-    Returns None if no valid configuration exists.
+    Cut the parcel perpendicular to the road at each offset along the frontage.
+    Returns None unless every resulting lot is a valid, contiguous lot.
+    The parcel must be in the FrontageFrame local frame.
     """
-    frontage_length = parcel.frontage_edge.length
-    strip_width = frontage_length / n_lots
-    min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
-
-    if strip_width < min_road_frontage or strip_width < zoning.min_lot_width_ft:
+    min_x, min_y, max_x, max_y = parcel.boundary.bounds
+    cut_xs = [parcel.frontage_edge.interpolate(offset).x for offset in cut_offsets]
+    edges = [min_x, *cut_xs, max_x]
+    if any(right <= left for left, right in zip(edges, edges[1:], strict=False)):
         return None
 
-    cut_positions = [strip_width * i for i in range(1, n_lots)]
-    remaining = parcel.boundary
-    lot_polys: list[Polygon] = []
+    for x in cut_xs:
+        cut = LineString([(x, min_y), (x, max_y)]).intersection(parcel.boundary)
+        if not clears_structures(cut, existing_structures, zoning.setback_side_ft):
+            return None
 
-    for cut_pos in cut_positions:
-        if remaining.is_empty:
-            break
-        if _structure_blocks_split_at(
-            cut_pos, existing_structures, zoning.setback_side_ft, zoning.min_lot_width_ft
+    lot_results = []
+    for left, right in zip(edges, edges[1:], strict=False):
+        lot = as_single_lot(parcel.boundary.intersection(box(left, min_y, right, max_y)))
+        if lot is None:
+            return None
+        result = _build_lot_result(
+            lot, frontage_length(lot, parcel.frontage_edge), zoning, existing_structures
+        )
+        if not (
+            result.meets_min_lot_size
+            and result.meets_min_frontage
+            and result.has_buildable_envelope
         ):
             return None
-        cut_line = _make_perpendicular_cut(parcel.frontage_edge, cut_pos)
-        try:
-            result = shapely_split(remaining, cut_line)
-        except Exception:
-            return None
-
-        geoms = list(result.geoms) if hasattr(result, "geoms") else [result]
-        if len(geoms) < 2:
-            return None
-
-        geoms.sort(key=lambda g: g.centroid.x)
-        lot_polys.append(geoms[0])
-        remaining = geoms[-1]
-
-    lot_polys.append(remaining)
-
-    if len(lot_polys) != n_lots:
-        return None
-
-    lot_results = [
-        _build_lot_result(lot, parcel.frontage_edge, parcel.boundary, zoning, existing_structures)
-        for lot in lot_polys
-    ]
-
-    if not all(
-        lr.meets_min_lot_size and lr.meets_min_frontage and lr.has_buildable_envelope
-        for lr in lot_results
-    ):
-        return None
+        lot_results.append(result)
 
     return ScenarioResult(
         lot_layout_type=layout_type,
         resulting_lots=lot_results,
-        num_resulting_lots=n_lots,
+        num_resulting_lots=len(lot_results),
         requires_variance=False,
         requires_rezone=False,
         requires_flag_lot_provision=False,
-        subdivision_review_tier=_classify_tier(n_lots, zoning),
+        subdivision_review_tier=_classify_tier(len(lot_results), zoning),
     )
 
 
@@ -170,9 +110,30 @@ def run_simple_halve(
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
 ) -> list[ScenarioResult]:
-    """Try a 2-lot side-by-side split. Returns 0 or 1 ScenarioResult."""
-    result = _try_n_strip_split(parcel, zoning, existing_structures, 2, LotLayoutType.SIMPLE_HALVE)
-    return [result] if result else []
+    """
+    Try a 2-lot side-by-side split, preferring equal frontage and otherwise the valid
+    split closest to it. Returns 0 or 1 ScenarioResult.
+    """
+    frontage = parcel.frontage_edge.length
+    min_width = _min_strip_width(zoning)
+    if not meets_minimum(frontage, 2 * min_width):
+        return []
+
+    midpoint = frontage / 2
+    halved = _try_cuts(parcel, zoning, existing_structures, [midpoint], LotLayoutType.SIMPLE_HALVE)
+    if halved:
+        return [halved]
+
+    span = max(frontage - 2 * min_width, 0.0)
+    num_candidates = min(_MAX_CUT_CANDIDATES, int(span) + 2)
+    candidates = np.linspace(min_width, frontage - min_width, num_candidates)
+    for offset in sorted(candidates, key=lambda t: abs(t - midpoint)):
+        uneven = _try_cuts(
+            parcel, zoning, existing_structures, [float(offset)], LotLayoutType.UNEVEN_SPLIT
+        )
+        if uneven:
+            return [uneven]
+    return []
 
 
 def run_frontage_strip(
@@ -181,18 +142,21 @@ def run_frontage_strip(
     existing_structures: list[StructureInput],
     max_lots: int = 6,
 ) -> list[ScenarioResult]:
-    """Try 2, 3, 4, ... N-lot equal-width strip splits. Returns all valid scenarios."""
-    results = []
-    for n in range(2, max_lots + 1):
-        scenario = _try_n_strip_split(
+    """Try a 2-lot split plus 3..max_lots equal-frontage strips. Returns all valid scenarios."""
+    results = run_simple_halve(parcel, zoning, existing_structures)
+    frontage = parcel.frontage_edge.length
+
+    for n in range(3, max_lots + 1):
+        strip_width = frontage / n
+        if not meets_minimum(strip_width, _min_strip_width(zoning)):
+            break
+        scenario = _try_cuts(
             parcel,
             zoning,
             existing_structures,
-            n,
-            LotLayoutType.SIMPLE_HALVE if n == 2 else LotLayoutType.FRONTAGE_STRIP,
+            [strip_width * i for i in range(1, n)],
+            LotLayoutType.FRONTAGE_STRIP,
         )
         if scenario:
             results.append(scenario)
-        else:
-            break  # If N lots fails, N+1 will also fail (strips get narrower)
     return results

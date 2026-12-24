@@ -111,10 +111,10 @@ sequenceDiagram
     API-->>Frontend: ParseResponse
 
     Frontend->>User: Show parcel on map, label each edge
-    User->>Frontend: Click road-facing edge (frontage_edge_index)
+    User->>Frontend: Click road-facing edges (frontage_edge_indices)
     User->>Frontend: Fill in zoning rules form
 
-    Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_index, zoning}
+    Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_indices, zoning}
     API->>Engine: build_parcel_geometry_input() + calculate_subdivision_scenarios()
     Engine-->>API: SubdivisionFeasibilityResult
     API-->>Frontend: FeasibilityResponse {scenarios, flags, max_lots}
@@ -128,18 +128,27 @@ flowchart LR
 
     IN --> EL["check_eligibility()"]
     EL -->|"DATA_GAP or\nMULTI_DISTRICT"| EARLY1["return early\ndata_gap=True"]
-    EL -->|"area shortfall or\nstructure conflict"| EARLY2["return early\nno scenarios"]
-    EL -->|pass| STRAT
+    EL -->|"area shortfall"| EARLY2["return early\nno scenarios"]
+    EL -->|pass| FRAME["FrontageFrame\nrotate so road = +x, depth = +y"]
+    FRAME --> STRAT
 
     subgraph STRAT["Strategy Layer"]
-        FS["run_frontage_strip()\n2–6 equal-width strips"]
-        FLG["run_flag_lot()\nif allows_flag_lots"]
+        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\n3–6 equal-width strips"]
+        FLG["run_flag_lot()\nif allows_flag_lots\nstrip on either side"]
     end
 
+    STRAT -->|"only possible\nif vacant"| CONFLICT["EXISTING_STRUCTURE_CONFLICT\nno scenarios"]
     STRAT --> AC["apply_constraints()\nBLOCKING ≥50% → eliminate\nSIGNIFICANT/MINOR → flag"]
-    AC --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
+    AC --> BACK["restore lots to\nmap coordinates"]
+    BACK --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
     RANK --> OUT["SubdivisionFeasibilityResult\nmax_theoretical_lots\nscenarios[]\ndisqualifying_flags[]"]
 ```
+
+The strategies only accept geometry in the frontage frame (`app/engine/frame.py`).
+They treat x as distance along the road, which has no meaning in raw UTM feet.
+
+No automatic split line may cross an existing structure or break its side setback.
+When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
 
 ## Projection Pipeline
 
@@ -150,7 +159,7 @@ flowchart LR
     RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip"| POLY["Shapely Polygon\n(2D, WGS84)"]
     POLY -->|"get_utm_epsg(centroid)\nTransformer.from_crs()"| UTM["Polygon\n(UTM meters)"]
     UTM -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
-    FEET -->|"extract_edge(n)"| EDGE["LineString\nfrontage_edge\n(feet)"]
+    FEET -->|"extract_edges(indices)"| EDGE["LineString\nfrontage_edge\n(feet)"]
 ```
 
 ## Database Schema

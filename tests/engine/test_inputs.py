@@ -85,6 +85,18 @@ def test_extract_edges_fills_gap_between_endpoints():
     assert list(merged.coords) == [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0), (100.0, 125.0)]
 
 
+def test_extract_edges_selection_across_ring_start_takes_short_way_round():
+    poly = Polygon([(100, 0), (200, 0), (200, 120), (0, 120), (0, 0)])
+    merged = extract_edges(poly, [0, 4])
+    assert list(merged.coords) == [(0.0, 0.0), (100.0, 0.0), (200.0, 0.0)]
+
+
+def test_extract_edges_whole_ring_raises():
+    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125)])
+    with pytest.raises(ValueError, match="entire parcel boundary"):
+        extract_edges(poly, [0, 1, 2, 3])
+
+
 def test_extract_edges_out_of_range_raises():
     poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
     with pytest.raises(ValueError, match="out of range"):
