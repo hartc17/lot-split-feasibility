@@ -15,13 +15,14 @@ from app.scoring.scoring import (
     FeasibilityScore,
     Recommendation,
     SubScore,
+    UncheckedRisk,
     _access_score,
     _buildability_score,
-    _financial_score,
     _process_score,
     _recommend,
     _zoning_score,
     score_result,
+    unchecked_risks,
 )
 
 # ── Factories ──────────────────────────────────────────────────────────────────
@@ -76,7 +77,7 @@ def test_score_result_returns_feasibility_score():
     assert isinstance(result.recommendation, Recommendation)
 
 
-def test_score_result_has_all_five_sub_scores():
+def test_score_result_has_all_four_sub_scores():
     result = score_result(_result())
     keys = set(result.sub_scores.keys())
     assert keys == {
@@ -84,7 +85,6 @@ def test_score_result_has_all_five_sub_scores():
         "physical_buildability",
         "access_utility",
         "process_complexity",
-        "financial_upside",
     }
 
 
@@ -252,13 +252,27 @@ def test_process_planning_commission_returns_50():
     assert score == 50
 
 
-# ── _financial_score ───────────────────────────────────────────────────────────
+# ── unchecked_risks ────────────────────────────────────────────────────────────
 
 
-def test_financial_returns_50_placeholder():
-    score, exp = _financial_score()
-    assert score == 50
-    assert "pending" in exp.lower()
+def test_unchecked_risks_without_footprints_includes_buildings():
+    assert UncheckedRisk.EXISTING_BUILDINGS in unchecked_risks(buildings_checked=False)
+
+
+def test_unchecked_risks_with_footprints_omits_only_buildings():
+    risks = unchecked_risks(buildings_checked=True)
+    assert set(UncheckedRisk) - set(risks) == {UncheckedRisk.EXISTING_BUILDINGS}
+
+
+def test_score_no_scenarios_does_not_credit_buildability_or_access():
+    sub_scores = score_result(_result(scenarios=[])).sub_scores
+    assert sub_scores["physical_buildability"].score == 0
+    assert sub_scores["access_utility"].score == 0
+
+
+def test_score_ignores_flags_on_lower_ranked_scenarios():
+    flagged = _scenario(risk_flags=[_flag(RiskCategory.FLOOD_ZONE_EXPOSURE)])
+    assert _buildability_score(_result(scenarios=[_scenario(), flagged]))[0] == 100
 
 
 # ── _recommend ─────────────────────────────────────────────────────────────────

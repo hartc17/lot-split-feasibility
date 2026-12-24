@@ -1,6 +1,8 @@
 """Tests for POST /v1/feasibility — no DB required."""
 
 from fastapi.testclient import TestClient
+from shapely.geometry import shape
+from shapely.ops import unary_union
 
 from app.api.app import app
 
@@ -99,3 +101,34 @@ def test_feasibility_large_parcel_returns_multiple_scenarios():
     assert resp.status_code == 200
     data = resp.json()
     assert data["max_theoretical_lots"] is not None
+
+
+def test_feasibility_lots_are_wgs84_and_tile_the_parcel():
+    scenarios = client.post("/v1/feasibility", json=_VALID_BODY).json()["scenarios"]
+    parcel = shape(_POLYGON)
+    assert scenarios
+    for scenario in scenarios:
+        lots = [shape(lot["geometry"]) for lot in scenario["lots"]]
+        assert len(lots) == scenario["num_resulting_lots"]
+        assert unary_union(lots).symmetric_difference(parcel).area < parcel.area * 1e-4
+        for lot in scenario["lots"]:
+            assert lot["area_sqft"] >= _ZONING["min_lot_area_sqft"]
+            buildable = shape(lot["buildable_area"])
+            assert shape(lot["geometry"]).buffer(1e-9).contains(buildable)
+
+
+def test_feasibility_disqualifying_flag_explains_itself():
+    body = {**_VALID_BODY, "zoning": {**_ZONING, "min_lot_area_sqft": 1_000_000}}
+    flags = client.post("/v1/feasibility", json=body).json()["disqualifying_flags"]
+    assert flags[0]["category"] == "ZONING_AREA_SHORTFALL"
+    assert flags[0]["severity"] == "BLOCKING"
+    assert "1,000,000" in flags[0]["message"]
+
+
+def test_feasibility_not_checked_reflects_whether_footprints_were_sent():
+    without = client.post("/v1/feasibility", json=_VALID_BODY).json()["not_checked"]
+    empty = {**_VALID_BODY, "existing_footprints": []}
+    with_none_found = client.post("/v1/feasibility", json=empty).json()["not_checked"]
+    assert "EXISTING_BUILDINGS" in without
+    assert "EXISTING_BUILDINGS" not in with_none_found
+    assert "FLOOD_ZONES" in with_none_found

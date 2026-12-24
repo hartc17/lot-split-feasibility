@@ -49,7 +49,6 @@ export const SUBSCORE_LABELS = {
   physical_buildability:'Physical Buildability',
   access_utility:       'Access & Utility',
   process_complexity:   'Process Complexity',
-  financial_upside:     'Financial Upside',
 };
 
 // ── Subdivision review tier (from app/engine/types.py SubdivisionReviewTier) ─
@@ -57,6 +56,36 @@ export const SUBSCORE_LABELS = {
 export const REVIEW_TIER_CONFIG = {
   ADMINISTRATIVE_MINOR:      { label: 'Admin minor', chipColor: 'green' },
   PLANNING_COMMISSION_MAJOR: { label: 'Plan. comm.', chipColor: 'yellow' },
+};
+
+// ── Split layouts (from app/engine/types.py LotLayoutType) ───────────────────
+
+export const LAYOUT_LABELS = {
+  SIMPLE_HALVE:   'Split down the middle',
+  UNEVEN_SPLIT:   'Split off-center',
+  FRONTAGE_STRIP: 'Side by side',
+  FLAG_LOT:       'Flag lot',
+};
+
+// ── Risk flags (from app/engine/types.py ConstraintSeverity) ─────────────────
+
+export const FLAG_SEVERITY_CONFIG = {
+  BLOCKING:      { alertSeverity: 'error' },
+  SIGNIFICANT:   { alertSeverity: 'warning' },
+  MINOR:         { alertSeverity: 'info' },
+  INFORMATIONAL: { alertSeverity: 'info' },
+};
+
+// ── Checks not performed (from app/scoring/scoring.py UncheckedRisk) ─────────
+
+export const UNCHECKED_LABELS = {
+  EXISTING_BUILDINGS: 'Existing buildings',
+  FLOOD_ZONES:        'Flood zones',
+  WETLANDS:           'Wetlands',
+  STEEP_SLOPES:       'Steep slopes',
+  SEWER_AND_SEPTIC:   'Sewer and septic',
+  EASEMENTS:          'Easements',
+  MARKET_VALUE:       'Market value',
 };
 
 // ── Base map sources ─────────────────────────────────────────────────────────
@@ -82,6 +111,7 @@ export const MAP_LAYER_STYLES = {
   edge: {
     default:  { color: '#94a3b8', width: 3 },
     selected: { color: '#16a34a', width: 4 },
+    selectedBesideLots: { color: '#16a34a', width: 9 },
     hovered:  { color: '#f59e0b', width: 3 },
     label: {
       font:          '11px sans-serif',
@@ -100,6 +130,13 @@ export const MAP_LAYER_STYLES = {
   splitSection: {
     viable:    { stroke: { color: '#16a34a', width: 1.5 }, fill: { color: 'rgba(34,197,94,0.12)' } },
     notViable: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.12)' } },
+  },
+  proposedLot: {
+    colors:    ['#2563eb', '#d97706', '#0d9488', '#c026d3', '#65a30d', '#dc2626'],
+    fillAlpha: '40',
+    lineWidth: 2.5,
+    buildable: { width: 1.5, lineDash: [4, 4] },
+    label:     { font: '600 12px sans-serif', color: '#0f172a', halo: { color: '#ffffff', width: 4 } },
   },
   footprint: {
     normal:   { stroke: { color: '#78716c', width: 1 }, fill: { color: 'rgba(120,113,108,0.28)' } },
@@ -128,4 +165,12 @@ export function snakeToTitle(str) {
     .replace(/_/g, ' ')
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
+}
+
+export function formatSqft(value) {
+  return `${Math.round(value).toLocaleString()} sq ft`;
+}
+
+export function formatFeet(value) {
+  return `${Math.round(value).toLocaleString()} ft`;
 }

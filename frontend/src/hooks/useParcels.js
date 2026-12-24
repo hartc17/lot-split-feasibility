@@ -27,6 +27,7 @@ export function useParcels(defaultZoningForm) {
         selectedEdgeIndices: [],
         zoningForm: { ...defaultZoningForm },
         results: null,
+        selectedScenario: 0,    // index into results.scenarios, drawn on the map
         loading: false,
         splitLines: [],         // [{id, geometry4326}] WGS84 GeoJSON LineStrings
         splitSections: null,    // ManualSplitEvaluation | null

@@ -14,7 +14,7 @@ from app.parsers.geojson import parse_geojson
 from app.parsers.projection import (
     get_utm_epsg,
     project_linestring_to_feet,
-    unproject_polygon_from_feet,
+    unproject_from_feet,
 )
 
 router = APIRouter(tags=["split"])
@@ -52,7 +52,7 @@ def build_manual_split_evaluation(
 
     sections = [
         SectionInfo(
-            geometry=dict(mapping(unproject_polygon_from_feet(lot.geometry, utm_epsg))),
+            geometry=dict(mapping(unproject_from_feet(lot.geometry, utm_epsg))),
             area_sqft=round(lot.area_sqft, 1),
             area_acres=round(lot.area_acres, 4),
             frontage_ft=round(lot.frontage_ft, 1),

@@ -5,6 +5,7 @@ from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import split as shapely_split
 
 from app.engine.geometry import (
+    buildable_area,
     frontage_length,
     has_buildable_envelope,
     interior_normal,
@@ -85,6 +86,7 @@ def evaluate_manual_split(
     lots: list[ManualLotResult] = []
     for poly in polygons:
         area = poly.area
+        buildable = buildable_area(poly, zoning, parcel.frontage_edge, depth_dir)
         frontage_ft = frontage_length(poly, parcel.frontage_edge)
         width = float(measure_frontage_width(poly, u_norm))
         depth = float(measure_frontage_width(poly, depth_dir))
@@ -107,7 +109,7 @@ def evaluate_manual_split(
                 has_direct_frontage=has_frontage,
                 meets_min_lot_size=meets_minimum(area, zoning.min_lot_area_sqft),
                 meets_min_frontage=meets_frontage,
-                has_buildable_envelope=has_buildable_envelope(poly, zoning, []),
+                has_buildable_envelope=has_buildable_envelope(poly, buildable, structures),
                 existing_coverage_sqft=coverage_sqft,
                 existing_coverage_pct=coverage_pct,
             )

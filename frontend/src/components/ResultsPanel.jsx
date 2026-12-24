@@ -1,9 +1,10 @@
 import {
-  Box, Typography, LinearProgress, Divider,
+  Box, ButtonBase, Typography, LinearProgress, Divider,
   Table, TableHead, TableBody, TableRow, TableCell, Alert,
 } from '@mui/material';
 import {
-  VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, scoreColor, snakeToTitle,
+  VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
+  UNCHECKED_LABELS, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
 import { SectionLabel, StatRow, StatusChip } from './shared';
 
@@ -73,44 +74,110 @@ function SubScores({ subScores }) {
   );
 }
 
-function ScenariosTable({ scenarios }) {
-  if (scenarios.length === 0) {
-    return (
-      <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mt: 1 }}>
-        No viable scenarios found.
-      </Typography>
-    );
-  }
-
+function FlagList({ flags }) {
   return (
-    <Table size="small" sx={{ mt: 1, fontSize: 11 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {flags.map((flag, i) => (
+        <Alert
+          key={i}
+          severity={FLAG_SEVERITY_CONFIG[flag.severity]?.alertSeverity ?? 'info'}
+          sx={{ py: 0, fontSize: 11 }}
+        >
+          {flag.message}
+        </Alert>
+      ))}
+    </Box>
+  );
+}
+
+function ScenarioPicker({ scenarios, selected, onSelect }) {
+  return (
+    <Box role="radiogroup" aria-label="Split options" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {scenarios.map((s, i) => {
+        const tier = REVIEW_TIER_CONFIG[s.subdivision_review_tier] ?? { label: s.subdivision_review_tier, chipColor: 'gray' };
+        const isSelected = i === selected;
+        return (
+          <ButtonBase
+            key={i}
+            role="radio"
+            aria-checked={isSelected}
+            onClick={() => onSelect(i)}
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              px: 1.25,
+              py: 0.75,
+              borderRadius: 1,
+              border: '1px solid',
+              borderColor: isSelected ? '#2563eb' : '#e2e8f0',
+              bgcolor: isSelected ? '#eff6ff' : 'transparent',
+              '&:hover': { borderColor: '#2563eb' },
+              '&.Mui-focusVisible': { outline: '2px solid #2563eb' },
+            }}
+          >
+            <Typography variant="caption" sx={{ color: '#334155' }}>
+              <b>{s.num_resulting_lots} lots</b> · {LAYOUT_LABELS[s.lot_layout_type] ?? snakeToTitle(s.lot_layout_type)}
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+              {s.requires_variance && <StatusChip label="Variance" color="yellow" />}
+              {s.requires_rezone && <StatusChip label="Rezone" color="red" />}
+              <StatusChip label={tier.label} color={tier.chipColor} />
+            </Box>
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
+
+function LotsTable({ lots }) {
+  const colors = MAP_LAYER_STYLES.proposedLot.colors;
+  return (
+    <Table size="small" sx={{ mt: 1, '& th, & td': { fontSize: 11, py: 0.5, px: 0.75 } }}>
       <TableHead>
-        <TableRow sx={{ '& th': { bgcolor: '#f8fafc', fontSize: 11, py: 0.5, color: '#64748b', fontWeight: 600 } }}>
-          <TableCell>Lots</TableCell>
-          <TableCell>Layout</TableCell>
-          <TableCell>Review</TableCell>
-          <TableCell>Flags</TableCell>
+        <TableRow sx={{ '& th': { bgcolor: '#f8fafc', color: '#64748b', fontWeight: 600 } }}>
+          <TableCell>Lot</TableCell>
+          <TableCell align="right">Area</TableCell>
+          <TableCell align="right">On road</TableCell>
+          <TableCell align="right">Depth</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
-        {scenarios.map((s, i) => {
-          const tier = REVIEW_TIER_CONFIG[s.subdivision_review_tier] ?? { label: s.subdivision_review_tier, chipColor: 'gray' };
-          return (
-            <TableRow key={i} sx={{ '& td': { fontSize: 11, py: 0.5 } }}>
-              <TableCell>{s.num_resulting_lots}</TableCell>
-              <TableCell>{snakeToTitle(s.lot_layout_type)}</TableCell>
-              <TableCell>
-                <StatusChip label={tier.label} color={tier.chipColor} />
-              </TableCell>
-              <TableCell sx={{ display: 'flex', gap: 0.5 }}>
-                {s.requires_variance && <StatusChip label="Variance" color="yellow" />}
-                {s.requires_rezone   && <StatusChip label="Rezone"   color="red" />}
-              </TableCell>
-            </TableRow>
-          );
-        })}
+        {lots.map((lot, i) => (
+          <TableRow key={i}>
+            <TableCell>
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-block', width: 8, height: 8, mr: 0.75, borderRadius: '2px',
+                  bgcolor: colors[i % colors.length],
+                }}
+              />
+              {i + 1}
+            </TableCell>
+            <TableCell align="right">{formatSqft(lot.area_sqft)}</TableCell>
+            <TableCell align="right">{formatFeet(lot.frontage_ft)}</TableCell>
+            <TableCell align="right">{formatFeet(lot.depth_ft)}</TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
+  );
+}
+
+function NotChecked({ risks }) {
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <SectionLabel sx={{ color: '#64748b' }}>Not checked</SectionLabel>
+      <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 0.75, lineHeight: 1.4 }}>
+        The score does not cover these. Any of them could rule out a split.
+      </Typography>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+        {risks.map((risk) => (
+          <StatusChip key={risk} label={UNCHECKED_LABELS[risk] ?? snakeToTitle(risk)} />
+        ))}
+      </Box>
+    </Box>
   );
 }
 
@@ -154,35 +221,60 @@ function ManualSplitResults({ manualSplit }) {
   );
 }
 
-export default function ResultsPanel({ results }) {
-  const { score, max_theoretical_lots, scenarios, disqualifying_flags, data_gap, manual_split } = results;
+export default function ResultsPanel({
+  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines,
+}) {
+  const {
+    score, max_theoretical_lots, scenarios, disqualifying_flags, not_checked, data_gap, manual_split,
+  } = results;
+  const scenario = scenarios[selectedScenario];
 
   return (
     <Box sx={{ p: 2 }}>
-      {score && <VerdictCard score={score} />}
-      {score && <SubScores subScores={score.sub_scores} />}
+      <VerdictCard score={score} />
 
-      <Divider sx={{ my: 1.5 }} />
-
-      <StatRow label="Max theoretical lots" value={max_theoretical_lots ?? '—'}>
-        {data_gap && <StatusChip label="Data gap" color="yellow" />}
-      </StatRow>
-      <StatRow label="Scenarios found" value={scenarios.length} sx={{ borderBottom: 'none' }} />
-
-      <ScenariosTable scenarios={scenarios} />
+      {not_checked.includes('EXISTING_BUILDINGS') && (
+        <Alert severity="warning" sx={{ py: 0, mb: 1.5, fontSize: 11 }}>
+          We could not confirm whether this parcel has buildings on it, so these results assume it
+          is vacant. Check aerial imagery first.
+        </Alert>
+      )}
 
       {disqualifying_flags.length > 0 && (
-        <Box sx={{ mt: 1.5 }}>
-          <SectionLabel sx={{ color: '#64748b', mb: 0.75 }}>Disqualifying Flags</SectionLabel>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            {disqualifying_flags.map((f) => (
-              <Alert key={f} severity="error" sx={{ py: 0, fontSize: 11 }}>
-                {snakeToTitle(f)}
-              </Alert>
-            ))}
-          </Box>
+        <Box sx={{ mb: 1.5 }}>
+          <SectionLabel sx={{ color: '#64748b' }}>Why</SectionLabel>
+          <FlagList flags={disqualifying_flags} />
         </Box>
       )}
+
+      {scenario ? (
+        <Box sx={{ mb: 1.5 }}>
+          <SectionLabel sx={{ color: '#64748b' }}>Split options</SectionLabel>
+          <ScenarioPicker scenarios={scenarios} selected={selectedScenario} onSelect={onSelectScenario} />
+          <LotsTable lots={scenario.lots} />
+          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.75, lineHeight: 1.4 }}>
+            {lotsHiddenBySplitLines
+              ? 'Clear your own split lines to see these lots on the map.'
+              : 'Dashed lines on the map show where each lot can be built on.'}
+          </Typography>
+          {scenario.risk_flags.length > 0 && (
+            <Box sx={{ mt: 1 }}><FlagList flags={scenario.risk_flags} /></Box>
+          )}
+        </Box>
+      ) : disqualifying_flags.length === 0 && (
+        <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 1.5 }}>
+          No split layout fits this parcel under these zoning rules.
+        </Typography>
+      )}
+
+      <StatRow label="Most lots the area allows" value={max_theoretical_lots ?? '-'}>
+        {data_gap && <StatusChip label="Data gap" color="yellow" />}
+      </StatRow>
+
+      <NotChecked risks={not_checked} />
+
+      <Divider sx={{ my: 1.5 }} />
+      <SubScores subScores={score.sub_scores} />
 
       {manual_split && (
         <>

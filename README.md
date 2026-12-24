@@ -78,7 +78,7 @@ lot-split-feasibility/
 │   │   │   ├── ParcelListPanel.jsx # Parcel list with score badge, edit, delete
 │   │   │   ├── EdgePanel.jsx      # Road-facing edge selection list
 │   │   │   ├── ZoningPanel.jsx    # Zoning rules form (Autocomplete presets, validation)
-│   │   │   └── ResultsPanel.jsx   # Verdict card, sub-scores, scenarios table
+│   │   │   └── ResultsPanel.jsx   # Verdict card, split options, lot table, flags, not-checked list
 │   │   └── hooks/
 │   │       ├── useParcels.js      # Per-parcel state collection (add/update/remove/active)
 │   │       └── useMapLayers.js    # OL layer builders and parcel-to-map sync helpers
@@ -191,8 +191,26 @@ Response:
   "report_id": null,
   "status": "complete",
   "max_theoretical_lots": 2,
-  "scenarios": [ ... ],
+  "scenarios": [
+    {
+      "num_resulting_lots": 2,
+      "lot_layout_type": "SIMPLE_HALVE",
+      "subdivision_review_tier": "ADMINISTRATIVE_MINOR",
+      "risk_flags": [ { "category": "...", "severity": "...", "message": "..." } ],
+      "lots": [
+        {
+          "geometry": { ...GeoJSON Polygon... },
+          "buildable_area": { ...GeoJSON geometry inside the setbacks... },
+          "area_sqft": 9750, "frontage_ft": 75, "width_ft": 75, "depth_ft": 130,
+          "has_direct_frontage": true, "existing_coverage_pct": 0
+        }
+      ],
+      ...
+    }
+  ],
   "disqualifying_flags": [],
+  "not_checked": ["FLOOD_ZONES", "WETLANDS", ...],
+  "score": { ... },
   "data_gap": false
 }
 ```
@@ -236,6 +254,9 @@ See [docs/architecture.md](docs/architecture.md) for full Mermaid diagrams.
 **Engine isolation.** `app/engine/` is a pure function — zero imports from `app/models`, `app/adapters`, SQLAlchemy, or any I/O module. Enforced at test time by an AST scanner (`tests/engine/test_engine_isolation.py`). Takes plain Python dataclasses in, returns plain Python dataclasses out. Unit-testable without a database or network connection.
 
 **Road-aligned frame.** The engine rotates each parcel so the road runs along +x and depth runs along +y, tests splits there, then rotates the resulting lots back. Results therefore do not depend on which way a parcel faces. Orientation tests and real Hays County parcels guard this.
+
+**Says what it did not check.** Every response lists the common deal-breakers this tool does not look at, such as flood zones and sewer service.
+The score covers only what was actually checked, and missing building data is shown as a warning.
 
 **User-provided geometry and rules.** The primary flow does not require county GIS integration or a jurisdiction database. The user supplies parcel geometry (upload or draw) and zoning rules (web form). This makes the tool work for any parcel in any US jurisdiction on day one.
 

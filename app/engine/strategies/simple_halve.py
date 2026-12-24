@@ -3,8 +3,10 @@ from __future__ import annotations
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 
+from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
+    buildable_area,
     clears_structures,
     frontage_length,
     has_buildable_envelope,
@@ -25,11 +27,13 @@ _MAX_CUT_CANDIDATES = 200
 
 def _build_lot_result(
     lot: Polygon,
-    strip_frontage: float,
+    frontage_edge: LineString,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
 ) -> LotResult:
     min_x, min_y, max_x, max_y = lot.bounds
+    strip_frontage = frontage_length(lot, frontage_edge)
+    buildable = buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD)
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
 
     return LotResult(
@@ -41,7 +45,8 @@ def _build_lot_result(
         has_direct_frontage=True,
         meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
         meets_min_frontage=meets_minimum(strip_frontage, min_road_frontage),
-        has_buildable_envelope=has_buildable_envelope(lot, zoning, existing_structures),
+        has_buildable_envelope=has_buildable_envelope(lot, buildable, existing_structures),
+        buildable_area=buildable,
     )
 
 
@@ -83,9 +88,7 @@ def _try_cuts(
         lot = as_single_lot(parcel.boundary.intersection(box(left, min_y, right, max_y)))
         if lot is None:
             return None
-        result = _build_lot_result(
-            lot, frontage_length(lot, parcel.frontage_edge), zoning, existing_structures
-        )
+        result = _build_lot_result(lot, parcel.frontage_edge, zoning, existing_structures)
         if not (
             result.meets_min_lot_size
             and result.meets_min_frontage

@@ -32,11 +32,30 @@ class FeasibilityScore:
 
 
 # ── Weights ────────────────────────────────────────────────────────────────────
-_W_ZONING = 0.35
-_W_BUILDABILITY = 0.25
+_W_ZONING = 0.40
+_W_BUILDABILITY = 0.30
 _W_ACCESS = 0.15
-_W_PROCESS = 0.10
-_W_FINANCIAL = 0.15  # deferred until comps data is available
+_W_PROCESS = 0.15
+
+
+class UncheckedRisk(StrEnum):
+    """Common deal-breakers this screening does not look at, so users know to check them."""
+
+    EXISTING_BUILDINGS = "EXISTING_BUILDINGS"
+    FLOOD_ZONES = "FLOOD_ZONES"
+    WETLANDS = "WETLANDS"
+    STEEP_SLOPES = "STEEP_SLOPES"
+    SEWER_AND_SEPTIC = "SEWER_AND_SEPTIC"
+    EASEMENTS = "EASEMENTS"
+    MARKET_VALUE = "MARKET_VALUE"
+
+
+def unchecked_risks(*, buildings_checked: bool) -> list[UncheckedRisk]:
+    return [
+        risk
+        for risk in UncheckedRisk
+        if not (buildings_checked and risk is UncheckedRisk.EXISTING_BUILDINGS)
+    ]
 
 
 def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
@@ -44,14 +63,12 @@ def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
     buildability_s, build_exp = _buildability_score(result)
     access_s, access_exp = _access_score(result)
     process_s, process_exp = _process_score(result)
-    financial_s, financial_exp = _financial_score()
 
     overall = round(
         zoning_s * _W_ZONING
         + buildability_s * _W_BUILDABILITY
         + access_s * _W_ACCESS
         + process_s * _W_PROCESS
-        + financial_s * _W_FINANCIAL,
     )
 
     recommendation = _recommend(result, overall)
@@ -64,7 +81,6 @@ def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
             "physical_buildability": SubScore(buildability_s, _W_BUILDABILITY, build_exp),
             "access_utility": SubScore(access_s, _W_ACCESS, access_exp),
             "process_complexity": SubScore(process_s, _W_PROCESS, process_exp),
-            "financial_upside": SubScore(financial_s, _W_FINANCIAL, financial_exp),
         },
     )
 
@@ -74,12 +90,12 @@ def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
 
 def _zoning_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
     if result.data_gap:
-        return 0, "Zoning district not identified — cannot evaluate dimensional compliance."
+        return 0, "Zoning district not identified, so we cannot evaluate dimensional compliance."
 
     disq = _flag_categories(result.disqualifying_flags)
 
     if RiskCategory.ZONING_AREA_SHORTFALL in disq:
-        return 5, "Parcel area is too small to split without a variance — disqualifying shortfall."
+        return 5, "Parcel area is too small to split without a variance."
 
     if not result.scenarios:
         return 10, "No viable split configurations found under current zoning rules."
@@ -106,12 +122,15 @@ def _zoning_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
 
 def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
     if result.data_gap:
-        return 50, "Environmental constraint data unavailable — score is neutral pending review."
+        return (
+            50,
+            "Environmental constraint data unavailable, so the score is neutral pending review.",
+        )
 
-    all_flags = list(result.disqualifying_flags)
-    for s in result.scenarios:
-        all_flags.extend(s.risk_flags)
-    cats = _flag_categories(all_flags)
+    if not result.scenarios:
+        return 0, "No valid split found, so there are no lots to evaluate."
+
+    cats = _flag_categories(result.disqualifying_flags + result.scenarios[0].risk_flags)
 
     score = 100
     reasons: list[str] = []
@@ -144,14 +163,14 @@ def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]
     score = max(0, score)
     if reasons:
         return score, f"Physical flags: {', '.join(reasons)}."
-    return score, "No physical buildability constraints detected."
+    return score, "Every lot has room to build within the required setbacks."
 
 
 def _access_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
-    all_flags = list(result.disqualifying_flags)
-    for s in result.scenarios:
-        all_flags.extend(s.risk_flags)
-    cats = _flag_categories(all_flags)
+    if not result.scenarios:
+        return 0, "No valid split found, so there are no lots to evaluate."
+
+    cats = _flag_categories(result.disqualifying_flags + result.scenarios[0].risk_flags)
 
     score = 100
     reasons: list[str] = []
@@ -174,25 +193,23 @@ def _access_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
     score = max(0, score)
     if reasons:
         return score, f"Access concerns: {', '.join(reasons)}."
-    return score, "Public road access confirmed for all resulting lots."
+    return score, "Every lot reaches the road edge you selected."
 
 
 def _process_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
     if not result.scenarios:
-        return 0, "No viable scenarios — process tier cannot be determined."
+        return 0, "No valid split found, so there is no review process to rate."
 
     primary = result.scenarios[0]
     if primary.subdivision_review_tier == SubdivisionReviewTier.ADMINISTRATIVE_MINOR:
         return (
             100,
-            "Qualifies for administrative minor subdivision — no planning commission or public hearing required.",
+            "Qualifies for administrative minor subdivision with no planning commission review or public hearing.",
         )
-    return 50, "Requires planning commission review — public hearing and longer approval timeline."
-
-
-def _financial_score() -> tuple[int, str]:
-    # Deferred until Phase 8 comps/valuation data is available.
-    return 50, "Financial analysis pending — comparable sales data not yet integrated."
+    return (
+        50,
+        "Requires planning commission review, with a public hearing and a longer approval timeline.",
+    )
 
 
 # ── Recommendation ─────────────────────────────────────────────────────────────

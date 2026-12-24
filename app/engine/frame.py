@@ -14,6 +14,8 @@ from app.engine.types import (
     StructureInput,
 )
 
+LOCAL_INWARD = np.array([0.0, 1.0])
+
 
 @dataclass(frozen=True)
 class FrontageFrame:
@@ -63,6 +65,11 @@ class FrontageFrame:
 
     def restore_scenario(self, scenario: ScenarioResult) -> ScenarioResult:
         lots = [
-            replace(lot, geometry=self._to_map(lot.geometry)) for lot in scenario.resulting_lots
+            replace(
+                lot,
+                geometry=self._to_map(lot.geometry),
+                buildable_area=self._to_map(lot.buildable_area),
+            )
+            for lot in scenario.resulting_lots
         ]
         return replace(scenario, resulting_lots=lots)

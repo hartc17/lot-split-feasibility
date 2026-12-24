@@ -3,8 +3,10 @@ from __future__ import annotations
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 
+from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
+    buildable_area,
     clears_structures,
     frontage_length,
     has_buildable_envelope,
@@ -77,6 +79,7 @@ def _try_layout(
     ):
         lot_min_x, lot_min_y, lot_max_x, lot_max_y = lot.bounds
         frontage = frontage_length(lot, parcel.frontage_edge)
+        buildable = buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD)
         result = LotResult(
             geometry=lot,
             area_sqft=lot.area,
@@ -86,7 +89,8 @@ def _try_layout(
             has_direct_frontage=is_front,
             meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
             meets_min_frontage=meets_minimum(frontage, required_frontage),
-            has_buildable_envelope=has_buildable_envelope(lot, zoning, existing_structures),
+            has_buildable_envelope=has_buildable_envelope(lot, buildable, existing_structures),
+            buildable_area=buildable,
         )
         if not (
             result.meets_min_lot_size

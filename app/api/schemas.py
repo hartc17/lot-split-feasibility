@@ -104,6 +104,23 @@ class ParseResponse(BaseModel):
     area_acres: float
 
 
+class FlagInfo(BaseModel):
+    category: str
+    severity: str
+    message: str
+
+
+class ProposedLot(BaseModel):
+    geometry: dict  # GeoJSON Polygon, EPSG:4326
+    buildable_area: dict | None  # GeoJSON Polygon or MultiPolygon, EPSG:4326
+    area_sqft: float
+    frontage_ft: float
+    width_ft: float
+    depth_ft: float
+    has_direct_frontage: bool
+    existing_coverage_pct: float
+
+
 class ScenarioSummary(BaseModel):
     num_resulting_lots: int
     lot_layout_type: str
@@ -111,7 +128,8 @@ class ScenarioSummary(BaseModel):
     requires_rezone: bool
     requires_flag_lot_provision: bool
     subdivision_review_tier: str
-    risk_flag_count: int
+    risk_flags: list[FlagInfo]
+    lots: list[ProposedLot]
 
 
 class SubScoreDetail(BaseModel):
@@ -131,7 +149,8 @@ class FeasibilityResponse(BaseModel):
     status: str
     max_theoretical_lots: int | None
     scenarios: list[ScenarioSummary]
-    disqualifying_flags: list[str]
+    disqualifying_flags: list[FlagInfo]
+    not_checked: list[str]  # UncheckedRisk values
     data_gap: bool
     score: FeasibilityScore
     manual_split: ManualSplitEvaluation | None = None

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from shapely.geometry import LineString, Polygon
+from shapely.geometry.base import BaseGeometry
 
 
 class LotLayoutType(StrEnum):
@@ -83,18 +84,18 @@ class ParcelGeometryInput:
 class ZoningRulesInput:
     """Dimensional standards for the parcel's zoning district. All distances in feet."""
 
-    min_lot_area_sqft: int
-    min_lot_width_ft: int
-    setback_front_ft: int
-    setback_side_ft: int
-    setback_rear_ft: int
+    min_lot_area_sqft: float
+    min_lot_width_ft: float
+    setback_front_ft: float
+    setback_side_ft: float
+    setback_rear_ft: float
     requires_public_road_frontage: bool
     allows_flag_lots: bool
     minor_subdivision_threshold: int  # lots <= this = ADMINISTRATIVE_MINOR
-    min_lot_depth_ft: int | None = None
+    min_lot_depth_ft: float | None = None
     max_density_units_per_acre: float | None = None
-    min_road_frontage_ft: int | None = None  # if None, defaults to min_lot_width_ft
-    flag_lot_min_access_strip_ft: int | None = None
+    min_road_frontage_ft: float | None = None  # if None, defaults to min_lot_width_ft
+    flag_lot_min_access_strip_ft: float | None = None
     max_lot_coverage_pct: float | None = None  # 0.0–1.0; None = not checked
 
 
@@ -128,6 +129,7 @@ class LotResult:
     meets_min_lot_size: bool
     meets_min_frontage: bool
     has_buildable_envelope: bool
+    buildable_area: BaseGeometry
     existing_coverage_sqft: float = 0.0
     existing_coverage_pct: float = 0.0
 

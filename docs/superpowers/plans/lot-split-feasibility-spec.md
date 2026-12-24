@@ -462,6 +462,9 @@ The scoring model for v1 is **deterministic and rule-based, not a trained ML mod
 
 Each sub-score and the overall weighted score must be stored and surfaced in the report with a plain-language explanation, not just the number — e.g., "Zoning compliance: 70/100 — meets minimum lot area but the rear lot would need a flag-lot provision, which this district does not explicitly allow as-of-right (Sec. 25-2-481)."
 
+These were the starting weights.
+The shipped weights are in Phase 7 of Section 12, without financial upside.
+
 ### 7.3 Financial feasibility sub-calculation
 
 ```
@@ -650,7 +653,7 @@ HTML template (Jinja2) + SVG lot diagram from engine geometry output. PDF export
 React 18 + MUI v5 + OpenLayers 9.x SPA. Source in `frontend/`, built to `app/static/` via Vite (`base: '/static/'`). Features: file upload (GeoJSON/KML/SHP zip), freehand polygon draw, per-edge click selection with live length labels, zoning rules form, verdict card + sub-score breakdown, scenarios table. Assets served via FastAPI `StaticFiles` mount at `/static/`.
 
 **Phase 7 — Scoring & risk model (✅ complete).**
-`app/scoring/scoring.py` — deterministic 0–100 score across five weighted sub-scores (zoning compliance 35%, physical buildability 25%, access/utility 15%, process complexity 10%, financial upside 15% placeholder). `score_result()` returns a `FeasibilityScore` with sub-score breakdowns and a `Recommendation` enum (PURSUE / PURSUE_WITH_CAUTION / UNLIKELY / NOT_FEASIBLE). Score and verdict card rendered in the UI. 35 scoring tests, 167 total.
+`app/scoring/scoring.py` — deterministic 0–100 score across four weighted sub-scores (zoning compliance 40%, physical buildability 30%, access/utility 15%, process complexity 15%). Financial upside is left out until Phase 8 supplies real values, because a placeholder would have skewed every score. `score_result()` returns a `FeasibilityScore` with sub-score breakdowns and a `Recommendation` enum (PURSUE / PURSUE_WITH_CAUTION / UNLIKELY / NOT_FEASIBLE). The response also lists what was not checked. Score and verdict card rendered in the UI.
 
 **Phase 8 — Comps/valuation layer.**
 Section 5.6/7.3 — financial quick-screen. Intentionally last; the rest of the product is complete without it.

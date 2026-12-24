@@ -98,11 +98,11 @@ def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
         raise ValueError(f"Zoning fields must be positive: {non_positive}")
 
     return ZoningRulesInput(
-        min_lot_area_sqft=int(data["min_lot_area_sqft"]),
-        min_lot_width_ft=int(data["min_lot_width_ft"]),
-        setback_front_ft=int(data["setback_front_ft"]),
-        setback_side_ft=int(data["setback_side_ft"]),
-        setback_rear_ft=int(data["setback_rear_ft"]),
+        min_lot_area_sqft=float(data["min_lot_area_sqft"]),
+        min_lot_width_ft=float(data["min_lot_width_ft"]),
+        setback_front_ft=float(data["setback_front_ft"]),
+        setback_side_ft=float(data["setback_side_ft"]),
+        setback_rear_ft=float(data["setback_rear_ft"]),
         requires_public_road_frontage=bool(data.get("requires_public_road_frontage", True)),
         allows_flag_lots=bool(data.get("allows_flag_lots", False)),
         minor_subdivision_threshold=int(data["minor_subdivision_threshold"]),

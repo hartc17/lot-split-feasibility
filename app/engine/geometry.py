@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import numpy as np
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
+from shapely.geometry.polygon import orient
 
 from app.engine.types import StructureInput, ZoningRulesInput
 
 _SLIVER_SQFT = 10.0
+_MIN_HOUSE_FOOTPRINT_SQFT = 400.0
+_ON_ROAD_TOLERANCE_FT = 0.1
+_FACING_THRESHOLD = 0.7  # about 45 degrees
 _SHARED_EDGE_TOLERANCE_FT = 0.01
 MEASUREMENT_TOLERANCE = 0.01  # projecting and rotating leaves exact minimums a hair short
 _SETBACK_TOLERANCE_FT = 1.0  # avoid false positives from ML footprint imprecision
@@ -69,24 +73,47 @@ def measure_frontage_width(lot: Polygon, frontage_direction: np.ndarray) -> floa
     return float(projections.max() - projections.min())
 
 
-def has_buildable_envelope(
+def buildable_area(
     lot: Polygon,
     zoning: ZoningRulesInput,
+    frontage_edge: LineString,
+    inward: np.ndarray,
+) -> BaseGeometry:
+    """
+    Part of the lot left after applying the front, side and rear setbacks.
+
+    Each lot line is classified by the way it faces relative to the road: lines on the road or
+    facing it take the front setback, lines facing directly away take the rear, others the side.
+    """
+    ring = np.array(orient(lot).exterior.coords)
+    setback_lines: dict[float, list[LineString]] = {}
+    for start, end in zip(ring, ring[1:], strict=False):
+        dx, dy = end - start
+        facing = np.array([dy, -dx]) @ inward / np.hypot(dx, dy)
+        on_road = frontage_edge.distance(Point((start + end) / 2)) < _ON_ROAD_TOLERANCE_FT
+        if on_road or facing < -_FACING_THRESHOLD:
+            setback = zoning.setback_front_ft
+        elif facing > _FACING_THRESHOLD:
+            setback = zoning.setback_rear_ft
+        else:
+            setback = zoning.setback_side_ft
+        setback_lines.setdefault(setback, []).append(LineString([start, end]))
+
+    remaining: BaseGeometry = lot
+    for setback, lines in setback_lines.items():
+        remaining = remaining.difference(MultiLineString(lines).buffer(setback))
+    return remaining
+
+
+def has_buildable_envelope(
+    lot: Polygon,
+    buildable: BaseGeometry,
     existing_structures: list[StructureInput],
-    min_house_footprint_sqft: float = 400.0,
 ) -> bool:
-    """
-    Return True if the lot has a buildable area >= min_house_footprint_sqft after
-    applying a conservative uniform setback and removing existing structure exclusion zones.
-    """
-    min_setback = min(zoning.setback_front_ft, zoning.setback_side_ft, zoning.setback_rear_ft)
-    buildable = lot.buffer(-min_setback)
-
-    for structure in existing_structures:
-        if lot.intersects(structure.footprint):
-            exclusion = structure.footprint.buffer(min_setback)
-            buildable = buildable.difference(exclusion)
-
-    if buildable.is_empty:
-        return False
-    return buildable.area >= min_house_footprint_sqft
+    """Return True if the lot already holds a house, or has one contiguous area big enough for one."""
+    has_house = any(
+        s.footprint.area >= _MIN_HOUSE_FOOTPRINT_SQFT and lot.contains(s.footprint.centroid)
+        for s in existing_structures
+    )
+    parts = getattr(buildable, "geoms", [buildable])
+    return has_house or max((part.area for part in parts), default=0.0) >= _MIN_HOUSE_FOOTPRINT_SQFT

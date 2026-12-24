@@ -117,7 +117,8 @@ sequenceDiagram
     Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_indices, zoning}
     API->>Engine: build_parcel_geometry_input() + calculate_subdivision_scenarios()
     Engine-->>API: SubdivisionFeasibilityResult
-    API-->>Frontend: FeasibilityResponse {scenarios, flags, max_lots}
+    API-->>Frontend: FeasibilityResponse {scenarios with lot shapes, flags, not_checked, score}
+    Frontend->>User: Draw the selected scenario's lots and buildable areas on the map
 ```
 
 ## Engine Data Flow
@@ -149,6 +150,9 @@ They treat x as distance along the road, which has no meaning in raw UTM feet.
 
 No automatic split line may cross an existing structure or break its side setback.
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
+
+Each lot line gets the setback for the way it faces: front along the road, rear facing away from it, side otherwise.
+A lot needs one contiguous area of at least 400 sqft inside those setbacks, unless it already holds a house-sized structure.
 
 ## Building Lookup
 

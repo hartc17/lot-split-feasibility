@@ -1,5 +1,9 @@
+from functools import lru_cache
+
 from pyproj import Transformer
+from shapely.affinity import scale
 from shapely.geometry import LineString, Polygon
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform
 
 _M_TO_FT = 3.28083989501
@@ -26,11 +30,15 @@ def project_to_feet(polygon_4326: Polygon) -> Polygon:
     return poly_ft
 
 
-def unproject_polygon_from_feet(polygon_ft: Polygon, utm_epsg: str) -> Polygon:
+def unproject_from_feet(geometry_ft: BaseGeometry, utm_epsg: str) -> BaseGeometry:
     """Inverse of project_to_feet: scale feet back to UTM meters, then transform to WGS84."""
-    poly_m = _scale(polygon_ft, 1.0 / _M_TO_FT)
-    to_wgs84 = Transformer.from_crs(utm_epsg, "EPSG:4326", always_xy=True)
-    return transform(to_wgs84.transform, poly_m)
+    geometry_m = scale(geometry_ft, 1.0 / _M_TO_FT, 1.0 / _M_TO_FT, origin=(0, 0))
+    return transform(_to_wgs84(utm_epsg).transform, geometry_m)
+
+
+@lru_cache(maxsize=16)
+def _to_wgs84(utm_epsg: str) -> Transformer:
+    return Transformer.from_crs(utm_epsg, "EPSG:4326", always_xy=True)
 
 
 def project_linestring_to_feet(line_4326: LineString, utm_epsg: str) -> LineString:

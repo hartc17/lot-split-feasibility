@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from shapely.geometry import shape
+from shapely.geometry import mapping, shape
 
 from app.api.routes.split import build_manual_split_evaluation
 from app.api.schemas import (
     FeasibilityRequest,
     FeasibilityResponse,
     FeasibilityScore,
+    FlagInfo,
+    ProposedLot,
     ScenarioSummary,
     SubScoreDetail,
 )
@@ -17,11 +19,34 @@ from app.engine.inputs import (
     build_zoning_rules_input,
     project_footprints_to_feet,
 )
+from app.engine.types import LotResult, RiskFlag
 from app.parsers.geojson import parse_geojson
-from app.parsers.projection import get_utm_epsg
-from app.scoring.scoring import score_result
+from app.parsers.projection import get_utm_epsg, unproject_from_feet
+from app.scoring.scoring import score_result, unchecked_risks
 
 router = APIRouter(tags=["feasibility"])
+
+
+def _flag_info(flag: RiskFlag) -> FlagInfo:
+    return FlagInfo(
+        category=flag.category.value, severity=flag.severity.value, message=flag.message
+    )
+
+
+def _proposed_lot(lot: LotResult, utm_epsg: str) -> ProposedLot:
+    buildable = None
+    if not lot.buildable_area.is_empty:
+        buildable = mapping(unproject_from_feet(lot.buildable_area, utm_epsg))
+    return ProposedLot(
+        geometry=mapping(unproject_from_feet(lot.geometry, utm_epsg)),
+        buildable_area=buildable,
+        area_sqft=round(lot.area_sqft, 1),
+        frontage_ft=round(lot.frontage_ft, 1),
+        width_ft=round(lot.buildable_width_ft, 1),
+        depth_ft=round(lot.buildable_depth_ft, 1),
+        has_direct_frontage=lot.has_direct_frontage,
+        existing_coverage_pct=round(lot.existing_coverage_pct, 4),
+    )
 
 
 @router.post("", response_model=FeasibilityResponse)
@@ -46,9 +71,9 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
     existing_structures = []
     if body.existing_footprints:
-        utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
         footprint_polys = []
         for fp_dict in body.existing_footprints:
             try:
@@ -74,7 +99,8 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
             requires_rezone=s.requires_rezone,
             requires_flag_lot_provision=s.requires_flag_lot_provision,
             subdivision_review_tier=s.subdivision_review_tier.value,
-            risk_flag_count=len(s.risk_flags),
+            risk_flags=[_flag_info(f) for f in s.risk_flags],
+            lots=[_proposed_lot(lot, utm_epsg) for lot in s.resulting_lots],
         )
         for s in result.scenarios
     ]
@@ -97,7 +123,10 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
         status="complete",
         max_theoretical_lots=result.max_theoretical_lots,
         scenarios=scenarios,
-        disqualifying_flags=[f.category.value for f in result.disqualifying_flags],
+        disqualifying_flags=[_flag_info(f) for f in result.disqualifying_flags],
+        not_checked=[
+            r.value for r in unchecked_risks(buildings_checked=body.existing_footprints is not None)
+        ],
         data_gap=result.data_gap,
         score=FeasibilityScore(
             overall=fscore.overall,

@@ -184,6 +184,7 @@ const LAYER_LABELS = {
   edges:         'Road Edges',
   splitLines:    'Split Lines',
   splitSections: 'Sections',
+  proposedLots:  'Suggested Lots',
   footprints:    'Buildings',
 };
 
@@ -228,11 +229,12 @@ export default function MapControls({
   edgeLayerRef,
   splitLineLayerRef,
   splitSectionLayerRef,
+  proposedLotLayerRef,
   footprintLayerRef,
 }) {
   const [baseMapId, setBaseMapId]       = useState('osm');
   const [layerVisible, setLayerVisible] = useState({
-    parcels: true, edges: true, splitLines: true, splitSections: true, footprints: true,
+    parcels: true, edges: true, splitLines: true, splitSections: true, proposedLots: true, footprints: true,
   });
   const [popover, setPopover] = useState({ panel: null, anchor: null });
 
@@ -256,10 +258,11 @@ export default function MapControls({
       edges:         edgeLayerRef,
       splitLines:    splitLineLayerRef,
       splitSections: splitSectionLayerRef,
+      proposedLots:  proposedLotLayerRef,
       footprints:    footprintLayerRef,
     };
     refs[key]?.current?.setVisible(visible);
-  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef, footprintLayerRef]);
+  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef]);
 
   const openPanel = (panel) => (e) =>
     setPopover((prev) =>
