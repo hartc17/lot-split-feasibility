@@ -44,7 +44,7 @@ Tick boxes in the PR that does the work, so this file always shows where to resu
 - [x] Move the long API reference to `docs/api.md`
 - [x] Follow the setup steps from a fresh clone and fix anything that fails
 - [x] Set the GitHub repo description, website and topics
-- [ ] LICENSE: the choice belongs to the repo owner, so ask and do not add one
+- [x] LICENSE: the owner decided not to add one
 
 ## Slice 3: Shareable reports (`claude/report-links`)
 
