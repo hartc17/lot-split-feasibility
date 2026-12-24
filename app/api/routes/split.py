@@ -3,17 +3,19 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from shapely.geometry import LineString, Polygon, mapping, shape
 
+from app.adapters.flood_zones import find_flood_zones
+from app.api.flooding import flood_constraints
 from app.api.schemas import ComputeSplitRequest, ManualSplitEvaluation, SectionInfo
 from app.engine.inputs import (
     build_parcel_geometry_input,
     build_zoning_rules_input,
 )
 from app.engine.manual_split import evaluate_manual_split
-from app.engine.types import StructureInput
+from app.engine.types import ConstraintInput, StructureInput
 from app.parsers.geojson import parse_geojson
 from app.parsers.projection import (
     get_utm_epsg,
-    project_linestring_to_feet,
+    project_geometry_to_feet,
     unproject_from_feet,
 )
 
@@ -26,6 +28,7 @@ def build_manual_split_evaluation(
     zoning_data: dict,
     split_line_dicts: list[dict],
     existing_structures: list[StructureInput] | None = None,
+    constraints: list[ConstraintInput] | None = None,
 ) -> ManualSplitEvaluation:
     """Project inputs, run evaluate_manual_split, and return serialisable results.
 
@@ -40,7 +43,7 @@ def build_manual_split_evaluation(
     zoning_input = build_zoning_rules_input(zoning_data)
 
     split_lines_ft: list[LineString] = [
-        project_linestring_to_feet(shape(d), utm_epsg) for d in split_line_dicts
+        project_geometry_to_feet(shape(d), utm_epsg) for d in split_line_dicts
     ]
 
     result = evaluate_manual_split(
@@ -48,6 +51,7 @@ def build_manual_split_evaluation(
         split_lines_ft,
         zoning_input,
         existing_structures=existing_structures,
+        constraints=constraints,
     )
 
     sections = [
@@ -75,7 +79,7 @@ def build_manual_split_evaluation(
 
 
 @router.post("/compute", response_model=ManualSplitEvaluation)
-async def compute_split(body: ComputeSplitRequest) -> ManualSplitEvaluation:
+def compute_split(body: ComputeSplitRequest) -> ManualSplitEvaluation:
     try:
         polygon_4326 = parse_geojson(body.geometry)
     except ValueError as exc:
@@ -87,6 +91,10 @@ async def compute_split(body: ComputeSplitRequest) -> ManualSplitEvaluation:
             body.frontage_edge_indices,
             body.zoning.model_dump(),
             body.split_lines,
+            constraints=flood_constraints(
+                find_flood_zones(polygon_4326),
+                get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y),
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

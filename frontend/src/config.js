@@ -76,6 +76,14 @@ export const FLAG_SEVERITY_CONFIG = {
   INFORMATIONAL: { alertSeverity: 'info' },
 };
 
+// ── Flood zones (from app/adapters/flood_zones.py FloodRisk) ─────────────────
+
+export const FLOOD_RISK_CONFIG = {
+  FLOODWAY: { label: 'Floodway',                 fill: 'rgba(30,64,175,0.45)',  stroke: '#1e40af' },
+  HIGH:     { label: 'High-risk flood zone',     fill: 'rgba(14,165,233,0.35)', stroke: '#0284c7' },
+  MODERATE: { label: 'Moderate-risk flood zone', fill: 'rgba(125,211,252,0.25)', stroke: '#7dd3fc' },
+};
+
 // ── Checks not performed (from app/scoring/scoring.py UncheckedRisk) ─────────
 
 export const UNCHECKED_LABELS = {

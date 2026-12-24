@@ -1,7 +1,7 @@
 from shapely.geometry import LineString, Polygon
 
 from app.engine.types import ParcelGeometryInput, StructureInput, ZoningRulesInput
-from app.parsers.projection import project_to_feet
+from app.parsers.projection import project_geometry_to_feet, project_to_feet
 
 
 def extract_edges(polygon: Polygon, edge_indices: list[int]) -> LineString:
@@ -61,21 +61,10 @@ def project_footprints_to_feet(
     utm_epsg: str,
 ) -> list[StructureInput]:
     """Project WGS84 footprint polygons to the given UTM zone (in feet)."""
-    from pyproj import Transformer
-    from shapely.ops import transform
-
-    _M_TO_FT = 3.28083989501
-    to_utm = Transformer.from_crs("EPSG:4326", utm_epsg, always_xy=True)
-
-    result: list[StructureInput] = []
-    for poly in footprints_4326:
-        poly_m = transform(to_utm.transform, poly)
-        exterior_ft = [(x * _M_TO_FT, y * _M_TO_FT) for x, y in poly_m.exterior.coords]
-        interiors_ft = [
-            [(x * _M_TO_FT, y * _M_TO_FT) for x, y in ring.coords] for ring in poly_m.interiors
-        ]
-        result.append(StructureInput(footprint=Polygon(exterior_ft, interiors_ft)))
-    return result
+    return [
+        StructureInput(footprint=project_geometry_to_feet(poly, utm_epsg))
+        for poly in footprints_4326
+    ]
 
 
 def build_zoning_rules_input(data: dict) -> ZoningRulesInput:

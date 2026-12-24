@@ -67,7 +67,7 @@ flowchart TB
         ARC --> NORM
     end
 
-    subgraph DB["PostgreSQL + PostGIS (not yet used by the app)"]
+    subgraph DB["PostgreSQL + PostGIS"]
         REPORTS["reports\ngeometry_geojson, zoning_rules\nresult (JSONB), status"]
         JURISDICTIONS["jurisdictions (optional)\ngis_feature_server_url\ngis_field_map"]
         JURISDICTIONS --> CFG
@@ -139,7 +139,7 @@ flowchart LR
     end
 
     STRAT -->|"only possible\nif vacant"| CONFLICT["EXISTING_STRUCTURE_CONFLICT\nno scenarios"]
-    STRAT --> AC["apply_constraints()\nBLOCKING ≥50% → eliminate\nSIGNIFICANT/MINOR → flag"]
+    STRAT --> AC["apply_constraints()\nBLOCKING → cut from buildable area\nno room left → eliminate\nSIGNIFICANT/MINOR → flag"]
     AC --> BACK["restore lots to\nmap coordinates"]
     BACK --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
     RANK --> OUT["SubdivisionFeasibilityResult\nmax_theoretical_lots\nscenarios[]\ndisqualifying_flags[]"]
@@ -163,6 +163,22 @@ The tile stays in memory, so later parcels in the same area skip the download.
 Microsoft misses recent construction and OSM misses unmapped areas.
 A parcel therefore only counts as having no buildings when both sources agree.
 Otherwise the response sets `data_gap`.
+
+## Flood Zone Lookup
+
+```mermaid
+flowchart LR
+    FEMA["FEMA National Flood\nHazard Layer"] -->|"scripts/load_flood_zones.py\none county at a time"| CUT["ST_MakeValid\nST_Subdivide (256 points)"]
+    CUT --> TABLE[("flood_zones\nGiST index")]
+    PARCEL["Parcel (WGS84)"] --> SQL["find_flood_zones()\nST_Intersection + ST_Union"]
+    TABLE --> SQL
+    SQL -->|"zones around the parcel"| MAP["Map shading"]
+    SQL -->|"floodway = BLOCKING\nhigh risk = SIGNIFICANT\nmoderate = MINOR"| ENGINE["Engine constraints\noverlap per lot"]
+    SQL -->|"parcel not fully mapped,\nor no database"| NC["not_checked:\nFLOOD_ZONES"]
+```
+
+FEMA maps low-risk land as well as flood zones, so a gap means missing data and not safety.
+A parcel only counts as checked when zones with a known risk cover all of it.
 
 ## Projection Pipeline
 

@@ -186,6 +186,7 @@ const LAYER_LABELS = {
   splitSections: 'Sections',
   proposedLots:  'Suggested Lots',
   footprints:    'Buildings',
+  floodZones:    'Flood Zones',
 };
 
 function LayerList({ layerVisible, onToggle }) {
@@ -230,11 +231,13 @@ export default function MapControls({
   splitLineLayerRef,
   splitSectionLayerRef,
   proposedLotLayerRef,
+  floodZoneLayerRef,
   footprintLayerRef,
 }) {
   const [baseMapId, setBaseMapId]       = useState('osm');
   const [layerVisible, setLayerVisible] = useState({
     parcels: true, edges: true, splitLines: true, splitSections: true, proposedLots: true, footprints: true,
+    floodZones: true,
   });
   const [popover, setPopover] = useState({ panel: null, anchor: null });
 
@@ -260,9 +263,10 @@ export default function MapControls({
       splitSections: splitSectionLayerRef,
       proposedLots:  proposedLotLayerRef,
       footprints:    footprintLayerRef,
+      floodZones:    floodZoneLayerRef,
     };
     refs[key]?.current?.setVisible(visible);
-  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef]);
+  }, [parcelLayerRef, edgeLayerRef, splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef]);
 
   const openPanel = (panel) => (e) =>
     setPopover((prev) =>

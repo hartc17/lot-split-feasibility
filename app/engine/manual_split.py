@@ -4,6 +4,7 @@ import numpy as np
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import split as shapely_split
 
+from app.engine.constraints import exposure_flags, remove_blocked_land
 from app.engine.geometry import (
     buildable_area,
     frontage_length,
@@ -13,6 +14,7 @@ from app.engine.geometry import (
     meets_minimum,
 )
 from app.engine.types import (
+    ConstraintInput,
     ConstraintSeverity,
     ManualLotResult,
     ManualSplitResult,
@@ -63,6 +65,7 @@ def evaluate_manual_split(
     split_lines: list[LineString],
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput] | None = None,
+    constraints: list[ConstraintInput] | None = None,
 ) -> ManualSplitResult:
     """Evaluate user-defined split lines against zoning rules.
 
@@ -70,6 +73,7 @@ def evaluate_manual_split(
     Returns per-lot compliance data and overall viability flags.
     """
     structures = existing_structures or []
+    constraints = constraints or []
     footprints = [s.footprint for s in structures]
 
     polygons: list[Polygon] = [parcel.boundary]
@@ -86,7 +90,9 @@ def evaluate_manual_split(
     lots: list[ManualLotResult] = []
     for poly in polygons:
         area = poly.area
-        buildable = buildable_area(poly, zoning, parcel.frontage_edge, depth_dir)
+        buildable = remove_blocked_land(
+            buildable_area(poly, zoning, parcel.frontage_edge, depth_dir), constraints
+        )
         frontage_ft = frontage_length(poly, parcel.frontage_edge)
         width = float(measure_frontage_width(poly, u_norm))
         depth = float(measure_frontage_width(poly, depth_dir))
@@ -173,6 +179,8 @@ def evaluate_manual_split(
                 message="One or more sections have no direct road frontage.",
             )
         )
+
+    flags.extend(exposure_flags([lot.geometry for lot in lots], "Section", constraints))
 
     all_viable = all(
         lot.meets_min_lot_size and lot.meets_min_frontage and lot.has_buildable_envelope

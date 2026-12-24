@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
+from shapely.geometry import Polygon
+from shapely.geometry.base import BaseGeometry
+
+from app.engine.geometry import has_buildable_envelope
 from app.engine.types import (
     ConstraintInput,
     ConstraintSeverity,
@@ -7,12 +13,12 @@ from app.engine.types import (
     RiskCategory,
     RiskFlag,
     ScenarioResult,
+    StructureInput,
 )
 
-# Fraction of a lot's area that a BLOCKING constraint must cover to invalidate the scenario.
-_BLOCKING_COVERAGE_THRESHOLD = 0.50
+_NEGLIGIBLE_SQFT = 10.0
 
-_CONSTRAINT_TO_RISK_CATEGORY = {
+CONSTRAINT_RISK_CATEGORY = {
     ConstraintType.FLOOD_ZONE: RiskCategory.FLOOD_ZONE_EXPOSURE,
     ConstraintType.WETLAND: RiskCategory.WETLAND_EXPOSURE,
     ConstraintType.STEEP_SLOPE: RiskCategory.STEEP_SLOPE,
@@ -20,68 +26,64 @@ _CONSTRAINT_TO_RISK_CATEGORY = {
 }
 
 
-def _lot_constraint_flags(
-    lot_geometry,
-    constraint: ConstraintInput,
-) -> tuple[bool, RiskFlag | None]:
-    """
-    Evaluate one constraint against one lot.
-
-    Returns (eliminated, flag_or_None). eliminated=True means the scenario
-    should be discarded; flag_or_None is a non-blocking risk flag to attach.
-    """
-    overlap = lot_geometry.intersection(constraint.geometry)
-    if overlap.is_empty:
-        return False, None
-
-    coverage = overlap.area / lot_geometry.area
-
-    if (
-        constraint.severity == ConstraintSeverity.BLOCKING
-        and coverage >= _BLOCKING_COVERAGE_THRESHOLD
-    ):
-        return True, None
-
-    risk_cat = _CONSTRAINT_TO_RISK_CATEGORY.get(constraint.constraint_type, RiskCategory.DATA_GAP)
-    flag = RiskFlag(
-        category=risk_cat,
-        severity=constraint.severity,
-        message=(f"{constraint.constraint_type.value} covers {coverage:.0%} of one resulting lot."),
-    )
-    return False, flag
+def blocking(constraints: list[ConstraintInput]) -> list[ConstraintInput]:
+    return [c for c in constraints if c.severity is ConstraintSeverity.BLOCKING]
 
 
-def _evaluate_scenario(
-    scenario: ScenarioResult,
-    constraints: list[ConstraintInput],
-) -> tuple[bool, list[RiskFlag]]:
-    """
-    Check all constraints against all lots in one scenario.
+def remove_blocked_land(
+    buildable: BaseGeometry, constraints: list[ConstraintInput]
+) -> BaseGeometry:
+    """Take land where nothing can be built out of a lot's buildable area."""
+    for constraint in blocking(constraints):
+        buildable = buildable.difference(constraint.geometry)
+    return buildable
 
-    Returns (eliminated, extra_flags). If eliminated, extra_flags is empty.
-    """
-    extra_flags: list[RiskFlag] = []
+
+def exposure_flags(
+    lots: list[Polygon], lot_word: str, constraints: list[ConstraintInput]
+) -> list[RiskFlag]:
+    """Describe which lots each constraint touches, and how much of them it covers."""
+    flags = []
     for constraint in constraints:
-        for lot in scenario.resulting_lots:
-            eliminated, flag = _lot_constraint_flags(lot.geometry, constraint)
-            if eliminated:
-                return True, []
-            if flag is not None:
-                extra_flags.append(flag)
-    return False, extra_flags
+        affected = []
+        for number, lot in enumerate(lots, start=1):
+            overlap_sqft = lot.intersection(constraint.geometry).area
+            if overlap_sqft >= _NEGLIGIBLE_SQFT:
+                share = overlap_sqft / lot.area
+                amount = f"{share:.0%}" if share >= 0.01 else "under 1%"
+                affected.append(f"{lot_word} {number} ({amount})")
+        if affected:
+            flags.append(
+                RiskFlag(
+                    category=CONSTRAINT_RISK_CATEGORY.get(
+                        constraint.constraint_type, RiskCategory.DATA_GAP
+                    ),
+                    severity=constraint.severity,
+                    message=f"In {constraint.label}: {', '.join(affected)}.",
+                )
+            )
+    return flags
 
 
 def apply_constraints(
     scenarios: list[ScenarioResult],
     constraints: list[ConstraintInput],
+    existing_structures: list[StructureInput],
 ) -> list[ScenarioResult]:
-    if not constraints:
-        return scenarios
-
+    """Flag affected lots, and drop scenarios that leave a lot with nowhere to build."""
     surviving = []
     for scenario in scenarios:
-        eliminated, extra_flags = _evaluate_scenario(scenario, constraints)
-        if not eliminated:
-            scenario.risk_flags.extend(extra_flags)
-            surviving.append(scenario)
+        lots = [
+            replace(lot, buildable_area=remove_blocked_land(lot.buildable_area, constraints))
+            for lot in scenario.resulting_lots
+        ]
+        if not all(
+            has_buildable_envelope(lot.geometry, lot.buildable_area, existing_structures)
+            for lot in lots
+        ):
+            continue
+        flags = exposure_flags([lot.geometry for lot in lots], "Lot", constraints)
+        surviving.append(
+            replace(scenario, resulting_lots=lots, risk_flags=[*scenario.risk_flags, *flags])
+        )
     return surviving

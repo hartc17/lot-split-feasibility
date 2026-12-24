@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import {
   VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
-  UNCHECKED_LABELS, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
+  UNCHECKED_LABELS, FLOOD_RISK_CONFIG, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
 import { SectionLabel, StatRow, StatusChip } from './shared';
 
@@ -165,6 +165,34 @@ function LotsTable({ lots }) {
   );
 }
 
+function FloodZones({ zones }) {
+  const onMap = Object.keys(FLOOD_RISK_CONFIG).filter((risk) => zones.some((z) => z.risk === risk));
+  const parcelPct = (risk) => 100 * zones
+    .filter((z) => z.risk === risk)
+    .reduce((sum, z) => sum + z.parcel_pct, 0);
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <SectionLabel sx={{ color: '#64748b' }}>FEMA flood zones</SectionLabel>
+      {onMap.length === 0 && (
+        <Typography variant="caption" sx={{ color: '#64748b' }}>None on or near this parcel.</Typography>
+      )}
+      {onMap.map((risk) => {
+        const cfg = FLOOD_RISK_CONFIG[risk];
+        const pct = parcelPct(risk);
+        return (
+          <Box key={risk} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.25 }}>
+            <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: cfg.fill, border: `1px solid ${cfg.stroke}` }} />
+            <Typography variant="caption" sx={{ color: '#475569', flexGrow: 1 }}>{cfg.label}</Typography>
+            <Typography variant="caption" fontWeight={600} sx={{ color: '#334155' }}>
+              {pct >= 1 ? `${Math.round(pct)}% of parcel` : pct > 0.05 ? 'Under 1% of parcel' : 'Nearby only'}
+            </Typography>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
 function NotChecked({ risks }) {
   return (
     <Box sx={{ mt: 1.5 }}>
@@ -182,6 +210,7 @@ function NotChecked({ risks }) {
 }
 
 function ManualSplitResults({ manualSplit }) {
+  const inFloodZone = manualSplit.flags?.includes('FLOOD_ZONE_EXPOSURE');
   const hasSetbackIssue = manualSplit.flags?.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION');
   return (
     <Box sx={{ mt: 1.5 }}>
@@ -191,6 +220,7 @@ function ManualSplitResults({ manualSplit }) {
           label={manualSplit.all_sections_viable ? 'All viable' : 'Issues found'}
           color={manualSplit.all_sections_viable ? 'green' : 'red'}
         />
+        {inFloodZone && <StatusChip label="Flood zone" color="yellow" />}
       </Box>
       {manualSplit.sections.map((s, i) => {
         const viable = s.meets_min_lot_size && s.meets_min_frontage && s.has_buildable_envelope;
@@ -225,7 +255,8 @@ export default function ResultsPanel({
   results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines,
 }) {
   const {
-    score, max_theoretical_lots, scenarios, disqualifying_flags, not_checked, data_gap, manual_split,
+    score, max_theoretical_lots, scenarios, disqualifying_flags, flood_zones, not_checked,
+    data_gap, manual_split,
   } = results;
   const scenario = scenarios[selectedScenario];
 
@@ -271,6 +302,7 @@ export default function ResultsPanel({
         {data_gap && <StatusChip label="Data gap" color="yellow" />}
       </StatRow>
 
+      {!not_checked.includes('FLOOD_ZONES') && <FloodZones zones={flood_zones} />}
       <NotChecked risks={not_checked} />
 
       <Divider sx={{ my: 1.5 }} />

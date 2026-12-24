@@ -676,8 +676,13 @@ New `POST /v1/buildings` endpoint, `app/adapters/buildings.py` with LRU tile cac
 Frontend shows footprints as a togglable map layer (conflict-highlighted in red), inline warnings in SplitPanel, coverage stats in ResultsPanel.
 Plan: `docs/superpowers/plans/2026-07-06-lot-split-phase11-building-footprints.md`.
 
-**Phase 12 — FEMA flood zones.**
-Load FEMA flood hazard areas into PostGIS, find the overlap with each lot using spatial SQL, and shade the zones on the map.
+**Phase 12 — FEMA flood zones (✅ complete).**
+`scripts/load_flood_zones.py` loads one county of FEMA flood hazard areas into the `flood_zones` table.
+Spatial SQL finds the zones around a parcel, how much of it they cover, and whether the parcel is fully mapped.
+The engine then measures the overlap with each lot, so it stays free of database code.
+A floodway is taken out of each lot's buildable area, and a split is dropped only if a lot has nowhere left to build.
+This replaces the earlier rule that dropped a split when half of a lot was blocked.
+High-risk zones add a warning and cost 40 buildability points, and moderate-risk zones cost 10.
 
 ---
 

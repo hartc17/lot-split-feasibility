@@ -1,6 +1,7 @@
 from app.models.base import Base
 from app.models.environmental_constraint import EnvironmentalConstraint
 from app.models.feasibility_report import FeasibilityReport
+from app.models.flood_zone import FloodZone
 from app.models.jurisdiction import Jurisdiction
 from app.models.parcel import Parcel
 from app.models.subdivision_scenario import SubdivisionScenario
@@ -14,4 +15,5 @@ __all__ = [
     "EnvironmentalConstraint",
     "SubdivisionScenario",
     "FeasibilityReport",
+    "FloodZone",
 ]

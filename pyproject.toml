@@ -37,6 +37,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not postgis'"
+markers = ["postgis: needs a real PostGIS database; run with -m postgis"]
 python_files = ["test_*.py"]
 
 [tool.ruff]

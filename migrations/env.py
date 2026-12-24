@@ -18,6 +18,7 @@ from app.models import (  # noqa: F401, E402
     Base,  # noqa: E402
     EnvironmentalConstraint,
     FeasibilityReport,
+    FloodZone,
     Jurisdiction,
     Parcel,
     SubdivisionScenario,

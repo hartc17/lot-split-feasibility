@@ -109,13 +109,14 @@ class StructureInput:
 @dataclass
 class ConstraintInput:
     """
-    One environmental/physical constraint intersecting the parcel.
-    geometry is the portion of the constraint layer that overlaps the parcel.
+    One environmental/physical constraint on or near the parcel.
+    BLOCKING means nothing can be built there; other severities only add a warning.
     """
 
     constraint_type: ConstraintType
     severity: ConstraintSeverity
-    geometry: Polygon
+    geometry: BaseGeometry
+    label: str  # reads after "In", such as "a wetland"
 
 
 @dataclass

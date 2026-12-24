@@ -14,6 +14,7 @@ import { useParcels } from './hooks/useParcels';
 import { parseFile, parseGeojson, runFeasibility, computeSplit, fetchBuildings } from './api';
 
 const NO_LOTS = [];
+const NO_FLOOD_ZONES = [];
 
 export default function App() {
   const { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId } =
@@ -249,6 +250,7 @@ export default function App() {
             splitLines={activeParcel?.splitLines ?? []}
             splitSections={activeParcel?.splitSections ?? null}
             proposedLots={proposedLots}
+            floodZones={activeParcel?.results?.flood_zones ?? NO_FLOOD_ZONES}
             footprints={activeParcel?.footprints ?? []}
             footprintsConflict={
               activeParcel?.splitSections?.flags?.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false

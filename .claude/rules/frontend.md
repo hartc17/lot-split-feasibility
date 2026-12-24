@@ -21,6 +21,7 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 | `VERDICT_CONFIG` | `recommendation` string → `{label, bg, border, color}` |
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
+| `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
 | `scoreColor(n)` | 0-100 integer → traffic-light hex color |
 | `snakeToTitle(s)` | `SNAKE_CASE` / `snake_case` → `Title case` |
 

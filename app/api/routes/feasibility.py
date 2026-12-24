@@ -3,6 +3,8 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from shapely.geometry import mapping, shape
 
+from app.adapters.flood_zones import find_flood_zones
+from app.api.flooding import flood_constraints, flood_zone_info
 from app.api.routes.split import build_manual_split_evaluation
 from app.api.schemas import (
     FeasibilityRequest,
@@ -50,7 +52,7 @@ def _proposed_lot(lot: LotResult, utm_epsg: str) -> ProposedLot:
 
 
 @router.post("", response_model=FeasibilityResponse)
-async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
+def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
     try:
         polygon_4326 = parse_geojson(body.geometry)
     except ValueError as exc:
@@ -82,10 +84,13 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
                 pass
         existing_structures = project_footprints_to_feet(footprint_polys, utm_epsg)
 
+    flood = find_flood_zones(polygon_4326)
+    constraints = flood_constraints(flood, utm_epsg)
+
     result = calculate_subdivision_scenarios(
         parcel=parcel_input,
         zoning=zoning_input,
-        constraints=[],
+        constraints=constraints,
         existing_structures=existing_structures,
     )
 
@@ -113,7 +118,8 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
                 body.frontage_edge_indices,
                 zoning_dict,
                 body.split_lines,
-                existing_structures=existing_structures if existing_structures else None,
+                existing_structures=existing_structures,
+                constraints=constraints,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -124,9 +130,11 @@ async def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
         max_theoretical_lots=result.max_theoretical_lots,
         scenarios=scenarios,
         disqualifying_flags=[_flag_info(f) for f in result.disqualifying_flags],
-        not_checked=[
-            r.value for r in unchecked_risks(buildings_checked=body.existing_footprints is not None)
-        ],
+        flood_zones=flood_zone_info(flood),
+        not_checked=unchecked_risks(
+            buildings_checked=body.existing_footprints is not None,
+            flood_zones_checked=flood.checked,
+        ),
         data_gap=result.data_gap,
         score=FeasibilityScore(
             overall=fscore.overall,

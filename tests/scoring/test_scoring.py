@@ -256,11 +256,13 @@ def test_process_planning_commission_returns_50():
 
 
 def test_unchecked_risks_without_footprints_includes_buildings():
-    assert UncheckedRisk.EXISTING_BUILDINGS in unchecked_risks(buildings_checked=False)
+    assert UncheckedRisk.EXISTING_BUILDINGS in unchecked_risks(
+        buildings_checked=False, flood_zones_checked=True
+    )
 
 
 def test_unchecked_risks_with_footprints_omits_only_buildings():
-    risks = unchecked_risks(buildings_checked=True)
+    risks = unchecked_risks(buildings_checked=True, flood_zones_checked=False)
     assert set(UncheckedRisk) - set(risks) == {UncheckedRisk.EXISTING_BUILDINGS}
 
 
@@ -330,3 +332,9 @@ def test_disqualified_parcel_gets_not_feasible():
         )
     )
     assert result.recommendation == Recommendation.NOT_FEASIBLE
+
+
+def test_unchecked_risks_with_flood_data_omits_flood_zones():
+    risks = unchecked_risks(buildings_checked=True, flood_zones_checked=True)
+    assert UncheckedRisk.FLOOD_ZONES not in risks
+    assert UncheckedRisk.WETLANDS in risks

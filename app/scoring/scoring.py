@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.engine.types import (
+    ConstraintSeverity,
     RiskCategory,
     SubdivisionFeasibilityResult,
     SubdivisionReviewTier,
@@ -50,12 +51,12 @@ class UncheckedRisk(StrEnum):
     MARKET_VALUE = "MARKET_VALUE"
 
 
-def unchecked_risks(*, buildings_checked: bool) -> list[UncheckedRisk]:
-    return [
-        risk
-        for risk in UncheckedRisk
-        if not (buildings_checked and risk is UncheckedRisk.EXISTING_BUILDINGS)
-    ]
+def unchecked_risks(*, buildings_checked: bool, flood_zones_checked: bool) -> list[UncheckedRisk]:
+    checked = {
+        UncheckedRisk.EXISTING_BUILDINGS: buildings_checked,
+        UncheckedRisk.FLOOD_ZONES: flood_zones_checked,
+    }
+    return [risk for risk in UncheckedRisk if not checked.get(risk, False)]
 
 
 def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
@@ -98,7 +99,7 @@ def _zoning_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
         return 5, "Parcel area is too small to split without a variance."
 
     if not result.scenarios:
-        return 10, "No viable split configurations found under current zoning rules."
+        return 10, "No split passed every check."
 
     primary = result.scenarios[0]
     score = 100
@@ -130,14 +131,20 @@ def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]
     if not result.scenarios:
         return 0, "No valid split found, so there are no lots to evaluate."
 
-    cats = _flag_categories(result.disqualifying_flags + result.scenarios[0].risk_flags)
+    flags = result.disqualifying_flags + result.scenarios[0].risk_flags
+    cats = _flag_categories(flags)
 
     score = 100
     reasons: list[str] = []
 
     if RiskCategory.FLOOD_ZONE_EXPOSURE in cats:
-        score -= 40
-        reasons.append("flood zone exposure")
+        severities = {f.severity for f in flags if f.category is RiskCategory.FLOOD_ZONE_EXPOSURE}
+        if severities <= {ConstraintSeverity.MINOR, ConstraintSeverity.INFORMATIONAL}:
+            score -= 10
+            reasons.append("moderate-risk flood zone")
+        else:
+            score -= 40
+            reasons.append("high-risk flood zone")
     if RiskCategory.WETLAND_EXPOSURE in cats:
         score -= 30
         reasons.append("wetland exposure")

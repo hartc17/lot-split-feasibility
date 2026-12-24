@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.engine.constraints import apply_constraints
+from app.engine.constraints import CONSTRAINT_RISK_CATEGORY, apply_constraints, blocking
 from app.engine.eligibility import check_eligibility
 from app.engine.frame import FrontageFrame
 from app.engine.geometry import MEASUREMENT_TOLERANCE
@@ -177,7 +177,24 @@ def calculate_subdivision_scenarios(
     _apply_existing_coverage(scenarios, structures, zoning)
 
     # Step 4: Apply environmental constraints
-    scenarios = apply_constraints(scenarios, frame.localize_constraints(constraints))
+    unconstrained = scenarios
+    if constraints:
+        constraints = frame.localize_constraints(constraints)
+        scenarios = apply_constraints(scenarios, constraints, structures)
+    if unconstrained and not scenarios:
+        cause = max(
+            blocking(constraints), key=lambda c: c.geometry.intersection(parcel.boundary).area
+        )
+        disqualifying_flags.append(
+            RiskFlag(
+                category=CONSTRAINT_RISK_CATEGORY.get(cause.constraint_type, RiskCategory.DATA_GAP),
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    "Every way to split this parcel leaves a lot with no room to build, "
+                    f"because of {cause.label}."
+                ),
+            )
+        )
     scenarios = [frame.restore_scenario(s) for s in scenarios]
 
     # Step 6: Rank
