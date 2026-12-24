@@ -13,6 +13,9 @@
  * don't hardcode hex.
  */
 
+export const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+export const CLICK = IS_TOUCH ? 'Tap' : 'Click';
+
 export const REPO_URL = 'https://github.com/hartc17/lot-split-feasibility';
 
 // ── Feasibility score recommendation (from app/scoring/scoring.py) ──────────
@@ -114,11 +117,13 @@ export const UNCHECKED_LABELS = {
 
 const ESRI_ATTRIBUTION = 'Tiles © <a href="https://www.esri.com/" target="_blank">Esri</a> and its data providers';
 
+export const SATELLITE = 'satellite';
+
 export const BASE_MAPS = [
   // Faded so the parcel, lots and flood zones stand out.
   { id: 'light',     label: 'Light',     url: null, opacity: 0.55 },
   { id: 'osm',       label: 'Street',    url: null },
-  { id: 'satellite', label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { id: SATELLITE,   label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     attributions: ESRI_ATTRIBUTION, maxZoom: 19 },
   { id: 'topo',      label: 'Topo',      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     attributions: ESRI_ATTRIBUTION, maxZoom: 19 },
@@ -149,6 +154,8 @@ export const MAP_LAYER_STYLES = {
       padding:       [2, 4, 2, 4],
     },
   },
+  corner: { radius: 6, stroke: { color: '#1d4ed8', width: 2 }, fill: { color: '#ffffff' } },
+  place:  { radius: 9, stroke: { color: '#ffffff', width: 3 }, fill: { color: '#dc2626' } },
   splitLine: {
     color:    '#f97316',
     width:    2.5,
@@ -161,6 +168,7 @@ export const MAP_LAYER_STYLES = {
   proposedLot: {
     colors:    ['#7c3aed', '#d97706', '#0d9488', '#db2777', '#65a30d', '#475569'],
     fillAlpha: '40',
+    fillAlphaOnPhoto: '12', // The photo has to stay readable under the lots.
     lineWidth: 2.5,
     buildable: { width: 1.5, lineDash: [4, 4] },
     label:     { font: '600 13px "Segoe UI", sans-serif', color: '#0f172a', halo: { color: '#ffffff', width: 4 } },
@@ -170,6 +178,8 @@ export const MAP_LAYER_STYLES = {
     conflict: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.35)' } },
   },
 };
+
+const SQFT_PER_ACRE = 43560;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -196,6 +206,10 @@ export function snakeToTitle(str) {
 
 export function formatSqft(value) {
   return `${Math.round(value).toLocaleString()} sq ft`;
+}
+
+export function formatParcelSize(sqft) {
+  return `${formatSqft(sqft)} (${(sqft / SQFT_PER_ACRE).toFixed(2)} acres)`;
 }
 
 export function formatFeet(value) {

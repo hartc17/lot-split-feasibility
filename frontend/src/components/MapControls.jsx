@@ -1,7 +1,7 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
-  Box, TextField, Typography, ToggleButtonGroup, ToggleButton,
-  IconButton, FormControlLabel, Checkbox, List, ListItemButton,
+  Box, Typography, ToggleButtonGroup, ToggleButton,
+  IconButton, FormControlLabel, Checkbox,
   Popover, Tooltip, Divider,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -9,9 +9,8 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import SearchIcon from '@mui/icons-material/Search';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
-import { fromLonLat } from 'ol/proj';
 import { BASE_MAPS } from '../config';
-import { showBaseMap } from '../baseMaps';
+import AddressSearch from './AddressSearch';
 import { SectionLabel } from './shared';
 
 function ToolButton({ icon, active, onClick, tooltip }) {
@@ -82,74 +81,6 @@ function ZoomWidget({ mapRef }) {
   );
 }
 
-function Geocoder({ onFlyTo, onClose }) {
-  const [query, setQuery]     = useState('');
-  const [results, setResults] = useState([]);
-  const [status, setStatus]   = useState(null);
-  const abortRef              = useRef(null);
-
-  // Searches only on submit, because Nominatim's usage policy forbids autocomplete.
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setResults([]);
-    setStatus('Searching…');
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`,
-        { signal: controller.signal },
-      );
-      if (!res.ok) throw new Error(res.statusText);
-      const data = await res.json();
-      setResults(data);
-      setStatus(data.length ? null : 'No places found.');
-    } catch {
-      if (!controller.signal.aborted) setStatus('Search is not available right now.');
-    }
-  };
-
-  const handleSelect = (item) => {
-    setQuery(item.display_name);
-    setResults([]);
-    onFlyTo(parseFloat(item.lon), parseFloat(item.lat));
-    onClose?.();
-  };
-
-  return (
-    <Box component="form" onSubmit={handleSubmit} sx={{ width: 260 }}>
-      <TextField
-        size="small"
-        placeholder="Address or place, then Enter"
-        inputProps={{ 'aria-label': 'Address or place' }}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        autoFocus
-        InputProps={{ startAdornment: <SearchIcon sx={{ fontSize: 16, color: 'text.secondary', mr: 0.5 }} /> }}
-        fullWidth
-      />
-      {status && (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>{status}</Typography>
-      )}
-      {results.length > 0 && (
-        <Box sx={{ mt: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
-          <List dense disablePadding>
-            {results.map((r) => (
-              <ListItemButton key={r.place_id} onClick={() => handleSelect(r)} sx={{ py: 0.5 }}>
-                <Typography variant="caption" sx={{ lineHeight: 1.4 }}>
-                  {r.display_name}
-                </Typography>
-              </ListItemButton>
-            ))}
-          </List>
-        </Box>
-      )}
-    </Box>
-  );
-}
-
 function BaseMapPicker({ value, onChange }) {
   return (
     <ToggleButtonGroup
@@ -214,7 +145,9 @@ function LayerList({ layerVisible, onToggle }) {
 
 export default function MapControls({
   mapRef,
-  baseTileLayerRef,
+  baseMapId,
+  onBaseMapChange,
+  onFindPlace,
   parcelLayerRef,
   edgeLayerRef,
   splitLineLayerRef,
@@ -223,23 +156,11 @@ export default function MapControls({
   floodZoneLayerRef,
   footprintLayerRef,
 }) {
-  const [baseMapId, setBaseMapId]       = useState(BASE_MAPS[0].id);
   const [layerVisible, setLayerVisible] = useState({
     parcels: true, edges: true, splitLines: true, splitSections: true, proposedLots: true, footprints: true,
     floodZones: true,
   });
   const [popover, setPopover] = useState({ panel: null, anchor: null });
-
-  const handleFlyTo = useCallback((lon, lat) => {
-    mapRef.current?.getView().animate({ center: fromLonLat([lon, lat]), zoom: 17, duration: 500 });
-  }, [mapRef]);
-
-  const handleBaseMapChange = useCallback((id) => {
-    setBaseMapId(id);
-    const bm = BASE_MAPS.find((b) => b.id === id);
-    if (!bm || !baseTileLayerRef.current) return;
-    showBaseMap(baseTileLayerRef.current, bm);
-  }, [baseTileLayerRef]);
 
   const handleLayerToggle = useCallback((key, visible) => {
     setLayerVisible((prev) => ({ ...prev, [key]: visible }));
@@ -276,12 +197,14 @@ export default function MapControls({
         gap: 1,
       }}
     >
-      <ToolButton
-        icon={<SearchIcon sx={{ fontSize: 18 }} />}
-        active={popover.panel === 'search'}
-        onClick={openPanel('search')}
-        tooltip="Find a place"
-      />
+      {onFindPlace && (
+        <ToolButton
+          icon={<SearchIcon sx={{ fontSize: 18 }} />}
+          active={popover.panel === 'search'}
+          onClick={openPanel('search')}
+          tooltip="Find an address"
+        />
+      )}
 
       <ZoomWidget mapRef={mapRef} />
 
@@ -310,12 +233,14 @@ export default function MapControls({
       >
         <Box sx={{ p: 1.5 }}>
           {popover.panel === 'search' && (
-            <Geocoder onFlyTo={handleFlyTo} onClose={closePopover} />
+            <Box sx={{ width: 260 }}>
+              <AddressSearch autoFocus onSelect={(place) => { closePopover(); onFindPlace(place); }} />
+            </Box>
           )}
           {popover.panel === 'basemap' && (
             <>
               <SectionLabel>Base map</SectionLabel>
-              <BaseMapPicker value={baseMapId} onChange={handleBaseMapChange} />
+              <BaseMapPicker value={baseMapId} onChange={onBaseMapChange} />
             </>
           )}
           {popover.panel === 'layers' && (

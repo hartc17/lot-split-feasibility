@@ -6,7 +6,7 @@
 flowchart TB
     subgraph Input["Input Layer — user provides geometry + rules"]
         UPLOAD["File Upload\n(GeoJSON / KML / Shapefile zip)"]
-        DRAW["Draw on Map\n(React + OpenLayers — frontend/)"]
+        DRAW["Draw on Map\n(address search + satellite photo,\nReact + OpenLayers, frontend/)"]
         APN["Address / APN Lookup\n(optional convenience path)"]
         FORM["Zoning Rules Form\n(min lot size, setbacks, etc.)"]
     end

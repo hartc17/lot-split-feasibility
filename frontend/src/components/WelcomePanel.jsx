@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Box, Button, CircularProgress, Divider, Typography } from '@mui/material';
 import AddParcelButtons from './AddParcelButtons';
+import AddressSearch from './AddressSearch';
 
 const STEPS = [
-  ['Add a parcel', 'Upload GeoJSON, KML or a zipped shapefile, or draw one.'],
-  ['Mark the road side', 'Click the edge of the parcel that faces the road.'],
+  ['Add a parcel', 'Trace it on the satellite photo, or upload GeoJSON, KML or a zipped shapefile.'],
+  ['Mark the road side', 'Pick the edge of the parcel that faces the road.'],
   ['Enter the zoning rules', 'Lot size, lot width and setbacks from the local code.'],
 ];
 
-export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartDraw }) {
+export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartDraw, onFindLot }) {
   const [loadingSample, setLoadingSample] = useState(false);
 
   const handleSample = async () => {
@@ -37,6 +38,12 @@ export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartDraw 
       </Button>
 
       <Divider sx={{ my: 2, color: 'text.secondary', fontSize: 12 }}>or use your own</Divider>
+
+      <Typography variant="h3" sx={{ mb: 1 }}>Find a lot by address</Typography>
+      <AddressSearch onSelect={onFindLot} />
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, mb: 1 }}>
+        Already have the parcel shape, or know where it is?
+      </Typography>
 
       <AddParcelButtons onUploadFiles={onUploadFiles} onStartDraw={onStartDraw} />
 

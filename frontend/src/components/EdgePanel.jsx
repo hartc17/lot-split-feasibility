@@ -18,7 +18,7 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
   return (
     <Box>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
-        Click the side that faces the road, on the map or below. If the road side has several
+        Pick the side that faces the road, on the map or below. If the road side has several
         pieces, pick the first and last.
       </Typography>
 

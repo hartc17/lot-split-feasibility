@@ -12,6 +12,7 @@ import ResultsPanel from './components/ResultsPanel';
 import ShareBar from './components/ShareBar';
 import { CollapsibleSection, Section } from './components/shared';
 import { useParcels } from './hooks/useParcels';
+import { BASE_MAPS, SATELLITE } from './config';
 import { SAMPLE } from './sample';
 import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields';
 import {
@@ -31,7 +32,10 @@ export default function App() {
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const [tab, setTab]             = useState('setup');
-  const drawCountRef    = useRef(0);
+  const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
+  const [place, setPlace]         = useState(null);
+  const baseMapBeforeDrawRef = useRef(BASE_MAPS[0].id);
+  const drawCountRef    = useRef(parcels.filter((p) => p.source === 'draw').length);
   const latestLookupRef = useRef({});
   const zoningPanelRef  = useRef(null);
   const zoningRef       = useRef(null);
@@ -40,6 +44,15 @@ export default function App() {
   useEffect(() => {
     errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [apiError]);
+
+  // Lot lines show up best on the satellite photo, and road names on the map.
+  const stopDrawing = useCallback(() => {
+    if (drawMode) setBaseMapId((id) => (id === SATELLITE ? baseMapBeforeDrawRef.current : id));
+    setDrawMode(false);
+    setSplitMode(false);
+    setEditMode(false);
+    setPlace(null);
+  }, [drawMode]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -60,12 +73,17 @@ export default function App() {
     }
   }, [update]);
 
+  // A refresh can interrupt a building lookup.
+  useEffect(() => {
+    parcels.filter((p) => p.footprintsLoading).forEach((p) => _fetchAndStoreBuildings(p.id, p.polygon4326));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleUploadFiles = useCallback(async (files) => {
     setApiError(null);
     await Promise.all(Array.from(files).map(async (file) => {
       try {
         const data = await parseFile(file);
-        const id = add('upload', file.name, data.polygon, data.edges);
+        const id = add('upload', file.name, data);
         _fetchAndStoreBuildings(id, data.polygon);
       } catch (err) {
         setApiError(`${file.name}: ${err.message}`);
@@ -73,23 +91,24 @@ export default function App() {
     }));
   }, [add, _fetchAndStoreBuildings]);
 
-  const handleDrawComplete = useCallback(async (geojson) => {
+  const handleDrawComplete = async (geojson) => {
+    stopDrawing();
     setApiError(null);
     try {
       const data = await parseGeojson(geojson);
       drawCountRef.current += 1;
-      const id = add('draw', `Drawn parcel ${drawCountRef.current}`, data.polygon, data.edges);
+      const id = add('draw', `Drawn parcel ${drawCountRef.current}`, data);
       _fetchAndStoreBuildings(id, data.polygon);
     } catch (err) {
       setApiError(err.message);
     }
-  }, [add, _fetchAndStoreBuildings]);
+  };
 
   const handleLoadSample = useCallback(async () => {
     setApiError(null);
     try {
       const data = await parseGeojson(SAMPLE.geojson);
-      const id = add('sample', SAMPLE.label, data.polygon, data.edges, {
+      const id = add('sample', SAMPLE.label, data, {
         selectedEdgeIndices: SAMPLE.roadEdges,
         zoningForm: SAMPLE.zoning,
       });
@@ -113,13 +132,12 @@ export default function App() {
 
   const handleZoningChange = (values) => {
     if (!activeParcelId) return;
-    // Autocomplete fields re-report their initial value on mount, which must not discard results.
-    const changed = Object.keys(values).some((k) => values[k] !== activeParcel?.zoningForm[k]);
-    if (changed) update(activeParcelId, { zoningForm: values, results: null, splitSections: null });
+    update(activeParcelId, { zoningForm: values, results: null, splitSections: null });
   };
 
   const handleZoningSubmit = useCallback(async (zoningData) => {
     if (!activeParcel) return;
+    stopDrawing();
     update(activeParcelId, { loading: true, results: null });
     setApiError(null);
     try {
@@ -138,7 +156,7 @@ export default function App() {
       update(activeParcelId, { loading: false });
       setApiError(err.message);
     }
-  }, [activeParcel, activeParcelId, update]);
+  }, [activeParcel, activeParcelId, update, stopDrawing]);
 
   const handleShare = async () => {
     const { id, label, request } = activeParcel;
@@ -146,7 +164,7 @@ export default function App() {
     update(id, { reportId: report.id });
   };
 
-  const handleParcelModified = useCallback(async (geojson) => {
+  const handleParcelModified = async (geojson) => {
     if (!activeParcelId) return;
     setApiError(null);
     try {
@@ -154,7 +172,9 @@ export default function App() {
       update(activeParcelId, {
         polygon4326:         data.polygon,
         edges:               data.edges,
-        selectedEdgeIndices: [],
+        areaSqft:            data.area_sqft,
+        // Moving a corner keeps the edge numbers. Adding or removing one shifts them.
+        selectedEdgeIndices: data.edges.length === edges.length ? selectedEdgeIndices : [],
         results:             null,
         splitLines:          [],
         splitSections:       null,
@@ -165,13 +185,13 @@ export default function App() {
     } catch (err) {
       setApiError(err.message);
     }
-  }, [activeParcelId, update, _fetchAndStoreBuildings]);
+  };
 
   const handleActivateParcel = useCallback((id) => {
+    if (id === activeParcelId) return;
     setActiveParcelId(id);
-    setEditMode(false);
-    setSplitMode(false);
-  }, [setActiveParcelId]);
+    stopDrawing();
+  }, [activeParcelId, setActiveParcelId, stopDrawing]);
 
   const handleEditParcel = useCallback((id) => {
     setSplitMode(false);
@@ -184,7 +204,7 @@ export default function App() {
   }, [activeParcelId, setActiveParcelId]);
 
   const {
-    polygon4326, selectedEdgeIndices, zoningForm, splitLines, results, request, footprints, footprintsLoading, footprintsDataGap,
+    polygon4326, edges, selectedEdgeIndices, zoningForm, splitLines, results, request, footprints, footprintsLoading, footprintsDataGap,
   } = activeParcel ?? {};
   const canCheckSplit = splitLines?.length > 0 && selectedEdgeIndices.length > 0 && isZoningComplete(zoningForm);
 
@@ -226,8 +246,9 @@ export default function App() {
   }, [activeParcelId, results, request, update]);
 
   const handleSplitLineAdded = useCallback((geometry4326) => {
+    stopDrawing();
     setSplitLines([...(splitLines ?? []), { id: crypto.randomUUID(), geometry4326 }]);
-  }, [splitLines, setSplitLines]);
+  }, [splitLines, setSplitLines, stopDrawing]);
 
   const handleSplitLineRemoved = useCallback((lineId) => {
     setSplitLines(splitLines.filter((l) => l.id !== lineId));
@@ -235,24 +256,31 @@ export default function App() {
 
   const handleSplitLinesClear = useCallback(() => setSplitLines([]), [setSplitLines]);
 
-  const handleToggleSplitMode = useCallback(() => {
-    setSplitMode((prev) => {
-      const next = !prev;
-      if (next) {
-        setDrawMode(false);
-        setEditMode(false);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleStartDraw = useCallback(() => {
+  const handleStartDraw = () => {
+    stopDrawing();
+    baseMapBeforeDrawRef.current = baseMapId;
+    setBaseMapId(SATELLITE);
     setDrawMode(true);
-    setSplitMode(false);
-    setEditMode(false);
-  }, []);
+  };
 
-  const handleRun = () => {
+  const handleFindLot = (found) => {
+    handleStartDraw();
+    setPlace(found);
+  };
+
+  const handleStartSplit = () => {
+    stopDrawing();
+    setSplitMode(true);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Escape') stopDrawing(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stopDrawing]);
+
+  const handleRun = (e) => {
+    e.preventDefault();
     // The fields with problems may be scrolled out of view.
     if (!zoningPanelRef.current.submit()) {
       zoningRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -261,12 +289,10 @@ export default function App() {
 
   const handleClearAll = useCallback(() => {
     clearAll();
-    setDrawMode(false);
-    setEditMode(false);
-    setSplitMode(false);
+    stopDrawing();
     setApiError(null);
     drawCountRef.current = 0;
-  }, [clearAll]);
+  }, [clearAll, stopDrawing]);
 
   const parcelLoaded         = !!activeParcel;
   const canSubmit            = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
@@ -283,45 +309,35 @@ export default function App() {
   return (
     <Layout
       hidePanel={drawMode}
+      onDropFiles={handleUploadFiles}
       map={(
-        <>
-          <MapView
-            parcels={parcels}
-            activeParcelId={activeParcelId}
-            activeParcel={activeParcel}
-            selectedEdgeIndices={activeParcel?.selectedEdgeIndices ?? []}
-            editMode={editMode}
-            drawMode={drawMode}
-            splitMode={splitMode}
-            splitLines={activeParcel?.splitLines ?? []}
-            splitSections={activeParcel?.splitSections ?? null}
-            proposedLots={proposedLots}
-            floodZones={activeParcel?.results?.flood_zones ?? NO_FLOOD_ZONES}
-            footprints={activeParcel?.footprints ?? []}
-            footprintsConflict={
-              activeParcel?.splitSections?.flags?.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false
-            }
-            onEdgeToggle={handleEdgeToggle}
-            onDrawComplete={handleDrawComplete}
-            onActivateParcel={handleActivateParcel}
-            onParcelModified={handleParcelModified}
-            onSplitLineAdded={handleSplitLineAdded}
-          />
-          {drawMode && (
-            <Box
-              sx={{
-                position: 'absolute', top: 12, left: 64, right: 12, mx: 'auto', width: 'fit-content', zIndex: 10,
-                display: 'flex', alignItems: 'center', gap: 2,
-                pl: 2, pr: 1, py: 1, borderRadius: 1, bgcolor: 'background.paper', boxShadow: 3,
-              }}
-            >
-              <Typography variant="body2">
-                Click each corner of the parcel. Double-click the last one to finish.
-              </Typography>
-              <Button variant="contained" onClick={() => setDrawMode(false)}>Done</Button>
-            </Box>
-          )}
-        </>
+        <MapView
+          parcels={parcels}
+          activeParcelId={activeParcelId}
+          activeParcel={activeParcel}
+          selectedEdgeIndices={activeParcel?.selectedEdgeIndices ?? []}
+          editMode={editMode}
+          drawMode={drawMode}
+          splitMode={splitMode}
+          splitLines={activeParcel?.splitLines ?? []}
+          splitSections={activeParcel?.splitSections ?? null}
+          proposedLots={proposedLots}
+          floodZones={activeParcel?.results?.flood_zones ?? NO_FLOOD_ZONES}
+          footprints={activeParcel?.footprints ?? []}
+          footprintsConflict={
+            activeParcel?.splitSections?.flags?.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false
+          }
+          baseMapId={baseMapId}
+          place={place}
+          onBaseMapChange={setBaseMapId}
+          onFindPlace={setPlace}
+          onStopDrawing={stopDrawing}
+          onEdgeToggle={showResults ? null : handleEdgeToggle}
+          onDrawComplete={handleDrawComplete}
+          onActivateParcel={handleActivateParcel}
+          onParcelModified={handleParcelModified}
+          onSplitLineAdded={handleSplitLineAdded}
+        />
       )}
     >
       {parcels.length > 0 && (
@@ -348,6 +364,7 @@ export default function App() {
             onLoadSample={handleLoadSample}
             onUploadFiles={handleUploadFiles}
             onStartDraw={handleStartDraw}
+            onFindLot={handleFindLot}
           />
         )}
 
@@ -362,7 +379,7 @@ export default function App() {
               editMode={editMode}
               onActivate={handleActivateParcel}
               onEditParcel={handleEditParcel}
-              onRemove={remove}
+              onRemove={(id) => { remove(id); stopDrawing(); }}
             />
             <AddParcelButtons onUploadFiles={handleUploadFiles} onStartDraw={handleStartDraw} />
           </Section>
@@ -378,7 +395,7 @@ export default function App() {
                 onToggleEdge={handleEdgeToggle}
               />
             </Section>
-            <Box ref={zoningRef}>
+            <Box ref={zoningRef} component="form" id="zoning-form" noValidate onSubmit={handleRun}>
               <Section title="Zoning rules">
                 <ZoningPanel
                   key={activeParcelId}
@@ -401,7 +418,7 @@ export default function App() {
                 waitingFor={canCheckSplit ? null : 'Pick the road side and fill in the zoning rules to check these pieces.'}
                 buildingsUnknown={footprintsLoading || footprintsDataGap}
                 splitMode={splitMode}
-                onToggleSplitMode={handleToggleSplitMode}
+                onStartSplit={handleStartSplit}
                 onRemoveSplitLine={handleSplitLineRemoved}
                 onClearSplitLines={handleSplitLinesClear}
               />
@@ -415,6 +432,8 @@ export default function App() {
             selectedScenario={activeParcel.selectedScenario}
             onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
             lotsHiddenBySplitLines={hasSplitLines}
+            baseMapId={baseMapId}
+            onBaseMapChange={setBaseMapId}
           />
         )}
       </Box>
@@ -426,7 +445,8 @@ export default function App() {
             size="large"
             variant="contained"
             disabled={!canSubmit || runBlockedBy !== null}
-            onClick={handleRun}
+            type="submit"
+            form="zoning-form"
             startIcon={runBlockedBy ? <CircularProgress size={16} color="inherit" /> : null}
           >
             {runBlockedBy ?? 'Check this parcel'}

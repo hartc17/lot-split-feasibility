@@ -4,14 +4,24 @@ import VectorSource from 'ol/source/Vector';
 import Style from 'ol/style/Style';
 import Stroke from 'ol/style/Stroke';
 import Fill from 'ol/style/Fill';
+import CircleStyle from 'ol/style/Circle';
 import TextStyle from 'ol/style/Text';
 import Point from 'ol/geom/Point';
+import MultiPoint from 'ol/geom/MultiPoint';
+import { fromLonLat } from 'ol/proj';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import GeoJSONFormat from 'ol/format/GeoJSON';
 import { FLOOD_RISK_CONFIG, MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
 
 const _fmt = new GeoJSONFormat();
+
+function circleStyle({ radius, stroke, fill }, geometry) {
+  return new Style({
+    geometry,
+    image: new CircleStyle({ radius, stroke: new Stroke(stroke), fill: new Fill(fill) }),
+  });
+}
 
 // ── Layer builders ────────────────────────────────────────────────────────────
 
@@ -102,7 +112,7 @@ function buildProposedLotLayer(source) {
       }
       return new Style({
         stroke: new Stroke({ color, width: cfg.lineWidth }),
-        fill:   new Fill({ color: `${color}${cfg.fillAlpha}` }),
+        fill:   new Fill({ color: `${color}${source.get('onPhoto') ? cfg.fillAlphaOnPhoto : cfg.fillAlpha}` }),
         text:   new TextStyle({
           text:     feature.get('label'),
           font:     cfg.label.font,
@@ -143,6 +153,15 @@ function buildFloodZoneLayer(source) {
   });
 }
 
+/** Handles on the corners of the parcel being edited. */
+export function buildCornerLayer(parcelFeature) {
+  return new VectorLayer({
+    source: new VectorSource({ features: [parcelFeature] }),
+    style: circleStyle(S.corner, (f) => new MultiPoint(f.getGeometry().getCoordinates()[0])),
+    zIndex: 20,
+  });
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useMapLayers(activeIdRef, selectedIdxRef) {
@@ -161,6 +180,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
   const footprintSourceRef     = useRef(null);
   const footprintLayerRef      = useRef(null);
   const footprintConflictRef   = useRef(false);
+  const placeLayerRef          = useRef(null);
 
   if (parcelSourceRef.current === null) {
     const parcelSource       = new VectorSource();
@@ -183,6 +203,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     splitSectionLayerRef.current  = buildSplitSectionLayer(splitSectionSource);
     proposedLotLayerRef.current   = buildProposedLotLayer(proposedLotSource);
     floodZoneLayerRef.current     = buildFloodZoneLayer(floodZoneSource);
+    placeLayerRef.current         = new VectorLayer({ source: new VectorSource(), style: circleStyle(S.place), zIndex: 15 });
     footprintLayerRef.current     = buildFootprintLayer(footprintSource, footprintConflictRef);
   }
 
@@ -298,7 +319,19 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     footprintLayerRef.current?.changed();
   }, []);
 
+  const setOnPhoto = useCallback((onPhoto) => {
+    proposedLotSourceRef.current.set('onPhoto', onPhoto);
+    proposedLotSourceRef.current.changed();
+  }, []);
+
+  const updatePlace = useCallback((place) => {
+    const source = placeLayerRef.current.getSource();
+    source.clear();
+    if (place) source.addFeature(new Feature(new Point(fromLonLat([place.lon, place.lat]))));
+  }, []);
+
   return {
+    placeLayerRef, updatePlace, setOnPhoto,
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
     splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,

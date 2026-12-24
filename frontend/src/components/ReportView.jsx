@@ -5,10 +5,10 @@ import MapView from './MapView';
 import ResultsPanel from './ResultsPanel';
 import { Section, SectionLabel, StatRow } from './shared';
 import { fetchReport, parseGeojson } from '../api';
+import { BASE_MAPS } from '../config';
 import { FIELDS, GROUPS } from '../zoningFields';
 
 const NONE = [];
-const ignore = () => {};
 
 function formatRule(field, value) {
   if (field.type === 'checkbox') return value ? 'Yes' : 'No';
@@ -32,6 +32,7 @@ export default function ReportView({ reportId }) {
   const [report, setReport]     = useState(null);
   const [error, setError]       = useState(null);
   const [selected, setSelected] = useState(0);
+  const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
 
   useEffect(() => {
     let isCurrent = true;
@@ -68,8 +69,8 @@ export default function ReportView({ reportId }) {
       floodZones={result?.flood_zones ?? NONE}
       footprints={request?.existing_footprints ?? NONE}
       footprintsConflict={result?.manual_split?.flags.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false}
-      onEdgeToggle={ignore}
-      onActivateParcel={ignore}
+      baseMapId={baseMapId}
+      onBaseMapChange={setBaseMapId}
     />
   );
 
@@ -94,6 +95,8 @@ export default function ReportView({ reportId }) {
               selectedScenario={selected}
               onSelectScenario={setSelected}
               lotsHiddenBySplitLines={splitLines.length > 0}
+              baseMapId={baseMapId}
+              onBaseMapChange={setBaseMapId}
             />
             <Section title="Zoning rules used"><RulesUsed zoning={request.zoning} /></Section>
           </>

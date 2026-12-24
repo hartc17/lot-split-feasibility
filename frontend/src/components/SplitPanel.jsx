@@ -1,7 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { Box, Typography, Button, IconButton, CircularProgress, Alert } from '@mui/material';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
-import StopIcon from '@mui/icons-material/Stop';
 import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
 import { formatFeet, formatSqft } from '../config';
 
@@ -54,28 +54,35 @@ export default function SplitPanel({
   waitingFor,
   buildingsUnknown,
   splitMode,
-  onToggleSplitMode,
+  onStartSplit,
   onRemoveSplitLine,
   onClearSplitLines,
 }) {
   const hasSections = splitSections?.sections?.length > 0;
+  const piecesRef    = useRef(null);
+  const lineCountRef = useRef(splitLines.length);
+
+  // Shows the verdict on a line just drawn, but does not move the panel while a zoning field changes.
+  useEffect(() => {
+    if (!hasSections || splitSectionsLoading || lineCountRef.current === splitLines.length) return;
+    lineCountRef.current = splitLines.length;
+    piecesRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hasSections, splitSectionsLoading, splitLines.length]);
 
   return (
     <Box>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
-        {splitMode
-          ? 'Click to start the line, then click again to finish. It is extended to reach both sides of the parcel.'
-          : 'Optional. Draw where you would cut the parcel, and each piece is checked against the zoning rules.'}
+        Optional. Draw where you would cut the parcel, and each piece is checked against the zoning rules.
       </Typography>
       <Box sx={{ display: 'flex', gap: 1 }}>
         <Button
           fullWidth
-          variant={splitMode ? 'contained' : 'outlined'}
-          color={splitMode ? 'warning' : 'primary'}
-          startIcon={splitMode ? <StopIcon /> : <ContentCutIcon />}
-          onClick={onToggleSplitMode}
+          variant="outlined"
+          startIcon={<ContentCutIcon />}
+          disabled={splitMode}
+          onClick={onStartSplit}
         >
-          {splitMode ? 'Stop drawing' : 'Draw a split line'}
+          {splitLines.length > 0 ? 'Draw another line' : 'Draw a split line'}
         </Button>
         {splitLines.length > 0 && (
           <Button
@@ -133,7 +140,7 @@ export default function SplitPanel({
       )}
 
       {hasSections && !splitSectionsLoading && (
-        <Box>
+        <Box ref={piecesRef} sx={{ scrollMarginTop: 12 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
             <SectionLabel sx={{ mb: 0 }}>
               Pieces
