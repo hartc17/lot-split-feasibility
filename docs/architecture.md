@@ -67,7 +67,7 @@ flowchart TB
         ARC --> NORM
     end
 
-    subgraph DB["PostgreSQL + PostGIS (Phase 4+)"]
+    subgraph DB["PostgreSQL + PostGIS (not yet used by the app)"]
         REPORTS["reports\ngeometry_geojson, zoning_rules\nresult (JSONB), status"]
         JURISDICTIONS["jurisdictions (optional)\ngis_feature_server_url\ngis_field_map"]
         JURISDICTIONS --> CFG
@@ -237,15 +237,9 @@ erDiagram
 
 ## Engine Isolation Contract
 
-`app/engine/` is enforced (via AST scan in `tests/engine/test_engine_isolation.py`) to have zero imports from:
-
-| Forbidden module | Why |
-|---|---|
-| `app.models` | No ORM types in engine inputs/outputs |
-| `app.adapters` | Engine knows nothing about data fetching |
-| `sqlalchemy` | No DB session leakage |
-| `geoalchemy2` | Engine uses Shapely geometries only |
-| `psycopg2` | No direct DB connections |
+`tests/engine/test_engine_isolation.py` scans every import in `app/engine/` and fails on anything outside a short approved list.
+The list holds pure standard library modules, `numpy`, `shapely`, `pyproj`, the engine itself and `app/parsers/projection.py`.
+Database, network and file access are therefore all rejected, including modules nobody thought to forbid.
 
 All engine inputs are plain Python dataclasses (`app/engine/types.py`). The calling layer (`app/engine/inputs.py` → `app/api/routes/feasibility.py`) is responsible for parsing uploaded geometry, projecting to feet, selecting the frontage edge, and constructing the input structs before calling `calculate_subdivision_scenarios()`.
 

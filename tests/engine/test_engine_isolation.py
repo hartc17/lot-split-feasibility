@@ -1,27 +1,55 @@
-"""Verify the engine module imports no DB, adapter, or I/O modules."""
+"""Verify the engine stays pure: it may only import from a short list of modules without I/O."""
 
 import ast
 from pathlib import Path
 
+import pytest
 
-def _get_imports(filepath: Path) -> list[str]:
-    tree = ast.parse(filepath.read_text())
-    imports = []
-    for node in ast.walk(tree):
+_ALLOWED = (
+    "__future__",
+    "collections",
+    "dataclasses",
+    "enum",
+    "math",
+    "typing",
+    "numpy",
+    "pyproj",
+    "shapely",
+    "app.engine",
+    "app.parsers.projection",
+)
+
+
+def _violations(source: str) -> list[str]:
+    found = []
+    for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
-            imports.extend(alias.name for alias in node.names)
+            modules = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
-            if node.module:
-                imports.append(node.module)
-    return imports
+            modules = ["." * node.level + (node.module or "")]
+        elif isinstance(node, ast.Name) and node.id in ("open", "__import__"):
+            modules = [node.id]
+        else:
+            continue
+        found += [m for m in modules if not any(m == a or m.startswith(f"{a}.") for a in _ALLOWED)]
+    return found
 
 
-def test_engine_has_no_db_imports():
-    engine_dir = Path("app/engine")
-    forbidden = {"app.models", "app.adapters", "sqlalchemy", "geoalchemy2", "psycopg2"}
-    violations = []
-    for py_file in engine_dir.rglob("*.py"):
-        for imp in _get_imports(py_file):
-            if any(imp.startswith(f) for f in forbidden):
-                violations.append(f"{py_file}: imports {imp!r}")
-    assert violations == [], "\n".join(violations)
+@pytest.mark.parametrize("path", sorted(Path("app/engine").rglob("*.py")), ids=lambda p: p.stem)
+def test_engine_module_has_no_io(path):
+    assert _violations(path.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import requests",
+        "from sqlalchemy import select",
+        "from app.models import Parcel",
+        "from app.adapters.buildings import fetch_footprints",
+        "import os.path",
+        "data = open('parcel.json')",
+    ],
+)
+def test_engine_isolation_check_catches_io(source):
+    assert _violations(source) != []

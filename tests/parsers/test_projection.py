@@ -1,6 +1,8 @@
 """Tests for coordinate projection utilities."""
 
-from shapely.geometry import Polygon
+import pytest
+from pyproj import Geod
+from shapely.geometry import Polygon, box
 
 from app.parsers.geojson import parse_geojson
 from app.parsers.projection import get_utm_epsg, project_to_feet
@@ -81,3 +83,22 @@ def test_project_preserves_rough_shape():
     poly_ft = project_to_feet(poly_4326)
     # projected polygon should have same number of exterior coords
     assert len(poly_ft.exterior.coords) == len(poly_4326.exterior.coords)
+
+
+@pytest.mark.parametrize(
+    ("lon", "lat"),
+    [
+        (-97.88, 29.98),
+        (-96.0005, 30.0),
+        (-99.0, 30.0),
+        (-80.2, 25.8),
+        (-122.3, 47.6),
+        (-149.9, 61.2),
+    ],
+    ids=["kyle", "zone_edge", "zone_center", "miami", "seattle", "anchorage"],
+)
+def test_project_to_feet_area_is_close_to_true_ground_area(lon, lat):
+    parcel = box(lon, lat, lon + 0.0006, lat + 0.0006)
+    square_meters = abs(Geod(ellps="WGS84").geometry_area_perimeter(parcel)[0])
+    true_sqft = square_meters * 3.28084**2
+    assert project_to_feet(parcel).area == pytest.approx(true_sqft, rel=0.002)
