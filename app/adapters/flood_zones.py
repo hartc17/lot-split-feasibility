@@ -2,12 +2,13 @@
 
 import json
 import logging
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from shapely import from_wkb
-from shapely.geometry import mapping
+from shapely import from_wkb, make_valid, to_wkb
+from shapely.geometry import mapping, shape
 from shapely.geometry.base import BaseGeometry
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -18,15 +19,17 @@ from app.adapters.nfhl import FloodFeature
 _LOG = logging.getLogger(__name__)
 
 _CONTEXT_MARGIN_DEG = 0.004  # about 1,400 ft, so the map shows where the water is
+_AREA_TOLERANCE = 1e-6
 _FULL_COVERAGE = 0.999  # shared zone borders do not add up to exactly 1
 
 _INSERT_SQL = text("""
     INSERT INTO flood_zones (dfirm_id, zone, subtype, geom)
     SELECT :dfirm_id, :zone, :subtype, part.geom
     FROM ST_Subdivide(
-        ST_CollectionExtract(ST_MakeValid(ST_GeomFromGeoJSON(:geometry)), 3), 256
+        ST_CollectionExtract(ST_GeomFromWKB(:geometry, 4326), 3), 256
     ) AS piece(geom)
     CROSS JOIN LATERAL ST_Dump(piece.geom) AS part
+    RETURNING ST_Area(geom)
 """)
 
 _NEARBY_SQL = text("""
@@ -90,21 +93,33 @@ def classify(zone: str, subtype: str | None) -> FloodRisk:
 def replace_flood_zones(
     connection: Connection, dfirm_id: str, features: Iterable[FloodFeature]
 ) -> int:
-    """Swap in a fresh copy of one FEMA map. Returns the number of areas stored."""
+    """Swap in a fresh copy of one FEMA map. Returns the number of areas stored.
+
+    Raises RuntimeError if the database stored less land than it was given, because a silent gap
+    would make flood-prone land look unmapped.
+    """
     connection.execute(
         text("DELETE FROM flood_zones WHERE dfirm_id = :dfirm_id"), {"dfirm_id": dfirm_id}
     )
     count = 0
     for feature in features:
-        connection.execute(
+        # Repaired here because ST_MakeValid returns NULL for some detailed shapes on PostGIS 3.3.
+        geometry = make_valid(shape(feature.geometry))
+        stored_areas = connection.execute(
             _INSERT_SQL,
             {
                 "dfirm_id": dfirm_id,
                 "zone": feature.zone,
                 "subtype": feature.subtype,
-                "geometry": json.dumps(feature.geometry),
+                "geometry": to_wkb(geometry),
             },
-        )
+        ).scalars()
+        stored = sum(stored_areas)
+        if not math.isclose(stored, geometry.area, rel_tol=_AREA_TOLERANCE, abs_tol=1e-12):
+            raise RuntimeError(
+                f"Only {stored:.3g} of {geometry.area:.3g} square degrees were stored "
+                f"for a zone {feature.zone} area in {dfirm_id}"
+            )
         count += 1
     return count
 

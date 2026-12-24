@@ -5,6 +5,7 @@ from shapely import get_num_coordinates
 from shapely.geometry import MultiPolygon, Point, Polygon, box, mapping
 from sqlalchemy import Engine, text
 
+from app.adapters import flood_zones
 from app.adapters.flood_zones import FloodRisk, find_flood_zones, replace_flood_zones
 from app.adapters.nfhl import FloodFeature
 
@@ -108,3 +109,23 @@ def test_flood_zone_lookup_can_use_spatial_index(database):
             )
         ).scalars()
         assert "ix_flood_zones_geom" in "\n".join(plan)
+
+
+def test_replace_flood_zones_area_lost_by_database_raises_and_keeps_old_data(database, mocker):
+    _load(database, _feature("X", _MINIMAL, _PARCEL.buffer(0.01)))
+    # Some PostGIS versions return nothing for a very detailed shape they fail to process.
+    stores_nothing = text(
+        f"{flood_zones._INSERT_SQL.text.replace('RETURNING', 'WHERE false RETURNING')}"
+    )
+    mocker.patch.object(flood_zones, "_INSERT_SQL", stores_nothing)
+    with pytest.raises(RuntimeError, match="AE"):
+        _load(database, _feature("AE", None, _PARCEL))
+    assert find_flood_zones(_PARCEL).checked is True
+
+
+def test_replace_flood_zones_self_crossing_area_is_repaired(database):
+    bow_tie = Polygon([(-97.88, 29.99), (-97.87, 30.0), (-97.87, 29.99), (-97.88, 30.0)])
+    _load(database, _feature("AE", None, bow_tie))
+    with database.connect() as connection:
+        area = connection.execute(text("SELECT SUM(ST_Area(geom)) FROM flood_zones")).scalar()
+    assert area == pytest.approx(0.01 * 0.01 / 2)

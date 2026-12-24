@@ -172,7 +172,7 @@ Both can still miss the same building, so every suggested split tells the user t
 
 ```mermaid
 flowchart LR
-    FEMA["FEMA National Flood\nHazard Layer"] -->|"scripts/load_flood_zones.py\none county at a time"| CUT["ST_MakeValid\nST_Subdivide (256 points)"]
+    FEMA["FEMA National Flood\nHazard Layer"] -->|"scripts/load_flood_zones.py\none county at a time"| CUT["make_valid (Shapely)\nST_Subdivide (256 points)\nstop if any area is lost"]
     CUT --> TABLE[("flood_zones\nGiST index")]
     PARCEL["Parcel (WGS84)"] --> SQL["find_flood_zones()\nST_Intersection + ST_Union"]
     TABLE --> SQL
