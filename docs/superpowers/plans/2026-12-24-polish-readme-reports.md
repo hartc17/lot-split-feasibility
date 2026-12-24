@@ -10,32 +10,32 @@ Tick boxes in the PR that does the work, so this file always shows where to resu
 
 **First impression**
 
-- [ ] Header: logo, name, one-line description, link to the GitHub repo
-- [ ] Empty state: what the tool does, the three steps, and a prominent "Try a sample parcel" button
-- [ ] Start the map on the continental US instead of all of North America
-- [ ] Page title and description tags, so shared links look right
+- [x] Header: logo, name, one-line description, link to the GitHub repo
+- [x] Empty state: what the tool does, the three steps, and a prominent "Try a sample parcel" button
+- [x] Start the map on the continental US instead of all of North America
+- [x] Page title and description tags, so shared links look right
 
 **While filling in a parcel**
 
-- [ ] Replace "Edit" with separate sections named for the task: "Road frontage" and "Your own split lines"
-- [ ] Hide very short edges behind a "Show short edges" control, and never hide a selected one
-- [ ] Only label an edge on the map when it is long enough on screen, selected or hovered
-- [ ] Replace "contiguous edges" and similar wording with plain language
-- [ ] Zoning fields: full labels, units inside the field, grouped by lot size, setbacks and rules
-- [ ] Full-width run button, with a line saying what is missing when it is disabled
-- [ ] Section headings readable, without the gap under each one
+- [x] Replace "Edit" with separate sections named for the task: "Road frontage" and "Your own split lines"
+- [x] Hide very short edges behind a "Show short edges" control, and never hide a selected one
+- [x] Only label an edge on the map when it is long enough on screen, selected or hovered
+- [x] Replace "contiguous edges" and similar wording with plain language
+- [x] Zoning fields: full labels, units inside the field, grouped by lot size, setbacks and rules
+- [x] Full-width run button, with a line saying what is missing when it is disabled
+- [x] Section headings readable, without the gap under each one
 
 **Results**
 
-- [ ] Results at the top of the sidebar once they exist, above the form
-- [ ] Plain labels instead of "Admin minor" and "Plan. comm."
-- [ ] Parcel outline stays visible over flood shading
-- [ ] Consistent colors taken from the theme
+- [x] Results in their own tab, which opens after a run
+- [x] Plain labels instead of "Admin minor" and "Plan. comm."
+- [x] Parcel outline stays visible over flood shading
+- [x] Consistent colors taken from the theme
 
 **Layout**
 
-- [ ] Below 900 px wide, stack the map above the panel
-- [ ] Check at 1440x900, 1024x768 and 390x844 in a real browser
+- [x] Below 900 px wide, stack the map above the panel
+- [x] Check at 1440x900, 1024x768 and 390x844 in a real browser
 
 ## Slice 2: README (`claude/readme-showcase`)
 

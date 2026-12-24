@@ -13,6 +13,8 @@
  * don't hardcode hex.
  */
 
+export const REPO_URL = 'https://github.com/hartc17/lot-split-feasibility';
+
 // ── Feasibility score recommendation (from app/scoring/scoring.py) ──────────
 
 export const VERDICT_CONFIG = {
@@ -23,7 +25,7 @@ export const VERDICT_CONFIG = {
     color: '#15803d',
   },
   PURSUE_WITH_CAUTION: {
-    label: 'Pursue with Caution',
+    label: 'Pursue with caution',
     bg: '#fefce8',
     border: '#fde047',
     color: '#a16207',
@@ -35,7 +37,7 @@ export const VERDICT_CONFIG = {
     color: '#c2410c',
   },
   NOT_FEASIBLE: {
-    label: 'Not Feasible',
+    label: 'Not feasible',
     bg: '#fef2f2',
     border: '#fca5a5',
     color: '#b91c1c',
@@ -45,17 +47,17 @@ export const VERDICT_CONFIG = {
 // ── Sub-score display names (from app/scoring/scoring.py sub_scores keys) ───
 
 export const SUBSCORE_LABELS = {
-  zoning_compliance:    'Zoning Compliance',
-  physical_buildability:'Physical Buildability',
-  access_utility:       'Access & Utility',
-  process_complexity:   'Process Complexity',
+  zoning_compliance:    'Zoning rules',
+  physical_buildability:'Room to build',
+  access_utility:       'Road access',
+  process_complexity:   'Approval process',
 };
 
 // ── Subdivision review tier (from app/engine/types.py SubdivisionReviewTier) ─
 
 export const REVIEW_TIER_CONFIG = {
-  ADMINISTRATIVE_MINOR:      { label: 'Admin minor', chipColor: 'green' },
-  PLANNING_COMMISSION_MAJOR: { label: 'Plan. comm.', chipColor: 'yellow' },
+  ADMINISTRATIVE_MINOR:      { label: 'Staff approval', chipColor: 'green' },
+  PLANNING_COMMISSION_MAJOR: { label: 'Public hearing', chipColor: 'yellow' },
 };
 
 // ── Split layouts (from app/engine/types.py LotLayoutType) ───────────────────
@@ -74,6 +76,17 @@ export const FLAG_SEVERITY_CONFIG = {
   SIGNIFICANT:   { alertSeverity: 'warning' },
   MINOR:         { alertSeverity: 'info' },
   INFORMATIONAL: { alertSeverity: 'info' },
+};
+
+// ── Problems with a split line you drew (RiskCategory values in ManualSplitEvaluation.flags) ──
+
+export const SPLIT_FLAG_CONFIG = {
+  SPLIT_LINE_CROSSES_STRUCTURE:         { severity: 'error',   message: 'This line cuts through an existing building.' },
+  EXISTING_STRUCTURE_SETBACK_VIOLATION: { severity: 'error',   message: 'An existing building is closer to this line than the side setback allows.' },
+  ZONING_AREA_SHORTFALL:                { severity: 'error',   message: 'At least one piece is smaller than the smallest lot allowed.' },
+  ZONING_FRONTAGE_SHORTFALL:            { severity: 'error',   message: 'At least one piece is too narrow at the road.' },
+  INSUFFICIENT_ROAD_ACCESS:             { severity: 'error',   message: 'At least one piece does not touch the road.' },
+  FLOOD_ZONE_EXPOSURE:                  { severity: 'warning', message: 'At least one piece is partly in a flood zone.' },
 };
 
 // ── Flood zones (from app/adapters/flood_zones.py FloodRisk) ─────────────────
@@ -99,11 +112,16 @@ export const UNCHECKED_LABELS = {
 // ── Base map sources ─────────────────────────────────────────────────────────
 // url: null → use ol/source/OSM; otherwise use ol/source/XYZ with this template
 
+const ESRI_ATTRIBUTION = 'Tiles © <a href="https://www.esri.com/" target="_blank">Esri</a> and its data providers';
+
 export const BASE_MAPS = [
+  // Faded so the parcel, lots and flood zones stand out.
+  { id: 'light',     label: 'Light',     url: null, opacity: 0.55 },
   { id: 'osm',       label: 'Street',    url: null },
-  { id: 'satellite', label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' },
-  { id: 'topo',      label: 'Topo',      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}' },
-  { id: 'carto',     label: 'Light',     url: 'https://{a-c}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png' },
+  { id: 'satellite', label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attributions: ESRI_ATTRIBUTION, maxZoom: 19 },
+  { id: 'topo',      label: 'Topo',      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    attributions: ESRI_ATTRIBUTION, maxZoom: 19 },
 ];
 
 // ── Map layer visual config ───────────────────────────────────────────────────
@@ -113,21 +131,22 @@ export const BASE_MAPS = [
 
 export const MAP_LAYER_STYLES = {
   parcel: {
-    active:   { stroke: { color: '#2563eb', width: 2.5 }, fill: { color: 'rgba(37,99,235,0.10)' } },
-    inactive: { stroke: { color: '#94a3b8', width: 1.5 }, fill: { color: 'rgba(148,163,184,0.06)' } },
+    active:   { stroke: { color: '#1e293b', width: 2.5 }, fill: { color: 'rgba(30,41,59,0.06)' } },
+    casing:   { color: '#ffffff', width: 7 },
+    inactive: { stroke: { color: '#64748b', width: 1.5 }, fill: { color: 'rgba(148,163,184,0.06)' } },
   },
   edge: {
-    default:  { color: '#94a3b8', width: 3 },
+    default:  { color: '#1e293b', width: 2.5 },
     selected: { color: '#16a34a', width: 4 },
     selectedBesideLots: { color: '#16a34a', width: 9 },
-    hovered:  { color: '#f59e0b', width: 3 },
+    hovered:  { color: '#f59e0b', width: 5 },
     label: {
-      font:          '11px sans-serif',
+      font:          '600 12px "Segoe UI", sans-serif',
+      minEdgePx:     70,
       bgFill:        'rgba(255,255,255,0.85)',
       selectedColor: '#15803d',
       defaultColor:  '#334155',
       padding:       [2, 4, 2, 4],
-      offsetY:       -10,
     },
   },
   splitLine: {
@@ -140,11 +159,11 @@ export const MAP_LAYER_STYLES = {
     notViable: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.12)' } },
   },
   proposedLot: {
-    colors:    ['#2563eb', '#d97706', '#0d9488', '#c026d3', '#65a30d', '#dc2626'],
+    colors:    ['#7c3aed', '#d97706', '#0d9488', '#db2777', '#65a30d', '#475569'],
     fillAlpha: '40',
     lineWidth: 2.5,
     buildable: { width: 1.5, lineDash: [4, 4] },
-    label:     { font: '600 12px sans-serif', color: '#0f172a', halo: { color: '#ffffff', width: 4 } },
+    label:     { font: '600 13px "Segoe UI", sans-serif', color: '#0f172a', halo: { color: '#ffffff', width: 4 } },
   },
   footprint: {
     normal:   { stroke: { color: '#78716c', width: 1 }, fill: { color: 'rgba(120,113,108,0.28)' } },
@@ -159,9 +178,9 @@ export const MAP_LAYER_STYLES = {
  * Used for sub-score bars and any future score indicators.
  */
 export function scoreColor(score) {
-  if (score >= 70) return '#4caf50';
-  if (score >= 50) return '#ff9800';
-  return '#f44336';
+  if (score >= 70) return '#15803d';
+  if (score >= 50) return '#d97706';
+  return '#dc2626';
 }
 
 /**

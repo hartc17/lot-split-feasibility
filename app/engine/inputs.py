@@ -1,4 +1,4 @@
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Polygon, shape
 
 from app.engine.types import ParcelGeometryInput, StructureInput, ZoningRulesInput
 from app.parsers.projection import project_geometry_to_feet, project_to_feet
@@ -56,15 +56,19 @@ def build_parcel_geometry_input(
     )
 
 
-def project_footprints_to_feet(
-    footprints_4326: list[Polygon],
-    utm_epsg: str,
-) -> list[StructureInput]:
-    """Project WGS84 footprint polygons to the given UTM zone (in feet)."""
-    return [
-        StructureInput(footprint=project_geometry_to_feet(poly, utm_epsg))
-        for poly in footprints_4326
-    ]
+def structures_from_geojson(footprints: list[dict] | None, utm_epsg: str) -> list[StructureInput]:
+    """Read WGS84 GeoJSON footprints and project them to the given UTM zone (in feet).
+    Raises ValueError for one that cannot be read, because skipping it would hide a building."""
+    structures = []
+    for footprint in footprints or []:
+        try:
+            geometry = shape(footprint)
+        except Exception as exc:
+            raise ValueError("A building footprint is not valid GeoJSON.") from exc
+        if geometry.geom_type not in ("Polygon", "MultiPolygon"):
+            raise ValueError("A building footprint is not a polygon.")
+        structures.append(StructureInput(footprint=project_geometry_to_feet(geometry, utm_epsg)))
+    return structures
 
 
 def build_zoning_rules_input(data: dict) -> ZoningRulesInput:

@@ -19,13 +19,11 @@ function buildParcelLayer(source, activeIdRef) {
   return new VectorLayer({
     source,
     style: (feature) => {
-      const cfg = feature.get('parcelId') === activeIdRef.current
-        ? S.parcel.active
-        : S.parcel.inactive;
-      return new Style({
-        stroke: new Stroke(cfg.stroke),
-        fill:   new Fill(cfg.fill),
-      });
+      const isActive = feature.get('parcelId') === activeIdRef.current;
+      const cfg      = isActive ? S.parcel.active : S.parcel.inactive;
+      const outline  = new Style({ stroke: new Stroke(cfg.stroke), fill: new Fill(cfg.fill) });
+      // The white casing keeps the outline readable over imagery and flood shading.
+      return isActive ? [new Style({ stroke: new Stroke(S.parcel.casing) }), outline] : outline;
     },
   });
 }
@@ -34,7 +32,7 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
   return new VectorLayer({
     source,
     declutter: true,
-    style: (feature) => {
+    style: (feature, resolution) => {
       const idx        = feature.get('edgeIndex');
       const isSelected = selectedIdxRef.current?.includes(idx);
       const isHovered  = feature.get('hovered');
@@ -43,7 +41,8 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
       const stroke     = isSelected ? selected : isHovered ? S.edge.hovered : S.edge.default;
       const lbl        = S.edge.label;
       const line       = new Style({ stroke: new Stroke(stroke) });
-      if (lotsShown && !isHovered) return line;
+      const isLong     = feature.getGeometry().getLength() / resolution >= lbl.minEdgePx;
+      if (!isHovered && (lotsShown || !isLong)) return line;
 
       return [
         line,
@@ -51,13 +50,12 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
           zIndex: isHovered ? 3 : isSelected ? 2 : 1,
           geometry: new Point(feature.getGeometry().getCoordinateAt(0.5)),
           text: new TextStyle({
-            text:              `${idx}  (${feature.get('lengthFt')} ft)`,
+            text:              `Edge ${idx + 1}: ${formatFeet(feature.get('lengthFt'))}`,
             font:              lbl.font,
             fill:              new Fill({ color: isSelected ? lbl.selectedColor : lbl.defaultColor }),
             backgroundFill:   new Fill({ color: lbl.bgFill }),
             backgroundStroke: new Stroke({ color: stroke.color, width: 1 }),
             padding:          lbl.padding,
-            offsetY:          lbl.offsetY,
           }),
         }),
       ];
@@ -218,7 +216,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
       if (!start || !end) return;
       const f = new Feature(new LineString([start, end]));
       f.set('edgeIndex', index);
-      f.set('lengthFt', length_ft.toLocaleString());
+      f.set('lengthFt', length_ft);
       edgeSource.addFeature(f);
     });
   }, []);

@@ -9,6 +9,7 @@ from app.api.schemas import ComputeSplitRequest, ManualSplitEvaluation, SectionI
 from app.engine.inputs import (
     build_parcel_geometry_input,
     build_zoning_rules_input,
+    structures_from_geojson,
 )
 from app.engine.manual_split import evaluate_manual_split
 from app.engine.types import ConstraintInput, StructureInput
@@ -85,16 +86,15 @@ def compute_split(body: ComputeSplitRequest) -> ManualSplitEvaluation:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid geometry: {exc}") from exc
 
+    utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
     try:
         return build_manual_split_evaluation(
             polygon_4326,
             body.frontage_edge_indices,
             body.zoning.model_dump(),
             body.split_lines,
-            constraints=flood_constraints(
-                find_flood_zones(polygon_4326),
-                get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y),
-            ),
+            existing_structures=structures_from_geojson(body.existing_footprints, utm_epsg),
+            constraints=flood_constraints(find_flood_zones(polygon_4326), utm_epsg),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

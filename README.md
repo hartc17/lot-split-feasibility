@@ -1,6 +1,6 @@
 # Lot Split Feasibility Engine
 
-**[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample**.
+**[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample parcel**.
 
 [![CI](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml/badge.svg)](https://github.com/hartc17/lot-split-feasibility/actions/workflows/ci.yml)
 
@@ -50,7 +50,7 @@ uvicorn app.api.app:app --reload
 # Open http://localhost:8000  (serves the production build of the UI)
 ```
 
-Choose **Try a sample** in the app to load a real parcel with its road edge and zoning rules filled in.
+Choose **Try a sample parcel** in the app to load a real parcel with its road edge and zoning rules filled in.
 
 **With Docker** instead of Python:
 

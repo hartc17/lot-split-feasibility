@@ -107,18 +107,18 @@ def _zoning_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
 
     if primary.requires_rezone:
         score -= 50
-        reasons.append("rezone required")
+        reasons.append("a rezone")
     if primary.requires_variance:
         score -= 30
-        reasons.append("variance required")
+        reasons.append("a variance")
     if primary.requires_flag_lot_provision:
         score -= 15
-        reasons.append("flag lot provision needed")
+        reasons.append("flag lots to be allowed")
 
     score = max(0, score)
     if reasons:
-        return score, f"Primary scenario requires: {', '.join(reasons)}."
-    return score, "Primary scenario meets all dimensional standards as-of-right."
+        return score, f"The best split needs: {', '.join(reasons)}."
+    return score, "The best split meets every zoning rule you entered, with no variance."
 
 
 def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
@@ -169,7 +169,7 @@ def _buildability_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]
 
     score = max(0, score)
     if reasons:
-        return score, f"Physical flags: {', '.join(reasons)}."
+        return score, f"Site concerns: {', '.join(reasons)}."
     return score, "Every lot has room to build within the required setbacks."
 
 
@@ -211,11 +211,11 @@ def _process_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
     if primary.subdivision_review_tier == SubdivisionReviewTier.ADMINISTRATIVE_MINOR:
         return (
             100,
-            "Qualifies for administrative minor subdivision with no planning commission review or public hearing.",
+            "Few enough lots for staff approval, with no planning commission review or public hearing.",
         )
     return (
         50,
-        "Requires planning commission review, with a public hearing and a longer approval timeline.",
+        "Needs planning commission review, with a public hearing and a longer approval timeline.",
     )
 
 

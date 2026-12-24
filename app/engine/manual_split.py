@@ -126,12 +126,14 @@ def evaluate_manual_split(
     has_crossing = False
     has_proximity = False
 
-    for split_line in split_lines:
+    # The cut runs right across the parcel, however short the line was drawn.
+    cuts = [_extend_line(line).intersection(parcel.boundary) for line in split_lines]
+    for cut in cuts:
         for fp in footprints:
-            if split_line.intersects(fp):
+            if cut.intersects(fp):
                 has_crossing = True
             elif not has_proximity:
-                dist = fp.distance(split_line)
+                dist = fp.distance(cut)
                 if dist < zoning.setback_side_ft - SETBACK_TOLERANCE_FT:
                     has_proximity = True
 
@@ -181,7 +183,7 @@ def evaluate_manual_split(
 
     flags.extend(exposure_flags([lot.geometry for lot in lots], "Section", constraints))
 
-    all_viable = all(
+    all_viable = not (has_crossing or has_proximity) and all(
         lot.meets_min_lot_size and lot.meets_min_frontage and lot.has_buildable_envelope
         for lot in lots
     )

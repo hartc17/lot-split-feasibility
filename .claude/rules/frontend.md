@@ -29,11 +29,12 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 
 ## Shared layout primitives (`src/components/shared.jsx`)
 
-Four reusable components that encode the repeated visual patterns across all sidebar panels. If you find yourself repeating an `sx` pattern more than twice, it belongs here.
+Five reusable components that encode the repeated visual patterns across all sidebar panels. If you find yourself repeating an `sx` pattern more than twice, it belongs here.
 
 | Component | Pattern it encodes | Key props |
 |---|---|---|
-| `SectionLabel` | Uppercase overline heading | `sx` for spacing overrides |
+| `Section` | Titled sidebar section, always open | `title`, `action` |
+| `SectionLabel` | Small heading inside a section | `sx` for spacing overrides |
 | `StatRow` | Label / value pair in a horizontal layout | `label`, `value`, optional `children` (for trailing chips) |
 | `StatusChip` | Small categorical badge | `label`, `color` (`'green' \| 'yellow' \| 'red' \| 'gray'`) |
 | `CollapsibleSection` | Sidebar section with toggle-open header | `title`, `defaultOpen` |
@@ -45,10 +46,11 @@ Four reusable components that encode the repeated visual patterns across all sid
 When a form has more than ~3 fields, define them as a schema array rather than inline JSX. Each entry is a plain object that drives rendering, validation, and submission parsing from a single source of truth:
 
 ```js
-{ key, label, type, xs, required, default, min, integer, show }
+{ key, group, label, unit, type, xs, required, default, integer, presets, validate, show }
 ```
 
 - `DEFAULTS` and `REQUIRED` are derived from the schema - never maintained separately.
+- `group` is the heading a field sits under. Groups appear in the order the schema first uses them.
 - `show: (form) => bool` handles conditional visibility without inline `&&` expressions in JSX.
 - `parseValue(field, raw)` converts form strings to typed API values based on `type`/`integer`; field components never contain parsing logic.
 - Hidden fields (`show` returns false) are still submitted at their current value - the predicate controls UI only.
@@ -76,7 +78,8 @@ if (myRef.current === null) {
 
 The theme is the right place for font sizes, spacing, and component defaults that apply globally - not inline `sx` props on individual instances. Current overrides:
 
-- `MuiButton`: `textTransform: none`, `fontWeight: 500` globally
-- `MuiTextField`: `size: small`, `fontSize: 12` on inputs and labels globally
+- Text sizes: `h1` for the welcome heading, `h2` for section titles, `h3` for sub-headings, `body2` and `caption` for everything else
+- Colors: use `text.secondary`, `divider` and `primary.main` instead of hex values
+- `MuiButton`, `MuiTextField`, `MuiAlert`, `MuiTab` and `MuiTableCell`: size, weight and spacing
 
 **Rule**: if you are adding the same `sx` prop to every instance of a MUI component, move it to the theme's `styleOverrides` instead.

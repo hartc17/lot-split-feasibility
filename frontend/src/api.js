@@ -81,7 +81,7 @@ export async function runFeasibility(geometry, frontageEdgeIndices, zoning, spli
   );
 }
 
-export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitLines) {
+export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitLines, footprints = null) {
   return handleResponse(
     await fetch('/v1/split/compute', {
       method: 'POST',
@@ -91,6 +91,7 @@ export async function computeSplit(geometry, frontageEdgeIndices, zoning, splitL
         frontage_edge_indices: frontageEdgeIndices,
         zoning,
         split_lines: splitLines,
+        ...(footprints ? { existing_footprints: footprints } : {}),
       }),
     }),
   );

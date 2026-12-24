@@ -6,7 +6,7 @@ import {
   VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
-import { SectionLabel, StatRow, StatusChip } from './shared';
+import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
 
 function VerdictCard({ score }) {
   const v = VERDICT_CONFIG[score.recommendation] ?? VERDICT_CONFIG.UNLIKELY;
@@ -17,8 +17,8 @@ function VerdictCard({ score }) {
         alignItems: 'center',
         gap: 1.5,
         p: 1.5,
-        mb: 1.5,
-        borderRadius: 2,
+        mb: 2,
+        borderRadius: 1,
         bgcolor: v.bg,
         border: `1px solid ${v.border}`,
       }}
@@ -27,11 +27,11 @@ function VerdictCard({ score }) {
         {score.overall}
       </Typography>
       <Box>
-        <Typography variant="body2" fontWeight={700} sx={{ color: v.color }}>
+        <Typography sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: v.color }}>
           {v.label}
         </Typography>
-        <Typography variant="caption" sx={{ color: '#64748b' }}>
-          Overall score: {score.overall}/100
+        <Typography variant="caption" color="text.secondary">
+          Score out of 100
         </Typography>
       </Box>
     </Box>
@@ -40,16 +40,16 @@ function VerdictCard({ score }) {
 
 function SubScores({ subScores }) {
   return (
-    <Box sx={{ mb: 1.5 }}>
-      <SectionLabel sx={{ color: '#64748b', mb: 1 }}>Score Breakdown</SectionLabel>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+    <Box>
+      <SectionLabel sx={{ mb: 1 }}>How the score is made up</SectionLabel>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {Object.entries(subScores).map(([key, sub]) => (
           <Box key={key}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.25 }}>
-              <Typography variant="caption" fontWeight={600} sx={{ color: '#475569' }}>
+              <Typography variant="caption" fontWeight={600}>
                 {SUBSCORE_LABELS[key] ?? key}
-                <Typography component="span" variant="caption" sx={{ color: '#cbd5e1', ml: 0.5 }}>
-                  ({Math.round(sub.weight * 100)}%)
+                <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.75 }}>
+                  {Math.round(sub.weight * 100)}% of score
                 </Typography>
               </Typography>
               <Typography variant="caption" fontWeight={700}>{sub.score}</Typography>
@@ -60,11 +60,11 @@ function SubScores({ subScores }) {
               sx={{
                 height: 5,
                 borderRadius: 3,
-                bgcolor: '#e2e8f0',
+                bgcolor: 'divider',
                 '& .MuiLinearProgress-bar': { bgcolor: scoreColor(sub.score), borderRadius: 3 },
               }}
             />
-            <Typography variant="caption" sx={{ color: '#94a3b8', lineHeight: 1.4, display: 'block', mt: 0.25 }}>
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
               {sub.explanation}
             </Typography>
           </Box>
@@ -81,7 +81,6 @@ function FlagList({ flags }) {
         <Alert
           key={i}
           severity={FLAG_SEVERITY_CONFIG[flag.severity]?.alertSeverity ?? 'info'}
-          sx={{ py: 0, fontSize: 11 }}
         >
           {flag.message}
         </Alert>
@@ -92,7 +91,7 @@ function FlagList({ flags }) {
 
 function ScenarioPicker({ scenarios, selected, onSelect }) {
   return (
-    <Box role="radiogroup" aria-label="Split options" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    <Box role="radiogroup" aria-label="Layouts that fit" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       {scenarios.map((s, i) => {
         const tier = REVIEW_TIER_CONFIG[s.subdivision_review_tier] ?? { label: s.subdivision_review_tier, chipColor: 'gray' };
         const isSelected = i === selected;
@@ -105,17 +104,18 @@ function ScenarioPicker({ scenarios, selected, onSelect }) {
             sx={{
               display: 'flex',
               justifyContent: 'space-between',
+              alignItems: 'center',
               px: 1.25,
               py: 0.75,
               borderRadius: 1,
               border: '1px solid',
-              borderColor: isSelected ? '#2563eb' : '#e2e8f0',
+              borderColor: isSelected ? 'primary.main' : 'divider',
               bgcolor: isSelected ? '#eff6ff' : 'transparent',
-              '&:hover': { borderColor: '#2563eb' },
-              '&.Mui-focusVisible': { outline: '2px solid #2563eb' },
+              '&:hover': { borderColor: 'primary.main' },
+              '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
             }}
           >
-            <Typography variant="caption" sx={{ color: '#334155' }}>
+            <Typography variant="body2">
               <b>{s.num_resulting_lots} lots</b> · {LAYOUT_LABELS[s.lot_layout_type] ?? snakeToTitle(s.lot_layout_type)}
             </Typography>
             <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -133,9 +133,9 @@ function ScenarioPicker({ scenarios, selected, onSelect }) {
 function LotsTable({ lots }) {
   const colors = MAP_LAYER_STYLES.proposedLot.colors;
   return (
-    <Table size="small" sx={{ mt: 1, '& th, & td': { fontSize: 11, py: 0.5, px: 0.75 } }}>
+    <Table size="small" sx={{ mt: 1 }}>
       <TableHead>
-        <TableRow sx={{ '& th': { bgcolor: '#f8fafc', color: '#64748b', fontWeight: 600 } }}>
+        <TableRow>
           <TableCell>Lot</TableCell>
           <TableCell align="right">Area</TableCell>
           <TableCell align="right">On road</TableCell>
@@ -149,7 +149,7 @@ function LotsTable({ lots }) {
               <Box
                 component="span"
                 sx={{
-                  display: 'inline-block', width: 8, height: 8, mr: 0.75, borderRadius: '2px',
+                  display: 'inline-block', width: 10, height: 10, mr: 0.75, borderRadius: '2px',
                   bgcolor: colors[i % colors.length],
                 }}
               />
@@ -171,10 +171,10 @@ function FloodZones({ zones }) {
     .filter((z) => z.risk === risk)
     .reduce((sum, z) => sum + z.parcel_pct, 0);
   return (
-    <Box sx={{ mt: 1.5 }}>
-      <SectionLabel sx={{ color: '#64748b' }}>FEMA flood zones</SectionLabel>
+    <Box sx={{ mt: 2 }}>
+      <SectionLabel>FEMA flood zones</SectionLabel>
       {onMap.length === 0 && (
-        <Typography variant="caption" sx={{ color: '#64748b' }}>None on or near this parcel.</Typography>
+        <Typography variant="caption" color="text.secondary">None on or near this parcel.</Typography>
       )}
       {onMap.map((risk) => {
         const cfg = FLOOD_RISK_CONFIG[risk];
@@ -182,8 +182,8 @@ function FloodZones({ zones }) {
         return (
           <Box key={risk} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.25 }}>
             <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: cfg.fill, border: `1px solid ${cfg.stroke}` }} />
-            <Typography variant="caption" sx={{ color: '#475569', flexGrow: 1 }}>{cfg.label}</Typography>
-            <Typography variant="caption" fontWeight={600} sx={{ color: '#334155' }}>
+            <Typography variant="caption" sx={{ flexGrow: 1 }}>{cfg.label}</Typography>
+            <Typography variant="caption" fontWeight={600}>
               {pct >= 1 ? `${Math.round(pct)}% of parcel` : pct > 0.05 ? 'Under 1% of parcel' : 'Nearby only'}
             </Typography>
           </Box>
@@ -195,9 +195,9 @@ function FloodZones({ zones }) {
 
 function NotChecked({ risks }) {
   return (
-    <Box sx={{ mt: 1.5 }}>
-      <SectionLabel sx={{ color: '#64748b' }}>Not checked</SectionLabel>
-      <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 0.75, lineHeight: 1.4 }}>
+    <Box sx={{ mt: 2 }}>
+      <SectionLabel>Not checked</SectionLabel>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 0.75 }}>
         The score does not cover these. Any of them could rule out a split.
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -210,38 +210,31 @@ function NotChecked({ risks }) {
 }
 
 function ManualSplitResults({ manualSplit }) {
-  const inFloodZone = manualSplit.flags?.includes('FLOOD_ZONE_EXPOSURE');
-  const hasSetbackIssue = manualSplit.flags?.includes('EXISTING_STRUCTURE_SETBACK_VIOLATION');
   return (
     <Box sx={{ mt: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-        <SectionLabel sx={{ mb: 0, color: '#64748b' }}>Manual Split</SectionLabel>
+        <SectionLabel sx={{ mb: 0 }}>Your split lines</SectionLabel>
         <StatusChip
-          label={manualSplit.all_sections_viable ? 'All viable' : 'Issues found'}
+          label={manualSplit.all_sections_viable ? 'All fit' : 'Problems found'}
           color={manualSplit.all_sections_viable ? 'green' : 'red'}
         />
-        {inFloodZone && <StatusChip label="Flood zone" color="yellow" />}
       </Box>
+      <SplitFlags flags={manualSplit.flags} />
       {manualSplit.sections.map((s, i) => {
         const viable = s.meets_min_lot_size && s.meets_min_frontage && s.has_buildable_envelope;
         const hasCoverage = s.existing_coverage_sqft > 0;
         return (
           <Box key={i}>
             <StatRow
-              label={`Section ${i + 1}`}
-              value={`${s.area_sqft.toLocaleString(undefined, { maximumFractionDigits: 0 })} sqft`}
-              sx={{ borderBottom: 'none' }}
+              label={`Piece ${i + 1}`}
+              value={formatSqft(s.area_sqft)}
             >
-              <StatusChip label={viable ? 'OK' : 'Issues'} color={viable ? 'green' : 'red'} />
-              {hasSetbackIssue && (
-                <StatusChip label="Setback" color="red" />
-              )}
+              <StatusChip label={viable ? 'Fits' : 'Problems'} color={viable ? 'green' : 'red'} />
             </StatRow>
             {hasCoverage && (
               <StatRow
-                label="Existing coverage"
+                label="Covered by buildings"
                 value={`${(s.existing_coverage_pct * 100).toFixed(1)}%`}
-                sx={{ borderBottom: i < manualSplit.sections.length - 1 ? '1px solid #f8fafc' : 'none', py: 0.25 }}
               />
             )}
           </Box>
@@ -261,11 +254,11 @@ export default function ResultsPanel({
   const scenario = scenarios[selectedScenario];
 
   return (
-    <Box sx={{ p: 2 }}>
+    <Box sx={{ px: 2.5, py: 2.5 }}>
       <VerdictCard score={score} />
 
       {not_checked.includes('EXISTING_BUILDINGS') && (
-        <Alert severity="warning" sx={{ py: 0, mb: 1.5, fontSize: 11 }}>
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
           We could not confirm whether this parcel has buildings on it, so these results assume it
           is vacant. Check aerial imagery first.
         </Alert>
@@ -273,17 +266,17 @@ export default function ResultsPanel({
 
       {disqualifying_flags.length > 0 && (
         <Box sx={{ mb: 1.5 }}>
-          <SectionLabel sx={{ color: '#64748b' }}>Why</SectionLabel>
+          <SectionLabel>Why</SectionLabel>
           <FlagList flags={disqualifying_flags} />
         </Box>
       )}
 
       {scenario ? (
         <Box sx={{ mb: 1.5 }}>
-          <SectionLabel sx={{ color: '#64748b' }}>Split options</SectionLabel>
+          <SectionLabel>Layouts that fit</SectionLabel>
           <ScenarioPicker scenarios={scenarios} selected={selectedScenario} onSelect={onSelectScenario} />
           <LotsTable lots={scenario.lots} />
-          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.75, lineHeight: 1.4 }}>
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>
             {lotsHiddenBySplitLines
               ? 'Clear your own split lines to see these lots on the map.'
               : 'Dashed lines on the map show where each lot can be built on.'}
@@ -293,24 +286,24 @@ export default function ResultsPanel({
           )}
         </Box>
       ) : disqualifying_flags.length === 0 && (
-        <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 1.5 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           No split layout fits this parcel under these zoning rules.
         </Typography>
       )}
 
-      <StatRow label="Most lots the area allows" value={max_theoretical_lots ?? '-'}>
+      <StatRow label="Most lots by area alone" value={max_theoretical_lots ?? '-'}>
         {data_gap && <StatusChip label="Data gap" color="yellow" />}
       </StatRow>
 
       {!not_checked.includes('FLOOD_ZONES') && <FloodZones zones={flood_zones} />}
       <NotChecked risks={not_checked} />
 
-      <Divider sx={{ my: 1.5 }} />
+      <Divider sx={{ my: 2 }} />
       <SubScores subScores={score.sub_scores} />
 
       {manual_split && (
         <>
-          <Divider sx={{ my: 1.5 }} />
+          <Divider sx={{ my: 2 }} />
           <ManualSplitResults manualSplit={manual_split} />
         </>
       )}

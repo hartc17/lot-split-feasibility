@@ -142,6 +142,31 @@ def test_manual_split_crossing_takes_priority_over_proximity():
     assert RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION not in categories
 
 
+def test_manual_split_crossing_structure_is_not_viable():
+    line = LineString([(40, 0), (40, 125)])
+    result = evaluate_manual_split(
+        _parcel(), [line], _base_zoning(), existing_structures=[_structure(35, 40, 45, 60)]
+    )
+    assert not result.all_lots_viable
+
+
+def test_manual_split_too_close_to_structure_is_not_viable():
+    line = LineString([(50, 0), (50, 125)])
+    result = evaluate_manual_split(
+        _parcel(width=100), [line], _base_zoning(), existing_structures=[_structure(20, 40, 48, 60)]
+    )
+    assert not result.all_lots_viable
+
+
+def test_manual_split_short_line_checks_the_whole_cut():
+    # Drawn only near the road, but the cut runs to the back and through the house.
+    line = LineString([(40, 0), (40, 10)])
+    result = evaluate_manual_split(
+        _parcel(), [line], _base_zoning(), existing_structures=[_structure(35, 40, 45, 60)]
+    )
+    assert RiskCategory.SPLIT_LINE_CROSSES_STRUCTURE in {f.category for f in result.flags}
+
+
 def test_no_structures_no_setback_flag():
     parcel = _parcel()
     zoning = _base_zoning()
