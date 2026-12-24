@@ -1,7 +1,9 @@
 """Tests for the buildings adapter (HTTP mocked, geometry logic real)."""
 
 import gzip
+import io
 import json
+import tracemalloc
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
@@ -59,7 +61,8 @@ def serve(mocker) -> Callable[..., tuple[MagicMock, MagicMock]]:
         pages: dict[str, bytes], overpass: dict | None = None
     ) -> tuple[MagicMock, MagicMock]:
         def get(url: str, **_: object) -> MagicMock:
-            resp = MagicMock(content=pages.get(url))
+            resp = MagicMock(content=pages.get(url), raw=io.BytesIO(pages.get(url, b"")))
+            resp.__enter__.return_value = resp
             if url not in pages:
                 resp.raise_for_status.side_effect = requests.HTTPError("500")
             return resp
@@ -120,6 +123,17 @@ def test_fetch_footprints_second_parcel_reuses_tile(serve):
     fetch_footprints(_PARCEL)
     fetch_footprints(_PARCEL)
     assert get.call_count == 2
+
+
+def test_fetch_footprints_large_tile_is_not_held_in_memory(serve):
+    tile = _tile(*[_FAR_AWAY] * 20_000, _INSIDE)
+    serve({buildings._MICROSOFT_INDEX_URL: _index(), _TILE_URL: tile})
+    tracemalloc.start()
+    result = fetch_footprints(_PARCEL)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert len(result.footprints) == 1
+    assert peak < len(gzip.decompress(tile)) / 2
 
 
 def test_fetch_footprints_both_sources_empty_confirms_no_buildings(serve):

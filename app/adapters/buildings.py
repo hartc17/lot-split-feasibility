@@ -15,18 +15,22 @@ import io
 import json
 import logging
 import re
+import tempfile
 import threading
 import zlib
+from array import array
 from collections import defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
+from typing import BinaryIO
 
 import numpy as np
 import requests
 from shapely import make_valid
 from shapely.geometry import Polygon, shape
 from shapely.geometry.base import BaseGeometry
+from urllib3.exceptions import HTTPError
 
 from app.parsers.quadkey import bbox_to_quadkeys
 
@@ -70,35 +74,40 @@ class FootprintResult:
 
 @dataclass(frozen=True)
 class _Tile:
-    features: list[bytes]
+    """Buildings stay on disk, because a dense tile can be larger than the server's memory."""
+
+    features: BinaryIO  # one GeoJSON feature per line; deleted when the tile leaves the cache
+    offsets: np.ndarray  # where each feature starts
     first_vertices: np.ndarray
-
-
-def _get(url: str) -> bytes:
-    resp = requests.get(url, headers=_HEADERS, timeout=_MICROSOFT_TIMEOUT)
-    resp.raise_for_status()
-    return resp.content
 
 
 @lru_cache(maxsize=1)
 def _microsoft_index() -> dict[str, list[str]]:
     """Map each quadkey to its tile URLs (tiles on a border have one per country)."""
+    resp = requests.get(_MICROSOFT_INDEX_URL, headers=_HEADERS, timeout=_MICROSOFT_TIMEOUT)
+    resp.raise_for_status()
     urls: dict[str, list[str]] = defaultdict(list)
-    for row in csv.DictReader(io.StringIO(_get(_MICROSOFT_INDEX_URL).decode("utf-8"))):
+    for row in csv.DictReader(io.StringIO(resp.content.decode("utf-8"))):
         urls[row["QuadKey"]].append(row["Url"])
     return dict(urls)
 
 
 @lru_cache(maxsize=2)
 def _microsoft_tile(quadkey: str) -> _Tile:
-    features: list[bytes] = []
-    first_vertices: list[tuple[bytes, ...]] = []
-    for url in _microsoft_index()[quadkey]:
-        for line in gzip.decompress(_get(url)).splitlines():
-            if match := _FIRST_VERTEX.search(line):
-                features.append(line)
-                first_vertices.append(match.groups())
-    return _Tile(features, np.array(first_vertices, dtype=float).reshape(-1, 2))
+    urls = _microsoft_index()[quadkey]
+    features = tempfile.TemporaryFile()
+    offsets = array("q")
+    first_vertices = array("d")
+    position = 0
+    for url in urls:
+        with requests.get(url, headers=_HEADERS, timeout=_MICROSOFT_TIMEOUT, stream=True) as resp:
+            resp.raise_for_status()
+            for line in gzip.GzipFile(fileobj=resp.raw):
+                if match := _FIRST_VERTEX.search(line):
+                    offsets.append(position)
+                    first_vertices.extend(map(float, match.groups()))
+                    position += features.write(line.rstrip() + b"\n")
+    return _Tile(features, np.array(offsets), np.array(first_vertices).reshape(-1, 2))
 
 
 def _features_near(tile: _Tile, parcel: BaseGeometry) -> list[Polygon]:
@@ -110,7 +119,11 @@ def _features_near(tile: _Tile, parcel: BaseGeometry) -> list[Polygon]:
         & (lat >= min_lat - _SEARCH_MARGIN_DEG)
         & (lat <= max_lat + _SEARCH_MARGIN_DEG)
     )
-    return [shape(json.loads(tile.features[i])["geometry"]) for i in np.flatnonzero(near)]
+    buildings = []
+    for offset in tile.offsets[near]:
+        tile.features.seek(offset)
+        buildings.append(shape(json.loads(tile.features.readline())["geometry"]))
+    return buildings
 
 
 def _clip_to_parcel(buildings: list[Polygon], parcel: BaseGeometry) -> list[Polygon]:
@@ -132,7 +145,7 @@ def _fetch_microsoft(parcel: BaseGeometry) -> list[Polygon] | None:
     except KeyError as exc:
         _LOG.warning("Microsoft has no building tile for quadkey %s", exc)
         return None
-    except (requests.RequestException, gzip.BadGzipFile, EOFError, zlib.error) as exc:
+    except (requests.RequestException, HTTPError, gzip.BadGzipFile, EOFError, zlib.error) as exc:
         _LOG.warning("Microsoft footprint fetch failed: %s", exc)
         return None
     return _clip_to_parcel(buildings, parcel)
