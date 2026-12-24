@@ -49,6 +49,20 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: python -m pytest -m postgis tests/postgis
 
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t app .
+      - run: docker run -d --name app -p 8000:8000 app
+      - name: Check that the app starts and serves the UI
+        run: |
+          curl --silent --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+          curl --silent --fail http://localhost:8000/ | grep "/static/assets/"
+      - if: failure()
+        run: docker logs app
+
   lint-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
