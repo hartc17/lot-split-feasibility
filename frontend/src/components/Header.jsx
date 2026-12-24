@@ -22,7 +22,7 @@ export default function Header() {
       }}
     >
       <Logo />
-      <Typography component="span" sx={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+      <Typography component="a" href="/" sx={{ color: 'inherit', textDecoration: 'none', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
         Lot Split Feasibility
       </Typography>
       <Typography

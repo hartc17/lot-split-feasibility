@@ -4,6 +4,7 @@ from app.models.feasibility_report import FeasibilityReport
 from app.models.flood_zone import FloodZone
 from app.models.jurisdiction import Jurisdiction
 from app.models.parcel import Parcel
+from app.models.report import Report
 from app.models.subdivision_scenario import SubdivisionScenario
 from app.models.zoning_district import ZoningDistrict
 
@@ -16,4 +17,5 @@ __all__ = [
     "SubdivisionScenario",
     "FeasibilityReport",
     "FloodZone",
+    "Report",
 ]

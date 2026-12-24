@@ -27,6 +27,8 @@ export function useParcels(defaultZoningForm) {
         selectedEdgeIndices: initial.selectedEdgeIndices ?? [],
         zoningForm: { ...defaultZoningForm, ...initial.zoningForm },
         results: null,
+        request: null,          // what results was computed from, sent again to share it
+        reportId: null,         // set once results has been shared
         selectedScenario: 0,    // index into results.scenarios, drawn on the map
         loading: false,
         splitLines: [],         // [{id, geometry4326}] WGS84 GeoJSON LineStrings

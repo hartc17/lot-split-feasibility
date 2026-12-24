@@ -7,7 +7,7 @@ Give it a parcel and the zoning rules, and it draws the lots that fit, explains 
 
 **[Open the live demo](https://lot-split-feasibility.fly.dev)** and choose **Try a sample parcel**.
 
-![A parcel in Kyle, Texas split into two lots that keep the existing house](docs/images/result.png)
+![A parcel in Raleigh, North Carolina split into two lots that keep the existing house](docs/images/result.png)
 
 ## Why it is useful
 
@@ -26,6 +26,7 @@ It does not estimate cost, value or profit.
 - Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
 - Measures FEMA flood zones on each lot, using data stored in PostGIS
 - Checks a split line you draw yourself against the same rules
+- Saves a result as a link that keeps showing the original answer
 - Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
 
 You supply the parcel and the rules, so nothing is tied to one county.
@@ -45,6 +46,7 @@ Flood zones are loaded for Hays County, Texas, and are reported as not checked e
 **It was checked against answers written down first.**
 For 18 real parcels in Texas and North Carolina, the expected result was worked out and committed before the app ran.
 It matched on 17, and the [validation log](docs/validation.md) explains the miss.
+On one parcel, imagery shows a second house now stands [where the app suggested the new lot](docs/validation.md#checked-against-aerial-imagery), although its building data still shows only the first.
 
 **Results do not depend on which way a parcel faces.**
 The engine rotates each parcel so the road runs along one axis, finds the splits there, then rotates the lots back.
@@ -60,6 +62,7 @@ Large zones are cut into small pieces so the spatial index can skip most of them
 
 **It says what it did not check.**
 A parcel only counts as having no buildings when both building sources agree, and missing data is shown as a warning.
+Both sources can still miss a newer building, so every suggested split asks the user to look at the satellite map.
 Unclear uploads are refused with a message saying what to fix ([decision 1](docs/decisions/0001-reject-unclear-parcel-geometry.md)).
 
 **The engine is pure.**
@@ -110,8 +113,8 @@ cd frontend && npm install && npm run dev
 cd frontend && npm run build
 ```
 
-**Flood zones** need a database.
-Without one the app still runs, and lists flood zones as not checked.
+**Flood zones and report links** need a database.
+Without one the app still runs, lists flood zones as not checked, and cannot create links.
 Copy `.env.example` to `.env`, then:
 
 ```bash
@@ -175,6 +178,7 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 1 | Done | Split engine and database models |
 | 2 | Done | ArcGIS parcel client and migrations, used by scripts only |
 | 3 | Done | File parsers, projection and API |
+| 4 | Done | Shareable report links |
 | 6 | Done | Web UI |
 | 7 | Done | Scoring and verdict |
 | 9 | Done | Multi-parcel workspace |
@@ -182,6 +186,5 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 11 | Done | Building footprints |
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
 | 13 | Done | [Live demo](https://lot-split-feasibility.fly.dev) on Fly.io and Neon |
-| 4 | Next | Shareable report links |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

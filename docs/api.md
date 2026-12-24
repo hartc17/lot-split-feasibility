@@ -30,6 +30,8 @@ Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across
 POST /v1/feasibility   Find and score splits
 POST /v1/split/compute Check a split line you drew
 POST /v1/buildings     Find existing buildings on a parcel
+POST /v1/reports       Save a report to share
+GET  /v1/reports/{id}  Load a saved report
 GET  /health           Health check
 ```
 
@@ -54,7 +56,6 @@ POST /v1/feasibility
 
 Response:
 {
-  "report_id": null,
   "status": "complete",
   "max_theoretical_lots": 2,
   "scenarios": [
@@ -108,3 +109,28 @@ zoning = ZoningRulesInput(
 result = calculate_subdivision_scenarios(parcel, zoning, constraints=[], existing_structures=[])
 print(result.max_theoretical_lots)
 ```
+
+## Reports
+
+```
+POST /v1/reports
+{ "label": "123 Main St", ...same fields as POST /v1/feasibility... }
+
+Response: { "id": "88cb1ea0-06e7-4b91-a14d-72b52e1a27b8" }
+
+GET /v1/reports/{id}
+
+Response:
+{
+  "id": "88cb1ea0-06e7-4b91-a14d-72b52e1a27b8",
+  "label": "123 Main St",
+  "created_at": "2026-12-24T22:10:00Z",
+  "request": { ...what was sent... },
+  "result": { ...the feasibility response at the time... }
+}
+```
+
+The server runs the analysis itself, so a result cannot be supplied.
+Both endpoints return 503 when no database is connected.
+People open a report at `/r/{id}`.
+[Decision 6](decisions/0006-store-report-snapshots.md) explains the design.

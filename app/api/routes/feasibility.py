@@ -120,7 +120,6 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return FeasibilityResponse(
-        report_id=None,
         status="complete",
         max_theoretical_lots=result.max_theoretical_lots,
         scenarios=scenarios,
