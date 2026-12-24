@@ -144,12 +144,20 @@ class FeasibilityScore(BaseModel):
     sub_scores: dict[str, SubScoreDetail]
 
 
+class FloodZoneInfo(BaseModel):
+    geometry: dict  # GeoJSON, EPSG:4326, clipped to the parcel's surroundings
+    zone: str  # FEMA zone code, such as AE
+    risk: str  # FLOODWAY, HIGH or MODERATE
+    parcel_pct: float  # 0.0-1.0
+
+
 class FeasibilityResponse(BaseModel):
     report_id: str | None = None
     status: str
     max_theoretical_lots: int | None
     scenarios: list[ScenarioSummary]
     disqualifying_flags: list[FlagInfo]
+    flood_zones: list[FloodZoneInfo]
     not_checked: list[str]  # UncheckedRisk values
     data_gap: bool
     score: FeasibilityScore

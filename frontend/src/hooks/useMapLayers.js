@@ -9,7 +9,7 @@ import Point from 'ol/geom/Point';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import GeoJSONFormat from 'ol/format/GeoJSON';
-import { MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
+import { FLOOD_RISK_CONFIG, MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
 
 const _fmt = new GeoJSONFormat();
 
@@ -132,6 +132,19 @@ function buildFootprintLayer(source, conflictRef) {
   });
 }
 
+function buildFloodZoneLayer(source) {
+  return new VectorLayer({
+    source,
+    style: (feature) => {
+      const cfg = FLOOD_RISK_CONFIG[feature.get('risk')];
+      return new Style({
+        stroke: new Stroke({ color: cfg.stroke, width: 1 }),
+        fill:   new Fill({ color: cfg.fill }),
+      });
+    },
+  });
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useMapLayers(activeIdRef, selectedIdxRef) {
@@ -145,6 +158,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
   const splitSectionLayerRef   = useRef(null);
   const proposedLotSourceRef   = useRef(null);
   const proposedLotLayerRef    = useRef(null);
+  const floodZoneSourceRef     = useRef(null);
+  const floodZoneLayerRef      = useRef(null);
   const footprintSourceRef     = useRef(null);
   const footprintLayerRef      = useRef(null);
   const footprintConflictRef   = useRef(false);
@@ -155,18 +170,21 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     const splitLineSource    = new VectorSource();
     const splitSectionSource = new VectorSource();
     const proposedLotSource  = new VectorSource();
+    const floodZoneSource    = new VectorSource();
     const footprintSource    = new VectorSource();
     parcelSourceRef.current       = parcelSource;
     edgeSourceRef.current         = edgeSource;
     splitLineSourceRef.current    = splitLineSource;
     splitSectionSourceRef.current = splitSectionSource;
     proposedLotSourceRef.current  = proposedLotSource;
+    floodZoneSourceRef.current    = floodZoneSource;
     footprintSourceRef.current    = footprintSource;
     parcelLayerRef.current        = buildParcelLayer(parcelSource, activeIdRef);
     edgeLayerRef.current          = buildEdgeLayer(edgeSource, selectedIdxRef, proposedLotSource);
     splitLineLayerRef.current     = buildSplitLineLayer(splitLineSource);
     splitSectionLayerRef.current  = buildSplitSectionLayer(splitSectionSource);
     proposedLotLayerRef.current   = buildProposedLotLayer(proposedLotSource);
+    floodZoneLayerRef.current     = buildFloodZoneLayer(floodZoneSource);
     footprintLayerRef.current     = buildFootprintLayer(footprintSource, footprintConflictRef);
   }
 
@@ -256,6 +274,18 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     edgeLayerRef.current.changed();
   }, []);
 
+  const updateFloodZones = useCallback((floodZones) => {
+    const source = floodZoneSourceRef.current;
+    source.clear();
+    floodZones.forEach(({ geometry, risk }) => {
+      const feature = _fmt.readFeature(geometry, {
+        dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857',
+      });
+      feature.set('risk', risk);
+      source.addFeature(feature);
+    });
+  }, []);
+
   const updateFootprints = useCallback((footprints, conflict = false) => {
     const source = footprintSourceRef.current;
     source.clear();
@@ -272,8 +302,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
 
   return {
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
-    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections, updateProposedLots, updateFootprints,
+    updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   };
 }

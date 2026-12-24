@@ -10,12 +10,12 @@ dependencies = [
     "shapely>=2.0",
     "numpy>=1.26",
     "pyproj>=3.6",
-    "sqlalchemy>=2.0",
+    "sqlalchemy>=2.1",
     "geoalchemy2>=0.14",
     "fastapi>=0.110",
     "pydantic>=2.0",
     "alembic>=1.13",
-    "psycopg2-binary>=2.9",
+    "psycopg[binary]>=3.2",
     "requests>=2.31",
     "python-dotenv>=1.0",
     "uvicorn[standard]>=0.29",
@@ -37,6 +37,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not postgis'"
+markers = ["postgis: needs a real PostGIS database; run with -m postgis"]
 python_files = ["test_*.py"]
 
 [tool.ruff]

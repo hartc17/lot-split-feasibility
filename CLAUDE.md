@@ -8,6 +8,7 @@ Data flow is in `docs/architecture.md`. Phase status lives only in `README.md`.
 
 - Python: `.venv/Scripts/python.exe` (Windows), `.venv/bin/python` (Mac/Linux)
 - Test: `python -m pytest`
+- Test spatial SQL, with Docker running: `docker compose up -d`, then `python -m pytest -m postgis tests/postgis`
 - Lint everything, as CI does: `python -m pre_commit run --all-files`
 - Frontend, from `frontend/`: `npm run dev`, `npm run lint`, `npm run build`
 
@@ -24,7 +25,9 @@ Data flow is in `docs/architecture.md`. Phase status lives only in `README.md`.
 
 ## Workflow
 
-- Never commit to or force-push `main`. Use a `claude/<slug>` branch, open a PR with `gh pr create`, and stop. The user merges.
+- Never commit to or force-push `main`. Use a `claude/<slug>` branch, and open a PR with `gh pr create`.
+- Merge a PR yourself with `gh pr merge --merge` once every CI check passes, then start the next slice. Never merge with a failing or pending check.
+- Ask the user first about anything that costs money, needs an account, deletes data, changes the agreed plan, or puts the app online.
 - One logical change per commit, titled `Phase N: short description`, with its docs.
 - Run pytest right before committing. Never use `--no-verify`.
 - Never add an agent as co-author. Never edit CHANGELOG.md or generated files.

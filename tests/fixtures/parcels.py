@@ -173,6 +173,7 @@ def fixture_6_flood_zone():
     floodway = ConstraintInput(
         constraint_type=ConstraintType.FLOOD_ZONE,
         severity=ConstraintSeverity.BLOCKING,
+        label="a floodway",
         geometry=Polygon([(0, 83), (80, 83), (80, 125), (0, 125)]),
     )
     return parcel, zoning, [], [floodway]

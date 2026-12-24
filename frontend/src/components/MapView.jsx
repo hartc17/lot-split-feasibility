@@ -24,6 +24,7 @@ export default function MapView({
   splitLines,
   splitSections,
   proposedLots,
+  floodZones,
   footprints,
   footprintsConflict,
   onEdgeToggle,
@@ -56,9 +57,9 @@ export default function MapView({
 
   const {
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
-    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, footprintLayerRef,
+    splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
     addParcelToMap, removeParcelFromMap, updateEdges,
-    updateSplitLines, updateSplitSections, updateProposedLots, updateFootprints,
+    updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   } = useMapLayers(activeIdRef, selectedIdxRef);
 
   // Map lifecycle — runs once
@@ -77,6 +78,7 @@ export default function MapView({
       ]),
       layers: [
         baseLayer,
+        floodZoneLayerRef.current,
         splitSectionLayerRef.current,
         footprintLayerRef.current,
         parcelLayer,
@@ -88,8 +90,11 @@ export default function MapView({
     });
     mapRef.current = map;
 
+    // While drawing, clicks place points and must not also select edges or parcels.
+    const isDrawing = () => drawInteractionRef.current !== null || splitDrawInterRef.current !== null;
+
     map.on('pointermove', (evt) => {
-      const hit = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
+      const hit = !isDrawing() && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
       edgeSource.getFeatures().forEach((f) => f.set('hovered', f === hit, true));
@@ -98,6 +103,7 @@ export default function MapView({
     });
 
     map.on('click', (evt) => {
+      if (isDrawing()) return;
       const edgeFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
@@ -108,11 +114,7 @@ export default function MapView({
       const parcelFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === parcelLayer,
       });
-      if (parcelFeature) {
-        onActivateParcelRef.current(parcelFeature.get('parcelId'));
-      } else if (!drawInteractionRef.current) {
-        onActivateParcelRef.current(null);
-      }
+      onActivateParcelRef.current(parcelFeature?.get('parcelId') ?? null);
     });
 
     return () => map.setTarget(null);
@@ -213,7 +215,7 @@ export default function MapView({
 
     if (splitMode) {
       if (splitDrawInterRef.current) return;
-      const interaction = new Draw({ source: new VectorSource(), type: 'LineString' });
+      const interaction = new Draw({ source: new VectorSource(), type: 'LineString', maxPoints: 2 });
       interaction.on('drawend', (evt) => {
         const geom = evt.feature.getGeometry().clone().transform('EPSG:3857', 'EPSG:4326');
         onSplitLineAddedRef.current({ type: 'LineString', coordinates: geom.getCoordinates() });
@@ -243,6 +245,11 @@ export default function MapView({
     updateProposedLots(proposedLots);
   }, [proposedLots]); // eslint-disable-line react-hooks/exhaustive-deps -- updateProposedLots is stable
 
+  // Sync flood zones from API result
+  useEffect(() => {
+    updateFloodZones(floodZones);
+  }, [floodZones]); // eslint-disable-line react-hooks/exhaustive-deps -- updateFloodZones is stable
+
   // Sync footprint layer
   useEffect(() => {
     updateFootprints(footprints ?? [], footprintsConflict ?? false);
@@ -259,6 +266,7 @@ export default function MapView({
         splitLineLayerRef={splitLineLayerRef}
         splitSectionLayerRef={splitSectionLayerRef}
         proposedLotLayerRef={proposedLotLayerRef}
+        floodZoneLayerRef={floodZoneLayerRef}
         footprintLayerRef={footprintLayerRef}
       />
     </div>
