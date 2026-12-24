@@ -158,7 +158,8 @@ A lot needs one contiguous area of at least 400 sqft inside those setbacks, unle
 
 `fetch_footprints()` resolves Microsoft tile addresses through the published dataset index, because the tile URLs change with every release.
 A tile holds hundreds of thousands of buildings, so only those whose first vertex is near the parcel are parsed.
-The tile stays in memory, so later parcels in the same area skip the download.
+The tile is kept in a temporary file, so later parcels in the same area skip the download.
+Only the position of each building stays in memory, because a dense city's tile can be larger than a small server's memory.
 
 Microsoft misses recent construction and OSM misses unmapped areas.
 A parcel therefore only counts as having no buildings when both sources agree.

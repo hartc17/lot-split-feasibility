@@ -690,7 +690,8 @@ High-risk zones add a warning and cost 40 buildability points, and moderate-risk
 **Phase 13 — Live demo.**
 Done: a one-click sample parcel, limits on request and parcel size, and a Docker image that CI builds and starts.
 Not done: choosing a host and putting the app online.
-The app used about 270 MB of memory with one building tile loaded. It keeps up to two, so plan for 1 GB.
+The app runs in 512 MB of memory: building tiles are kept on disk, so a dense city does not need more.
+This was checked by looking up buildings in five cities in a container limited to 512 MB, which crashed on the second city before the change.
 
 ---
 
