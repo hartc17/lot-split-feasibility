@@ -20,6 +20,7 @@ from app.models import (  # noqa: F401, E402
     FeasibilityReport,
     Jurisdiction,
     Parcel,
+    Report,
     SubdivisionScenario,
     ZoningDistrict,
 )
