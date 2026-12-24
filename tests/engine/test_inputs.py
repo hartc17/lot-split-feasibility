@@ -170,3 +170,8 @@ def test_build_zoning_rules_input_defaults():
     result = build_zoning_rules_input(_ZONING_DICT)
     assert result.requires_public_road_frontage is True
     assert result.allows_flag_lots is False
+
+
+def test_build_zoning_rules_input_negative_setback_raises():
+    with pytest.raises(ValueError, match="must not be negative"):
+        build_zoning_rules_input({**_ZONING_DICT, "setback_side_ft": -1})

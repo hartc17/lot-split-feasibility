@@ -132,3 +132,12 @@ def test_feasibility_not_checked_reflects_whether_footprints_were_sent():
     assert "EXISTING_BUILDINGS" in without
     assert "EXISTING_BUILDINGS" not in with_none_found
     assert "FLOOD_ZONES" in with_none_found
+
+
+def test_feasibility_zero_setbacks_are_accepted():
+    zoning = {**_ZONING, "setback_front_ft": 0, "setback_side_ft": 0, "setback_rear_ft": 0}
+    resp = client.post("/v1/feasibility", json={**_VALID_BODY, "zoning": zoning})
+    assert resp.status_code == 200
+    for scenario in resp.json()["scenarios"]:
+        for lot in scenario["lots"]:
+            assert shape(lot["buildable_area"]).hausdorff_distance(shape(lot["geometry"])) < 1e-7
