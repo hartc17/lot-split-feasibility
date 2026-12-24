@@ -11,6 +11,7 @@ from app.engine.geometry import (
     frontage_length,
     has_buildable_envelope,
     meets_minimum,
+    structure_clearances,
 )
 from app.engine.types import (
     LotLayoutType,
@@ -66,6 +67,7 @@ def _try_cuts(
     existing_structures: list[StructureInput],
     cut_offsets: list[float],
     layout_type: LotLayoutType,
+    clearance_ft: float,
 ) -> ScenarioResult | None:
     """
     Cut the parcel perpendicular to the road at each offset along the frontage.
@@ -80,7 +82,7 @@ def _try_cuts(
 
     for x in cut_xs:
         cut = LineString([(x, min_y), (x, max_y)]).intersection(parcel.boundary)
-        if not clears_structures(cut, existing_structures, zoning.setback_side_ft):
+        if not clears_structures(cut, existing_structures, clearance_ft):
             return None
 
     lot_results = []
@@ -123,19 +125,20 @@ def run_simple_halve(
         return []
 
     midpoint = frontage / 2
-    halved = _try_cuts(parcel, zoning, existing_structures, [midpoint], LotLayoutType.SIMPLE_HALVE)
-    if halved:
-        return [halved]
-
     span = max(frontage - 2 * min_width, 0.0)
     num_candidates = min(_MAX_CUT_CANDIDATES, int(span) + 2)
     candidates = np.linspace(min_width, frontage - min_width, num_candidates)
-    for offset in sorted(candidates, key=lambda t: abs(t - midpoint)):
-        uneven = _try_cuts(
-            parcel, zoning, existing_structures, [float(offset)], LotLayoutType.UNEVEN_SPLIT
-        )
-        if uneven:
-            return [uneven]
+    cuts = [(midpoint, LotLayoutType.SIMPLE_HALVE)] + [
+        (float(offset), LotLayoutType.UNEVEN_SPLIT)
+        for offset in sorted(candidates, key=lambda t: abs(t - midpoint))
+    ]
+    for clearance_ft in structure_clearances(zoning, existing_structures):
+        for offset, layout_type in cuts:
+            scenario = _try_cuts(
+                parcel, zoning, existing_structures, [offset], layout_type, clearance_ft
+            )
+            if scenario:
+                return [scenario]
     return []
 
 
@@ -159,6 +162,7 @@ def run_frontage_strip(
             existing_structures,
             [strip_width * i for i in range(1, n)],
             LotLayoutType.FRONTAGE_STRIP,
+            min(structure_clearances(zoning, existing_structures)),
         )
         if scenario:
             results.append(scenario)

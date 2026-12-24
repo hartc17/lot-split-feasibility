@@ -13,7 +13,7 @@ _ON_ROAD_TOLERANCE_FT = 0.1
 _FACING_THRESHOLD = 0.7  # about 45 degrees
 _SHARED_EDGE_TOLERANCE_FT = 0.01
 MEASUREMENT_TOLERANCE = 0.01  # projecting and rotating leaves exact minimums a hair short
-_SETBACK_TOLERANCE_FT = 1.0  # avoid false positives from ML footprint imprecision
+SETBACK_TOLERANCE_FT = 1.0  # avoid false positives from ML footprint imprecision
 
 
 def interior_normal(frontage_edge: LineString, parcel: Polygon) -> np.ndarray:
@@ -56,14 +56,27 @@ def frontage_length(lot: Polygon, frontage_edge: LineString) -> float:
 def clears_structures(
     lot_line: BaseGeometry,
     existing_structures: list[StructureInput],
-    setback_ft: float,
+    required_ft: float,
 ) -> bool:
-    """Return True if every existing structure keeps its setback from a new lot line."""
-    required = max(setback_ft - _SETBACK_TOLERANCE_FT, 0.0)
+    """Return True if every existing structure is at least required_ft from a new lot line."""
     return all(
-        not s.footprint.intersects(lot_line) and s.footprint.distance(lot_line) >= required
+        not s.footprint.intersects(lot_line) and s.footprint.distance(lot_line) >= required_ft
         for s in existing_structures
     )
+
+
+def structure_clearances(
+    zoning: ZoningRulesInput, existing_structures: list[StructureInput]
+) -> list[float]:
+    """
+    Distances to try keeping between structures and a new lot line, best first.
+
+    The full setback comes first, so the tolerance is only used when no lot line can meet it.
+    """
+    if not existing_structures:
+        return [0.0]
+    setback = zoning.setback_side_ft
+    return [setback, max(setback - SETBACK_TOLERANCE_FT, 0.0)]
 
 
 def measure_frontage_width(lot: Polygon, frontage_direction: np.ndarray) -> float:
