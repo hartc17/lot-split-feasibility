@@ -1,18 +1,30 @@
 """Building footprint fetcher.
 
 Primary source: Microsoft Global ML Building Footprints (quadkey-indexed tiles).
-Fallback: OSM Overpass API with building=* filter.
+Second source: OSM Overpass API with building=* filter.
+Microsoft misses recent construction and OSM misses unmapped areas, so a parcel only
+counts as having no buildings when both sources agree.
 Returns WGS84 Shapely Polygons clipped to the parcel.
 """
 
 from __future__ import annotations
 
+import csv
 import gzip
+import io
 import json
 import logging
+import re
+import threading
+import zlib
+from collections import defaultdict
+from dataclasses import dataclass
+from enum import StrEnum
 from functools import lru_cache
 
+import numpy as np
 import requests
+from shapely import make_valid
 from shapely.geometry import Polygon, shape
 from shapely.geometry.base import BaseGeometry
 
@@ -20,125 +32,140 @@ from app.parsers.quadkey import bbox_to_quadkeys
 
 _LOG = logging.getLogger(__name__)
 
-_MICROSOFT_URL = (
-    "https://minedbuildings.blob.core.windows.net/global-buildings/{quadkey}.geojsonl.gz"
+_MICROSOFT_INDEX_URL = (
+    "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv"
 )
 _OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# Overpass answers HTTP 406 to the default python-requests User-Agent.
+_HEADERS = {"User-Agent": "lot-split-feasibility"}
 _TILE_ZOOM = 9
-_REQUEST_TIMEOUT = 20  # seconds
+_MICROSOFT_TIMEOUT = 20  # seconds
+_OVERPASS_TIMEOUT = 10  # seconds
+
+# Tiles are filtered on one vertex per building, so the search box must be wider than the
+# parcel by at least the size of a large building. 0.005 degrees is roughly 500 m.
+_SEARCH_MARGIN_DEG = 0.005
+_FIRST_VERTEX = re.compile(rb'"coordinates":\s*\[\[\[\s*(-?[\d.]+),\s*(-?[\d.]+)')
+
+# Parcels uploaded together usually share a tile; the lock makes them share one download too.
+_MICROSOFT_LOCK = threading.Lock()
 
 
-@lru_cache(maxsize=16)
-def _fetch_microsoft_tile(quadkey: str) -> bytes | None:
-    """Fetch and cache a compressed tile from Microsoft. Returns None on failure."""
-    url = _MICROSOFT_URL.format(quadkey=quadkey)
-    try:
-        resp = requests.get(url, timeout=_REQUEST_TIMEOUT)
-        if resp.status_code == 200:
-            return resp.content
-        _LOG.warning("Microsoft tile %s returned HTTP %d", quadkey, resp.status_code)
-    except Exception as exc:
-        _LOG.warning("Microsoft tile %s fetch failed: %s", quadkey, exc)
-    return None
+class FootprintSource(StrEnum):
+    MICROSOFT = "microsoft_global_ml"
+    OSM = "osm_overpass"
+    BOTH = "microsoft_global_ml_and_osm_overpass"
+    NONE = "none"
 
 
-def _parse_microsoft_tile(
-    compressed: bytes,
-    parcel: Polygon,
-) -> list[Polygon]:
-    """Decompress a Microsoft tile and return footprints intersecting the parcel."""
-    try:
-        raw = gzip.decompress(compressed).decode("utf-8")
-    except Exception:
-        return []
+@dataclass(frozen=True)
+class FootprintResult:
+    footprints: list[Polygon]
+    source: FootprintSource
 
-    footprints: list[Polygon] = []
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            feature = json.loads(line)
-            geom_dict = feature.get("geometry") or feature
-            geom: BaseGeometry = shape(geom_dict)
-            if not isinstance(geom, Polygon):
-                continue
-            if geom.intersects(parcel):
-                clipped = geom.intersection(parcel)
-                if isinstance(clipped, Polygon) and clipped.area > 0:
-                    footprints.append(clipped)
-        except Exception:
-            continue
-    return footprints
+    @property
+    def data_gap(self) -> bool:
+        return self.source is FootprintSource.NONE
 
 
-def _fetch_overpass(parcel: Polygon) -> list[Polygon] | None:
-    """Query OSM Overpass for buildings within the parcel bbox. Returns None on failure."""
-    bounds = parcel.bounds  # (min_lon, min_lat, max_lon, max_lat)
-    south, west, north, east = bounds[1], bounds[0], bounds[3], bounds[2]
-    query = (
-        f"[out:json][timeout:25];"
-        f'(way["building"]({south},{west},{north},{east});'
-        f'relation["building"]["type"="multipolygon"]({south},{west},{north},{east}););'
-        f"out geom;"
+@dataclass(frozen=True)
+class _Tile:
+    features: list[bytes]
+    first_vertices: np.ndarray
+
+
+def _get(url: str) -> bytes:
+    resp = requests.get(url, headers=_HEADERS, timeout=_MICROSOFT_TIMEOUT)
+    resp.raise_for_status()
+    return resp.content
+
+
+@lru_cache(maxsize=1)
+def _microsoft_index() -> dict[str, list[str]]:
+    """Map each quadkey to its tile URLs (tiles on a border have one per country)."""
+    urls: dict[str, list[str]] = defaultdict(list)
+    for row in csv.DictReader(io.StringIO(_get(_MICROSOFT_INDEX_URL).decode("utf-8"))):
+        urls[row["QuadKey"]].append(row["Url"])
+    return dict(urls)
+
+
+@lru_cache(maxsize=2)
+def _microsoft_tile(quadkey: str) -> _Tile:
+    features: list[bytes] = []
+    first_vertices: list[tuple[bytes, ...]] = []
+    for url in _microsoft_index()[quadkey]:
+        for line in gzip.decompress(_get(url)).splitlines():
+            if match := _FIRST_VERTEX.search(line):
+                features.append(line)
+                first_vertices.append(match.groups())
+    return _Tile(features, np.array(first_vertices, dtype=float).reshape(-1, 2))
+
+
+def _features_near(tile: _Tile, parcel: BaseGeometry) -> list[Polygon]:
+    min_lon, min_lat, max_lon, max_lat = parcel.bounds
+    lon, lat = tile.first_vertices.T
+    near = (
+        (lon >= min_lon - _SEARCH_MARGIN_DEG)
+        & (lon <= max_lon + _SEARCH_MARGIN_DEG)
+        & (lat >= min_lat - _SEARCH_MARGIN_DEG)
+        & (lat <= max_lat + _SEARCH_MARGIN_DEG)
     )
+    return [shape(json.loads(tile.features[i])["geometry"]) for i in np.flatnonzero(near)]
+
+
+def _clip_to_parcel(buildings: list[Polygon], parcel: BaseGeometry) -> list[Polygon]:
+    clipped: list[Polygon] = []
+    for building in buildings:
+        overlap = make_valid(building).intersection(parcel)
+        parts = getattr(overlap, "geoms", [overlap])
+        clipped.extend(p for p in parts if isinstance(p, Polygon) and p.area > 0)
+    return clipped
+
+
+def _fetch_microsoft(parcel: BaseGeometry) -> list[Polygon] | None:
+    """Return None unless every tile under the parcel loaded, so no area is silently skipped."""
+    buildings: list[Polygon] = []
+    try:
+        with _MICROSOFT_LOCK:
+            for quadkey in bbox_to_quadkeys(*parcel.bounds, _TILE_ZOOM):
+                buildings.extend(_features_near(_microsoft_tile(quadkey), parcel))
+    except KeyError as exc:
+        _LOG.warning("Microsoft has no building tile for quadkey %s", exc)
+        return None
+    except (requests.RequestException, gzip.BadGzipFile, EOFError, zlib.error) as exc:
+        _LOG.warning("Microsoft footprint fetch failed: %s", exc)
+        return None
+    return _clip_to_parcel(buildings, parcel)
+
+
+def _fetch_overpass(parcel: BaseGeometry) -> list[Polygon] | None:
+    """Query OSM Overpass for buildings within the parcel bbox. Returns None on failure."""
+    west, south, east, north = parcel.bounds
+    query = f'[out:json][timeout:{_OVERPASS_TIMEOUT}];way["building"]({south},{west},{north},{east});out geom;'
     try:
         resp = requests.post(
             _OVERPASS_URL,
             data={"data": query},
-            timeout=_REQUEST_TIMEOUT + 10,
+            headers=_HEADERS,
+            timeout=_OVERPASS_TIMEOUT,
         )
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-    except Exception as exc:
-        _LOG.warning("Overpass fetch failed: %s", exc)
+        resp.raise_for_status()
+        elements = resp.json()["elements"]
+    except (requests.RequestException, KeyError) as exc:
+        _LOG.warning("Overpass footprint fetch failed: %s", exc)
         return None
 
-    footprints: list[Polygon] = []
-    for element in data.get("elements", []):
-        try:
-            if element.get("type") == "way":
-                coords = [(nd["lon"], nd["lat"]) for nd in element.get("geometry", [])]
-                if len(coords) < 4:
-                    continue
-                geom = Polygon(coords)
-            else:
-                continue
-            if not geom.is_valid:
-                geom = geom.buffer(0)
-            if geom.intersects(parcel):
-                clipped = geom.intersection(parcel)
-                if isinstance(clipped, Polygon) and clipped.area > 0:
-                    footprints.append(clipped)
-        except Exception:
-            continue
-    return footprints
+    outlines = [[(node["lon"], node["lat"]) for node in way["geometry"]] for way in elements]
+    return _clip_to_parcel([Polygon(ring) for ring in outlines if len(ring) >= 4], parcel)
 
 
-def fetch_footprints(parcel_wgs84: Polygon) -> tuple[list[Polygon], bool]:
-    """Return (footprints, data_gap).
-
-    footprints: list of WGS84 Polygons clipped to parcel_wgs84.
-    data_gap: True if no source returned data (engine should proceed without checks).
-    """
-    bounds = parcel_wgs84.bounds
-    quadkeys = bbox_to_quadkeys(bounds[0], bounds[1], bounds[2], bounds[3], _TILE_ZOOM)
-
-    footprints: list[Polygon] = []
-    microsoft_ok = False
-
-    for qk in quadkeys:
-        tile_bytes = _fetch_microsoft_tile(qk)
-        if tile_bytes is not None:
-            microsoft_ok = True
-            footprints.extend(_parse_microsoft_tile(tile_bytes, parcel_wgs84))
-
-    if microsoft_ok:
-        return footprints, False
-
-    overpass_result = _fetch_overpass(parcel_wgs84)
-    if overpass_result is not None:
-        return overpass_result, False
-
-    return [], True
+def fetch_footprints(parcel_wgs84: BaseGeometry) -> FootprintResult:
+    """Return the buildings on a parcel, clipped to it, and where they came from."""
+    microsoft = _fetch_microsoft(parcel_wgs84)
+    if microsoft:
+        return FootprintResult(microsoft, FootprintSource.MICROSOFT)
+    osm = _fetch_overpass(parcel_wgs84)
+    if osm:
+        return FootprintResult(osm, FootprintSource.OSM)
+    both_agree_empty = microsoft is not None and osm is not None
+    return FootprintResult([], FootprintSource.BOTH if both_agree_empty else FootprintSource.NONE)

@@ -55,8 +55,8 @@ flowchart TB
 
     subgraph Buildings["app/adapters/buildings.py"]
         MSBF["Microsoft Global ML\nBuilding Footprints\n(quadkey tiles, no auth)"]
-        OVER["OSM Overpass\n(fallback)"]
-        MSBF -->|fail| OVER
+        OVER["OSM Overpass\n(second source)"]
+        MSBF -->|"fails or finds nothing"| OVER
     end
 
     subgraph OptionalAPN["Optional: APN lookup path (app/adapters/)"]
@@ -149,6 +149,16 @@ They treat x as distance along the road, which has no meaning in raw UTM feet.
 
 No automatic split line may cross an existing structure or break its side setback.
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
+
+## Building Lookup
+
+`fetch_footprints()` resolves Microsoft tile addresses through the published dataset index, because the tile URLs change with every release.
+A tile holds hundreds of thousands of buildings, so only those whose first vertex is near the parcel are parsed.
+The tile stays in memory, so later parcels in the same area skip the download.
+
+Microsoft misses recent construction and OSM misses unmapped areas.
+A parcel therefore only counts as having no buildings when both sources agree.
+Otherwise the response sets `data_gap`.
 
 ## Projection Pipeline
 

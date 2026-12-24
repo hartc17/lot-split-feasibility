@@ -10,17 +10,16 @@ router = APIRouter(tags=["buildings"])
 
 
 @router.post("", response_model=BuildingsResponse)
-async def get_buildings(body: BuildingsRequest) -> BuildingsResponse:
+def get_buildings(body: BuildingsRequest) -> BuildingsResponse:
     try:
         parcel = shape(body.polygon)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid polygon: {exc}") from exc
 
-    footprints, data_gap = fetch_footprints(parcel)
-    source = "microsoft_global_ml" if not data_gap else "none"
+    result = fetch_footprints(parcel)
 
     return BuildingsResponse(
-        footprints=[dict(mapping(fp)) for fp in footprints],
-        source=source,
-        data_gap=data_gap,
+        footprints=[dict(mapping(fp)) for fp in result.footprints],
+        source=result.source,
+        data_gap=result.data_gap,
     )

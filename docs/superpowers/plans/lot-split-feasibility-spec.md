@@ -662,7 +662,7 @@ Section 5.6/7.3 — financial quick-screen. Intentionally last; the rest of the 
 Run against 50–100 real parcels (any jurisdiction; users can provide their own zoning inputs). Manually audit a sample of reports for correctness.
 
 **Phase 11 — Building footprints. (Complete)**
-Auto-fetches Microsoft Global ML Building Footprints (OSM Overpass fallback) for every parsed parcel.
+Auto-fetches Microsoft Global ML Building Footprints for every parsed parcel, with OSM Overpass as a second source when Microsoft fails or finds nothing.
 Wired into the engine: split line crossing check (`SPLIT_LINE_CROSSES_STRUCTURE` BLOCKING), setback proximity check (`EXISTING_STRUCTURE_SETBACK_VIOLATION` SIGNIFICANT), lot coverage per section (`EXISTING_COVERAGE_EXCEEDS_MAXIMUM` SIGNIFICANT).
 New `POST /v1/buildings` endpoint, `app/adapters/buildings.py` with LRU tile cache, `app/parsers/quadkey.py` for tile indexing.
 Frontend shows footprints as a togglable map layer (conflict-highlighted in red), inline warnings in SplitPanel, coverage stats in ResultsPanel.
