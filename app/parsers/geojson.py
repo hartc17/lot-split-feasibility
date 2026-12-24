@@ -1,33 +1,29 @@
+from collections.abc import Iterator
+
+from shapely.errors import ShapelyError
 from shapely.geometry import Polygon, shape
+from shapely.geometry.base import BaseGeometry
+
+from app.parsers.parcel_polygon import single_parcel
 
 
 def parse_geojson(data: dict) -> Polygon:
-    """Accept a GeoJSON FeatureCollection, Feature, or bare Polygon geometry.
-    Returns the first polygon found."""
-    geom_dict = _extract_geometry(data)
-    if geom_dict.get("type") not in ("Polygon", "MultiPolygon"):
-        raise ValueError(f"Expected Polygon geometry, got {geom_dict.get('type')!r}")
-    geom = shape(geom_dict)
-    if geom.geom_type == "MultiPolygon":
-        # take the largest polygon from a multipolygon
-        geom = max(geom.geoms, key=lambda g: g.area)
-    if not isinstance(geom, Polygon):
-        raise ValueError("Could not extract a Polygon from the provided GeoJSON")
-    return geom
+    """Read the one parcel in a GeoJSON FeatureCollection, Feature, or bare polygon."""
+    try:
+        return single_parcel(list(_geometries(data)))
+    except (TypeError, IndexError, KeyError, AttributeError, ShapelyError) as exc:
+        raise ValueError("The GeoJSON is malformed.") from exc
 
 
-def _extract_geometry(data: dict) -> dict:
-    t = data.get("type")
-    if t == "FeatureCollection":
-        features = data.get("features") or []
-        if not features:
-            raise ValueError("FeatureCollection contains no features")
-        return _extract_geometry(features[0])
-    if t == "Feature":
-        geom = data.get("geometry")
-        if not geom:
-            raise ValueError("Feature has no geometry")
-        return geom
-    if t in ("Polygon", "MultiPolygon"):
-        return data
-    raise ValueError(f"Unrecognised GeoJSON type {t!r}")
+def _geometries(data: dict) -> Iterator[BaseGeometry]:
+    match data.get("type"):
+        case "FeatureCollection":
+            for feature in data["features"]:
+                yield from _geometries(feature)
+        case "Feature":
+            if data.get("geometry"):
+                yield shape(data["geometry"])
+        case "Polygon" | "MultiPolygon":
+            yield shape(data)
+        case other:
+            raise ValueError(f"Unrecognised GeoJSON type {other!r}")

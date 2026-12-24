@@ -1,54 +1,28 @@
 import io
+from collections.abc import Iterable, Iterator
 
-from shapely.geometry import Polygon
-from shapely.geometry import mapping as shapely_mapping
-from shapely.geometry import shape as shapely_shape
+from fastkml import KML
+from shapely.geometry import Polygon, mapping, shape
+from shapely.geometry.base import BaseGeometry
+
+from app.parsers.parcel_polygon import single_parcel
 
 
 def parse_kml(kml_bytes: bytes) -> Polygon:
-    """Parse KML bytes (Google Maps/Earth export).
-    Returns the first Placemark polygon found."""
-    try:
-        from fastkml import KML
-    except ImportError as exc:
-        raise ImportError("fastkml is required for KML parsing") from exc
-
+    """Read the one parcel polygon in a KML file, such as a Google Earth export."""
     if not kml_bytes:
-        raise ValueError("KML input is empty")
-
+        raise ValueError("The KML file is empty.")
     try:
-        k = KML.parse(io.BytesIO(kml_bytes))
+        features = KML.parse(io.BytesIO(kml_bytes)).features
     except Exception as exc:
         raise ValueError(f"Could not parse KML: {exc}") from exc
-
-    polygon = _find_polygon(k.features)
-    if polygon is None:
-        raise ValueError("No polygon geometry found in KML document")
-    return polygon
+    return single_parcel(_geometries(features))
 
 
-def _find_polygon(features):
+def _geometries(features: Iterable[object]) -> Iterator[BaseGeometry]:
     for feature in features:
-        # Placemark: geometry is on kml_geometry.geometry
-        kml_geom = getattr(feature, "kml_geometry", None)
-        if kml_geom is not None:
-            raw_geom = getattr(kml_geom, "geometry", None)
-            if raw_geom is not None:
-                # fastkml returns pygeoif geometry; convert to Shapely via GeoJSON round-trip
-                geom = shapely_shape(shapely_mapping(raw_geom))
-                # Drop Z coordinate so projection works cleanly
-                if geom.has_z:
-                    from shapely.ops import transform as shp_transform
-
-                    geom = shp_transform(lambda x, y, z=None: (x, y), geom)
-                if geom.geom_type == "Polygon":
-                    return geom
-                if geom.geom_type == "MultiPolygon":
-                    return max(geom.geoms, key=lambda g: g.area)
-        # Document / Folder: recurse into nested features
-        sub = getattr(feature, "features", [])
-        if sub:
-            result = _find_polygon(sub)
-            if result is not None:
-                return result
-    return None
+        geometry = getattr(getattr(feature, "kml_geometry", None), "geometry", None)
+        if geometry is not None:
+            # fastkml returns pygeoif objects, which Shapely can only read as GeoJSON mappings.
+            yield shape(mapping(geometry))
+        yield from _geometries(getattr(feature, "features", ()))
