@@ -424,6 +424,11 @@ For each surviving scenario, set `subdivision_review_tier` based on `jurisdictio
 **Step 6 — Rank and return.**
 Rank surviving scenarios (highest-value first once 7.3 is wired in; before that, simplest/most-likely-to-succeed first as a placeholder heuristic — e.g., fewer required variances ranks higher) and return as an ordered list. The top-ranked scenario becomes `FeasibilityReport.primary_scenario_id`.
 
+**Implementation note (2026-12-24).**
+Steps 3 and 4 run in a road-aligned frame (`app/engine/frame.py`), and the resulting lots are converted back to map coordinates.
+The existing-structure check from Step 1 is now an outcome of Step 3: a conflict is reported when the parcel could be split if vacant but no split clears the structures.
+`UNEVEN_SPLIT` is used when an equal split fails, choosing the valid split closest to equal.
+
 ### 6.3 Required unit test fixtures
 
 Before considering this engine "done," build and pass against at least these synthetic fixture cases (construct as literal polygon coordinates in test code, not requiring real data):
@@ -553,7 +558,7 @@ POST   /v1/parse/shapefile
   Response: same ParseResponse
 
 POST   /v1/feasibility
-  Body: { geometry (GeoJSON), frontage_edge_index (int), zoning (ZoningRulesRequest) }
+  Body: { geometry (GeoJSON), frontage_edge_indices (int[]), zoning (ZoningRulesRequest) }
   Response: { report_id, status, max_theoretical_lots, scenarios[], disqualifying_flags[], data_gap }
 
 GET    /v1/feasibility/{report_id}

@@ -89,7 +89,8 @@ lot-split-feasibility/
 │   ├── engine/              # Pure feasibility calculation — zero I/O, zero DB
 │   │   ├── types.py         # Input/output dataclasses
 │   │   ├── geometry.py      # Shapely helpers
-│   │   ├── eligibility.py   # Fast-fail checks (area, structure conflicts)
+│   │   ├── frame.py         # Road-aligned coordinate frame used by the split strategies
+│   │   ├── eligibility.py   # Fast-fail checks (area, multi-district)
 │   │   ├── strategies/      # Split strategies: strip, flag lot
 │   │   ├── constraints.py   # Per-lot environmental constraint filtering
 │   │   ├── inputs.py        # Bridge: parsed geometry + user form → engine types
@@ -172,7 +173,7 @@ The frontend uses the `edges` list to render each edge with its length, letting 
 POST /v1/feasibility
 {
   "geometry": { ...GeoJSON Polygon... },
-  "frontage_edge_index": 0,
+  "frontage_edge_indices": [0],
   "zoning": {
     "district_code": "R-1-2",
     "min_lot_area_sqft": 6825,
@@ -233,6 +234,8 @@ See [docs/architecture.md](docs/architecture.md) for full Mermaid diagrams.
 ### Key design decisions
 
 **Engine isolation.** `app/engine/` is a pure function — zero imports from `app/models`, `app/adapters`, SQLAlchemy, or any I/O module. Enforced at test time by an AST scanner (`tests/engine/test_engine_isolation.py`). Takes plain Python dataclasses in, returns plain Python dataclasses out. Unit-testable without a database or network connection.
+
+**Road-aligned frame.** The engine rotates each parcel so the road runs along +x and depth runs along +y, tests splits there, then rotates the resulting lots back. Results therefore do not depend on which way a parcel faces. Orientation tests and real Hays County parcels guard this.
 
 **User-provided geometry and rules.** The primary flow does not require county GIS integration or a jurisdiction database. The user supplies parcel geometry (upload or draw) and zoning rules (web form). This makes the tool work for any parcel in any US jurisdiction on day one.
 

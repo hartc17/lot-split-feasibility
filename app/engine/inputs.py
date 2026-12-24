@@ -7,23 +7,31 @@ from app.parsers.projection import project_to_feet
 def extract_edges(polygon: Polygon, edge_indices: list[int]) -> LineString:
     """Merge exterior edges into a single LineString (0-indexed).
 
-    Accepts any non-empty set of indices and fills the full range between the
-    minimum and maximum index, so callers can pass the visible endpoints of a
-    curved/multi-segment road edge without needing to enumerate micro-segments.
+    Accepts any non-empty set of indices and fills the gaps between them, so callers can pass
+    the visible endpoints of a curved/multi-segment road edge without needing to enumerate
+    micro-segments. The fill takes the shortest way round the boundary that covers the
+    selection, which may run through the ring's arbitrary start vertex.
 
-    Raises ValueError if any index in the filled range is out of range.
+    Raises ValueError if any index is out of range or the selection covers the whole boundary.
     """
-    coords = list(polygon.exterior.coords)
-    num_edges = len(coords) - 1  # closed ring: last coord == first coord
-    lo, hi = min(edge_indices), max(edge_indices)
-    for idx in (lo, hi):
+    coords = list(polygon.exterior.coords)[:-1]
+    num_edges = len(coords)
+    selected = sorted(set(edge_indices))
+    for idx in selected:
         if not (0 <= idx < num_edges):
             raise ValueError(
                 f"edge_index {idx} is out of range for a polygon with {num_edges} edges"
             )
-    full_range = range(lo, hi + 1)
-    merged = [coords[lo]] + [coords[idx + 1] for idx in full_range]
-    return LineString(merged)
+    if len(selected) == num_edges:
+        raise ValueError("Road frontage cannot be the entire parcel boundary")
+
+    def path_between(first: int, last: int) -> LineString:
+        edge_count = (last - first) % num_edges + 1
+        return LineString([coords[(first + i) % num_edges] for i in range(edge_count + 1)])
+
+    # Each candidate starts at one selected edge and ends at the previous one, going round.
+    candidates = [path_between(first, selected[i - 1]) for i, first in enumerate(selected)]
+    return min(candidates, key=lambda path: path.length)
 
 
 def extract_edge(polygon: Polygon, edge_index: int) -> LineString:

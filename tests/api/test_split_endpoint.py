@@ -3,7 +3,6 @@ HTTP-layer tests for POST /v1/split/compute.
 No DB, no network. Uses FastAPI TestClient.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.api.app import app
@@ -13,13 +12,15 @@ client = TestClient(app)
 # A real WGS84 parcel rectangle (approximately 80x125ft near Austin, TX)
 _PARCEL = {
     "type": "Polygon",
-    "coordinates": [[
-        [-97.7500, 30.2500],
-        [-97.7490, 30.2500],
-        [-97.7490, 30.2513],
-        [-97.7500, 30.2513],
-        [-97.7500, 30.2500],
-    ]],
+    "coordinates": [
+        [
+            [-97.7500, 30.2500],
+            [-97.7490, 30.2500],
+            [-97.7490, 30.2513],
+            [-97.7500, 30.2513],
+            [-97.7500, 30.2500],
+        ]
+    ],
 }
 
 # A vertical split line through the parcel
@@ -81,10 +82,16 @@ def test_compute_split_section_fields_present():
     )
     section = resp.json()["sections"][0]
     for field in [
-        "geometry", "area_sqft", "area_acres", "frontage_ft",
-        "buildable_width_ft", "buildable_depth_ft",
-        "has_direct_frontage", "meets_min_lot_size",
-        "meets_min_frontage", "has_buildable_envelope",
+        "geometry",
+        "area_sqft",
+        "area_acres",
+        "frontage_ft",
+        "buildable_width_ft",
+        "buildable_depth_ft",
+        "has_direct_frontage",
+        "meets_min_lot_size",
+        "meets_min_frontage",
+        "has_buildable_envelope",
     ]:
         assert field in section, f"Missing field: {field}"
 

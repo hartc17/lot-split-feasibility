@@ -5,9 +5,11 @@ from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import split as shapely_split
 
 from app.engine.geometry import (
+    frontage_length,
     has_buildable_envelope,
     interior_normal,
     measure_frontage_width,
+    meets_minimum,
 )
 from app.engine.types import (
     ConstraintSeverity,
@@ -55,16 +57,6 @@ def _apply_split(polygons: list[Polygon], split_line: LineString) -> list[Polygo
     return result or polygons
 
 
-def _frontage_length(lot: Polygon, frontage_edge: LineString) -> float:
-    """Length of the lot boundary that coincides with the frontage edge (in feet)."""
-    intersection = lot.exterior.intersection(frontage_edge.buffer(0.5))
-    if intersection.is_empty:
-        return 0.0
-    if hasattr(intersection, "geoms"):
-        return sum(float(g.length) for g in intersection.geoms)
-    return float(intersection.length)
-
-
 def evaluate_manual_split(
     parcel: ParcelGeometryInput,
     split_lines: list[LineString],
@@ -93,12 +85,12 @@ def evaluate_manual_split(
     lots: list[ManualLotResult] = []
     for poly in polygons:
         area = poly.area
-        frontage_ft = _frontage_length(poly, parcel.frontage_edge)
+        frontage_ft = frontage_length(poly, parcel.frontage_edge)
         width = float(measure_frontage_width(poly, u_norm))
         depth = float(measure_frontage_width(poly, depth_dir))
         has_frontage = frontage_ft > 0.5
-        meets_frontage = (
-            not zoning.requires_public_road_frontage or frontage_ft >= min_road_frontage
+        meets_frontage = not zoning.requires_public_road_frontage or meets_minimum(
+            frontage_ft, min_road_frontage
         )
         in_lot = [fp for fp in footprints if poly.contains(fp.centroid)]
         coverage_sqft = sum(fp.area for fp in in_lot)
@@ -113,7 +105,7 @@ def evaluate_manual_split(
                 buildable_width_ft=width,
                 buildable_depth_ft=depth,
                 has_direct_frontage=has_frontage,
-                meets_min_lot_size=area >= zoning.min_lot_area_sqft,
+                meets_min_lot_size=meets_minimum(area, zoning.min_lot_area_sqft),
                 meets_min_frontage=meets_frontage,
                 has_buildable_envelope=has_buildable_envelope(poly, zoning, []),
                 existing_coverage_sqft=coverage_sqft,

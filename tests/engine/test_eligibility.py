@@ -3,27 +3,26 @@ from app.engine.types import RiskCategory
 from tests.fixtures.parcels import (
     fixture_1_clean_split,
     fixture_2_area_shortfall,
-    fixture_5_structure_conflict,
     fixture_7_multi_district,
 )
 
 
 def test_clean_parcel_passes_eligibility():
-    parcel, zoning, structures, _ = fixture_1_clean_split()
-    flags = check_eligibility(parcel, zoning, structures)
+    parcel, zoning, _, _ = fixture_1_clean_split()
+    flags = check_eligibility(parcel, zoning)
     assert flags == [], f"Expected no flags, got: {flags}"
 
 
 def test_area_shortfall_produces_flag():
-    parcel, zoning, structures, _ = fixture_2_area_shortfall()
-    flags = check_eligibility(parcel, zoning, structures)
+    parcel, zoning, _, _ = fixture_2_area_shortfall()
+    flags = check_eligibility(parcel, zoning)
     categories = [f.category for f in flags]
     assert RiskCategory.ZONING_AREA_SHORTFALL in categories
 
 
 def test_area_shortfall_message_contains_actual_numbers():
-    parcel, zoning, structures, _ = fixture_2_area_shortfall()
-    flags = check_eligibility(parcel, zoning, structures)
+    parcel, zoning, _, _ = fixture_2_area_shortfall()
+    flags = check_eligibility(parcel, zoning)
     shortfall_flag = next(f for f in flags if f.category == RiskCategory.ZONING_AREA_SHORTFALL)
     # Message must say what the area IS and what's REQUIRED
     assert "9,000" in shortfall_flag.message or "9000" in shortfall_flag.message
@@ -31,14 +30,7 @@ def test_area_shortfall_message_contains_actual_numbers():
 
 
 def test_multi_district_produces_flag():
-    parcel, zoning, structures, _ = fixture_7_multi_district()
-    flags = check_eligibility(parcel, zoning, structures)
+    parcel, zoning, _, _ = fixture_7_multi_district()
+    flags = check_eligibility(parcel, zoning)
     categories = [f.category for f in flags]
     assert RiskCategory.MULTI_DISTRICT_PARCEL in categories
-
-
-def test_structure_conflict_produces_flag():
-    parcel, zoning, structures, _ = fixture_5_structure_conflict()
-    flags = check_eligibility(parcel, zoning, structures)
-    categories = [f.category for f in flags]
-    assert RiskCategory.EXISTING_STRUCTURE_CONFLICT in categories

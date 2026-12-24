@@ -3,7 +3,6 @@ Unit tests for evaluate_manual_split().
 All geometries in feet, frontage along y=0.
 """
 
-import pytest
 from shapely.geometry import LineString, Polygon
 
 from app.engine.manual_split import evaluate_manual_split
