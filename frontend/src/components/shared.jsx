@@ -50,7 +50,7 @@ export function Section({ title, action, children }) {
 /** A numbered part of the setup. `summary` is what the user chose, once `isDone`. */
 export function Step({ number, title, isDone, summary, action, children }) {
   return (
-    <Box component="section" sx={{ px: 2.5, py: 1.75, display: 'grid', gridTemplateColumns: '26px 1fr', columnGap: 1.5 }}>
+    <Box component="section" sx={{ px: 2.5, py: 1.25, display: 'grid', gridTemplateColumns: '26px 1fr', columnGap: 1.5 }}>
       <Box
         aria-hidden
         sx={{
@@ -65,9 +65,9 @@ export function Step({ number, title, isDone, summary, action, children }) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 26 }}>
           <Typography variant="h2">{title}</Typography>
           <Typography variant="caption" color="text.secondary" noWrap sx={{ ml: 'auto' }}>{isDone && summary}</Typography>
-          {action}
+          {action && <Box sx={{ my: -0.5, mr: -1, flexShrink: 0 }}>{action}</Box>}
         </Box>
-        {children && <Box sx={{ mt: 1 }}>{children}</Box>}
+        {children && <Box sx={{ mt: 0.5 }}>{children}</Box>}
       </Box>
     </Box>
   );

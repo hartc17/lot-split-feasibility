@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ZONING_DEFAULTS, getErrors, isZoningComplete, parseForm } from './zoningFields.js';
+import { ZONING_DEFAULTS, describeOtherRules, getErrors, isZoningComplete, parseForm } from './zoningFields.js';
 
 const COMPLETE = {
   ...ZONING_DEFAULTS,
@@ -29,4 +29,9 @@ test('an empty optional field falls back to its default', () => {
   assert.equal(isZoningComplete(form), true);
   assert.equal(parseForm(form).flag_lot_min_access_strip_ft, 20);
   assert.equal(parseForm(form).minor_subdivision_threshold, 4);
+});
+
+test('the folded rules say what is assumed', () => {
+  assert.equal(describeOtherRules(COMPLETE), 'Staff can approve up to 4 lots, every lot must touch a public road, no flag lots');
+  assert.match(describeOtherRules({ ...COMPLETE, allows_flag_lots: true }), /flag lots allowed with a 20 ft driveway/);
 });

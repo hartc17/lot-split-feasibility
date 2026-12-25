@@ -198,5 +198,6 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 16 | Done | Sites page: every parcel, its progress and its result in one table |
 | 17 | Done | Redesign, with the map drawn like a recorded plat ([decision 10](docs/decisions/0010-draw-the-map-like-a-plat.md)) |
 | 18 | Done | Look suited to real estate finance ([decision 11](docs/decisions/0011-look-like-an-investment-firm.md)) |
+| 19 | Done | Side panel usability: named sides and answers that update ([decision 12](docs/decisions/0012-sides-not-edges-and-live-answers.md)) |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

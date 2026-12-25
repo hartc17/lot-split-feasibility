@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyPatch, matchesSearch, mostLots, nextDrawnLabel, nextStep, siteCenter, siteStatus, sketch, sortSites,
+  applyPatch, headline, matchesSearch, mostLots, nextDrawnLabel, nextStep, rulesToCopy, siteCenter, siteStatus, sketch, sortSites,
 } from './sites.js';
 import { ZONING_DEFAULTS } from './zoningFields.js';
 
@@ -30,6 +30,24 @@ test('no layout that fits is 0 lots, and an unchecked site has no number', () =>
   assert.equal(mostLots(site({ results: RESULTS })), 3);
   assert.equal(mostLots(site({ results: { ...RESULTS, scenarios: [] } })), 0);
   assert.equal(mostLots(site()), null);
+});
+
+test('the headline is the number of lots, and says when buildings were not checked', () => {
+  const lots = (...counts) => counts.map((n) => ({ num_resulting_lots: n }));
+  assert.equal(headline({ scenarios: [], not_checked: [] }), 'No split fits');
+  assert.equal(headline({ scenarios: lots(2, 2), not_checked: ['WETLANDS'] }), 'Fits 2 lots');
+  assert.equal(headline({ scenarios: lots(2, 3), not_checked: ['EXISTING_BUILDINGS'] }), 'Fits up to 3 lots, if vacant');
+});
+
+test('offers complete rules from other sites once each, latest first', () => {
+  const current = site({ id: 'a', zoningForm: RULES });
+  const others = [
+    site({ id: 'b', zoningForm: RULES, updatedAt: 2 }),
+    site({ id: 'c', zoningForm: { ...RULES, district_code: 'R-10' }, updatedAt: 3 }),
+    site({ id: 'd', zoningForm: RULES, updatedAt: 4 }),
+    site({ id: 'e', updatedAt: 5 }),
+  ];
+  assert.deepEqual(rulesToCopy([current, ...others], current).map((s) => s.id), ['d', 'c']);
 });
 
 test('only changes by the user move the update time', () => {

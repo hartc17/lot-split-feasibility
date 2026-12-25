@@ -1,34 +1,41 @@
 import {
-  Box, ButtonBase, Typography, LinearProgress, Divider,
+  Box, ButtonBase, Typography, LinearProgress, Link, Divider,
   Table, TableHead, TableBody, TableRow, TableCell, Alert,
 } from '@mui/material';
 import {
   VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
-import { Facts, LotNumber, SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
+import { CollapsibleSection, Facts, LotNumber, SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
+import { headline } from '../sites';
 
-/** The answer first, then the figures behind it. */
-function Answer({ score, scenarios, scenario, buildingsUnknown }) {
-  const counts = scenarios.map((s) => s.num_resulting_lots);
-  const most = Math.max(...counts);
-  const isRange = counts.some((n) => n < most);
+/** The answer first, then the figures behind it. `basis` is what it was worked out from. */
+function Answer({ results, scenario, basis, onChangeRules }) {
+  const { score, max_theoretical_lots: mostByArea } = results;
   const areas = scenario?.lots.map((lot) => lot.area_sqft);
   const verdict = VERDICT_CONFIG[score.recommendation] ?? VERDICT_CONFIG.UNLIKELY;
   return (
-    <Box sx={{ mb: 2.5 }}>
+    <Box sx={{ mb: 2 }}>
       <Typography sx={{ fontSize: 14, fontWeight: 650, color: verdict.color }}>{verdict.label}</Typography>
-      <Typography variant="h1" component="h2" sx={{ fontSize: 36 }}>
-        {scenario ? `Fits ${isRange ? 'up to ' : ''}${most} lots${buildingsUnknown ? ', if vacant' : ''}` : 'No split fits'}
-      </Typography>
+      <Typography variant="h1" component="h2" sx={{ fontSize: 36 }}>{headline(results)}</Typography>
+      {basis && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.75 }}>
+          {basis}{' '}
+          <Link component="button" variant="caption" onClick={onChangeRules} sx={{ fontWeight: 600, verticalAlign: 'baseline' }}>
+            Change these
+          </Link>
+        </Typography>
+      )}
       <Facts
-        sx={{ mt: 1.75, px: 2, py: 1.5, borderRadius: 1, bgcolor: 'background.default' }}
+        sx={{ mt: 1.5, px: 2, py: 1.25, borderRadius: 1, bgcolor: 'background.default' }}
         items={[
           { label: 'Score', value: `${score.overall} of 100` },
           ...(scenario ? [
             { label: 'Smallest lot', value: formatSqft(Math.min(...areas)) },
             { label: 'Largest lot', value: formatSqft(Math.max(...areas)) },
-          ] : []),
+          ] : [
+            { label: 'Most lots by area alone', value: mostByArea ?? '-' },
+          ]),
         ]}
       />
     </Box>
@@ -38,7 +45,6 @@ function Answer({ score, scenarios, scenario, buildingsUnknown }) {
 function SubScores({ subScores }) {
   return (
     <Box>
-      <SectionLabel sx={{ mb: 1 }}>How the score is made up</SectionLabel>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {Object.entries(SUBSCORE_LABELS).map(([key, label]) => {
           const sub = subScores[key];
@@ -161,11 +167,14 @@ function FloodZones({ zones }) {
   const parcelPct = (risk) => 100 * zones
     .filter((z) => z.risk === risk)
     .reduce((sum, z) => sum + z.parcel_pct, 0);
+  const isOnParcel = onMap.some((risk) => parcelPct(risk) > 0);
   return (
     <Box sx={{ mt: 2 }}>
       <SectionLabel>FEMA flood zones</SectionLabel>
-      {onMap.length === 0 && (
-        <Typography variant="caption" color="text.secondary">None on or near this parcel.</Typography>
+      {!isOnParcel && (
+        <Typography variant="caption" color="text.secondary" component="p">
+          {onMap.length === 0 ? 'None on or near this parcel.' : 'None on this parcel. These are nearby, on the map:'}
+        </Typography>
       )}
       {onMap.map((risk) => {
         const cfg = FLOOD_RISK_CONFIG[risk];
@@ -174,9 +183,11 @@ function FloodZones({ zones }) {
           <Box key={risk} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.25 }}>
             <Box sx={{ width: 12, height: 12, borderRadius: '3px', bgcolor: cfg.fill, border: `1px solid ${cfg.stroke}` }} />
             <Typography variant="caption" sx={{ flexGrow: 1 }}>{cfg.label}</Typography>
-            <Typography variant="caption" fontWeight={600}>
-              {pct >= 1 ? `${Math.round(pct)}% of parcel` : pct > 0.05 ? 'Under 1% of parcel' : 'Nearby only'}
-            </Typography>
+            {isOnParcel && (
+              <Typography variant="caption" fontWeight={600}>
+                {pct >= 1 ? `${Math.round(pct)}% of parcel` : pct > 0 ? 'Under 1% of parcel' : 'Nearby only'}
+              </Typography>
+            )}
           </Box>
         );
       })}
@@ -236,7 +247,7 @@ function ManualSplitResults({ manualSplit }) {
 }
 
 export default function ResultsPanel({
-  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines,
+  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines, basis, onChangeRules,
 }) {
   const {
     score, max_theoretical_lots, scenarios, disqualifying_flags, flood_zones, not_checked,
@@ -246,12 +257,7 @@ export default function ResultsPanel({
 
   return (
     <Box sx={{ px: 2.5, py: 2 }}>
-      <Answer
-        score={score}
-        scenarios={scenarios}
-        scenario={scenario}
-        buildingsUnknown={not_checked.includes('EXISTING_BUILDINGS')}
-      />
+      <Answer results={results} scenario={scenario} basis={basis} onChangeRules={onChangeRules} />
 
       {not_checked.includes('EXISTING_BUILDINGS') && (
         <Alert severity="warning" sx={{ mb: 1.5 }}>
@@ -294,21 +300,29 @@ export default function ResultsPanel({
         </Typography>
       )}
 
-      <StatRow label="Most lots by area alone" value={max_theoretical_lots ?? '-'}>
-        {data_gap && <StatusChip label="Data gap" color="yellow" />}
-      </StatRow>
+      {scenario && (
+        <StatRow label="Most lots by area alone" value={max_theoretical_lots ?? '-'}>
+          {data_gap && <StatusChip label="Data gap" color="yellow" />}
+        </StatRow>
+      )}
 
       {!not_checked.includes('FLOOD_ZONES') && <FloodZones zones={flood_zones} />}
       <NotChecked risks={not_checked} />
-
-      <Divider sx={{ my: 2 }} />
-      <SubScores subScores={score.sub_scores} />
 
       {manual_split && (
         <>
           <Divider sx={{ my: 2 }} />
           <ManualSplitResults manualSplit={manual_split} />
         </>
+      )}
+
+      {/* Without a layout, every part of the score only repeats that nothing fits. */}
+      {scenario && (
+        <Box sx={{ mx: -2.5, mt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+          <CollapsibleSection title="How the score is made up" defaultOpen={false}>
+            <SubScores subScores={score.sub_scores} />
+          </CollapsibleSection>
+        </Box>
       )}
     </Box>
   );
