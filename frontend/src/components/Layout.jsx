@@ -1,8 +1,8 @@
 import { Box } from '@mui/material';
 import Header from './Header';
 
-/** Header, map and side panel. The panel moves below the map on narrow screens. */
-export default function Layout({ map, children, hidePanel = false, onDropFiles }) {
+/** The header above a page that fills the rest of the window. */
+export function Page({ children, onDropFiles }) {
   const handleDrop = (e) => {
     e.preventDefault();
     if (e.dataTransfer.files.length) onDropFiles?.(e.dataTransfer.files);
@@ -16,6 +16,15 @@ export default function Layout({ map, children, hidePanel = false, onDropFiles }
       sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}
     >
       <Header />
+      {children}
+    </Box>
+  );
+}
+
+/** Header, map and side panel. The panel moves below the map on narrow screens. */
+export default function Layout({ map, children, hidePanel = false, onDropFiles }) {
+  return (
+    <Page onDropFiles={onDropFiles}>
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
         <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative' }}>
           {map}
@@ -39,6 +48,6 @@ export default function Layout({ map, children, hidePanel = false, onDropFiles }
           </Box>
         )}
       </Box>
-    </Box>
+    </Page>
   );
 }

@@ -47,6 +47,20 @@ export const VERDICT_CONFIG = {
   },
 };
 
+// ── Site progress (from sites.js) ────────────────────────────────────────────
+
+export const SITE_STATUS_CONFIG = {
+  IN_PROGRESS: { label: 'In progress', chipColor: 'yellow' },
+  COMPLETED:   { label: 'Completed',   chipColor: 'green' },
+};
+
+export const NEXT_STEP_LABELS = {
+  WAIT:         'Checking layouts…',
+  ROAD_SIDE:    'Next: pick the road side',
+  ZONING_RULES: 'Next: enter the zoning rules',
+  RUN:          'Next: check this parcel',
+};
+
 // ── Sub-score display names (from app/scoring/scoring.py sub_scores keys) ───
 
 export const SUBSCORE_LABELS = {
@@ -214,4 +228,13 @@ export function formatParcelSize(sqft) {
 
 export function formatFeet(value) {
   return `${Math.round(value).toLocaleString()} ft`;
+}
+
+/** The time for today, the date for any other day. */
+export function formatDate(timestamp) {
+  const date = new Date(timestamp);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return isToday
+    ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
+    : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
