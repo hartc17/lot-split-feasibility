@@ -1,5 +1,5 @@
 import {
-  Box, Button, ButtonBase, Typography, LinearProgress, Divider,
+  Box, ButtonBase, Typography, LinearProgress, Divider,
   Table, TableHead, TableBody, TableRow, TableCell, Alert,
 } from '@mui/material';
 import {
@@ -247,21 +247,8 @@ function ManualSplitResults({ manualSplit }) {
   );
 }
 
-function CheckTheMap({ photoToggle, children }) {
-  return (
-    <Alert severity="warning" sx={{ mb: 1.5 }}>
-      {children}
-      {photoToggle && (
-        <Button size="small" variant="outlined" onClick={photoToggle.onToggle} sx={{ display: 'flex', mt: 1 }}>
-          {photoToggle.isShown ? 'Hide the satellite photo' : 'Show the satellite photo'}
-        </Button>
-      )}
-    </Alert>
-  );
-}
-
 export default function ResultsPanel({
-  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines, photoToggle,
+  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines,
 }) {
   const {
     score, max_theoretical_lots, scenarios, disqualifying_flags, flood_zones, not_checked,
@@ -274,16 +261,17 @@ export default function ResultsPanel({
       <VerdictCard score={score} />
 
       {not_checked.includes('EXISTING_BUILDINGS') && (
-        <CheckTheMap photoToggle={photoToggle}>
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
           We could not confirm whether this parcel has buildings on it, so these results assume it
-          is vacant. Check the satellite photo first.
-        </CheckTheMap>
+          is vacant. Switch the base map to Satellite and check first.
+        </Alert>
       )}
 
       {scenario && !not_checked.includes('EXISTING_BUILDINGS') && (
-        <CheckTheMap photoToggle={photoToggle}>
-          Building data can miss newer buildings. Check that nothing else stands on these lots.
-        </CheckTheMap>
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
+          Building data can miss newer buildings. Switch the base map to Satellite and check that
+          nothing else stands on these lots.
+        </Alert>
       )}
 
       {disqualifying_flags.length > 0 && (

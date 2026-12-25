@@ -5,7 +5,7 @@ import MapView from './MapView';
 import ResultsPanel from './ResultsPanel';
 import { Section, SectionLabel, StatRow } from './shared';
 import { fetchReport, parseGeojson } from '../api';
-import { useBaseMap } from '../hooks/useBaseMap';
+import { BASE_MAPS } from '../config';
 import { FIELDS, GROUPS } from '../zoningFields';
 
 const NONE = [];
@@ -32,7 +32,7 @@ export default function ReportView({ reportId }) {
   const [report, setReport]     = useState(null);
   const [error, setError]       = useState(null);
   const [selected, setSelected] = useState(0);
-  const { baseMapId, pickBaseMap, photoToggle } = useBaseMap();
+  const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
 
   useEffect(() => {
     let isCurrent = true;
@@ -70,7 +70,7 @@ export default function ReportView({ reportId }) {
       footprints={request?.existing_footprints ?? NONE}
       footprintsConflict={result?.manual_split?.flags.includes('SPLIT_LINE_CROSSES_STRUCTURE') ?? false}
       baseMapId={baseMapId}
-      onBaseMapChange={pickBaseMap}
+      onBaseMapChange={setBaseMapId}
     />
   );
 
@@ -95,7 +95,6 @@ export default function ReportView({ reportId }) {
               selectedScenario={selected}
               onSelectScenario={setSelected}
               lotsHiddenBySplitLines={splitLines.length > 0}
-              photoToggle={photoToggle}
             />
             <Section title="Zoning rules used"><RulesUsed zoning={request.zoning} /></Section>
           </>
