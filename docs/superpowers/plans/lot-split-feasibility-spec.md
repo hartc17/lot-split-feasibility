@@ -716,7 +716,7 @@ It replaces the parcel list in the side panel.
 Sites are saved in the browser, as [decision 9](../../decisions/0009-keep-sites-in-the-browser.md) explains.
 
 **Phase 17 - Redesign (✅ complete).**
-The app is drawn like a recorded plat, as [decision 10](../../decisions/0010-draw-the-app-like-a-plat.md) explains.
+The map is drawn like a recorded plat, as [decision 10](../../decisions/0010-draw-the-map-like-a-plat.md) explains.
 The header holds the only link to the sites table, followed by the open site's name and menu.
 Setup is three numbered steps, and results start with the number of lots that fit.
 

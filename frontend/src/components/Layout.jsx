@@ -13,7 +13,7 @@ export function Page({ header = <Header />, children, onDropFiles }) {
     <Box
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
-      sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}
+      sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: 'background.default' }}
     >
       {header}
       {children}
@@ -25,8 +25,10 @@ export function Page({ header = <Header />, children, onDropFiles }) {
 export default function Layout({ header, map, children, hidePanel = false, onDropFiles }) {
   return (
     <Page header={header} onDropFiles={onDropFiles}>
-      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
-        <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative' }}>
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: { md: 1.5 }, px: { md: 1.5 }, pb: { md: 1.5 }, flex: 1, minHeight: 0 }}>
+        <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative', borderRadius: { md: 1.4 }, overflow: 'hidden', bgcolor: 'background.paper',
+          // On phones the panel's rounded top overlaps the map, and the map credit has to stay visible.
+          '& .ol-attribution, & .ol-scale-line': { bottom: { xs: 22, md: 6 } } }}>
           {map}
         </Box>
         {!hidePanel && (
@@ -37,9 +39,10 @@ export default function Layout({ header, map, children, hidePanel = false, onDro
               flex: { xs: '1 1 0', md: '0 0 auto' },
               minHeight: 0,
               bgcolor: 'background.paper',
-              borderStyle: 'solid',
-              borderWidth: { xs: '1px 0 0', md: '0 0 0 1px' },
-              borderColor: 'text.primary',
+              borderRadius: { xs: '16px 16px 0 0', md: 1.4 },
+              mt: { xs: -2, md: 0 },
+              position: 'relative',
+              overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
             }}

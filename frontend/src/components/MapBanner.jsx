@@ -8,7 +8,7 @@ export default function MapBanner({ text, children }) {
       sx={{
         position: 'absolute', top: 12, left: 64, right: 12, mx: 'auto', width: 'fit-content', zIndex: 10,
         display: 'flex', alignItems: 'center', gap: 1,
-        pl: 2, pr: 1, py: 1, bgcolor: 'background.paper', border: '1px solid', borderColor: 'text.primary',
+        pl: 2, pr: 1, py: 1, bgcolor: 'background.paper', borderRadius: 1.2, boxShadow: 3,
       }}
     >
       <Typography variant="body2" sx={{ mr: 1 }}>{text}</Typography>

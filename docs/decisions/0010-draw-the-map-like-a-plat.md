@@ -1,4 +1,4 @@
-# 10. Draw the app like a plat
+# 10. Draw the map like a plat
 
 **Date:** 2026-12-24
 
@@ -18,15 +18,23 @@ What other work suggests:
 
 ## Decision
 
-Use the look of a recorded plat, the drawing a real lot split ends in.
+Draw the map like a recorded plat, the drawing a real lot split ends in, and keep the interface around it soft and modern.
 
-- **Ink on paper.** Black-green lines, square corners and no shadows.
-- **Pink means the user's mark.** Survey crews mark temporary points in pink. Here it is the road side, split lines, corners being edited and the current tab.
+On the map:
+
+- **Heavy ink lines** for the parcel and its new lots. Existing things are light: the base map has no color, and buildings are gray.
 - **Lots are numbered in circles** and tinted like an old plat book. None is blue, because blue is flood water.
-- **Existing things are light.** The base map has no color, and buildings are gray.
-- **Facts sit in a ruled title block.** The side lengths run along the sides, outside the lot.
-- **Open and filled circles** mean in progress and completed, as survey maps mark found and set points.
+- **Side lengths run along the sides,** outside the lot.
+- **Pink means the user's mark.** Survey crews mark temporary points in pink. Here it is the road side, split lines and corners being edited.
+
+Around the map:
+
+- **Tone and space separate things, not lines.** The map and the panel are rounded surfaces on a pale background.
+- **Green is for actions,** and a result card takes the color of its verdict.
 - **One typeface,** National Park, drawn from the lettering on park signs. It is served with the app under the Open Font License.
+
+The first version used black rules, square corners and a ruled title block everywhere.
+The owner found that it read like a scanned form, so that look now stays on the map.
 
 Navigation is one line in the header: Sites, then the name of the open site with its menu.
 Results start with the answer, such as "Fits 2 lots", and the score comes after it.

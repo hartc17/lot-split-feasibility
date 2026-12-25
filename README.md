@@ -196,6 +196,6 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 14 | Done | Parcel lookup by address or map click, for North Carolina |
 | 15 | Planned | [Zoning lookup](docs/superpowers/plans/2026-12-24-phase15-zoning-data.md): find a parcel's district and fill in its rules, starting with Raleigh |
 | 16 | Done | Sites page: every parcel, its progress and its result in one table |
-| 17 | Done | Redesign in the style of a recorded plat ([decision 10](docs/decisions/0010-draw-the-app-like-a-plat.md)) |
+| 17 | Done | Redesign, with the map drawn like a recorded plat ([decision 10](docs/decisions/0010-draw-the-map-like-a-plat.md)) |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

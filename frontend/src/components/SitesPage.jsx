@@ -93,7 +93,7 @@ function SiteRow({ site, isSelected, onSelect, onOpen, onOpenMenu }) {
           variant="body2"
           underline="hover"
           onClick={(e) => { stop(e); onOpen(); }}
-          sx={{ fontSize: 15, fontWeight: 650, textAlign: 'left', overflowWrap: 'anywhere' }}
+          sx={{ color: 'text.primary', fontSize: 15, fontWeight: 650, textAlign: 'left', overflowWrap: 'anywhere' }}
         >
           {site.label}
         </Link>
@@ -163,7 +163,7 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
         {error && <Alert severity="error" onClose={onCloseError} sx={{ mb: 2 }}>{error}</Alert>}
 
         {sites.length === 0 ? (
-          <Box sx={{ border: '1px solid', borderColor: 'text.primary', bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
+          <Box sx={{ borderRadius: 1.4, bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
             <Typography variant="h2">No sites yet</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
               Every parcel you add is listed here, with its progress and result.
@@ -171,21 +171,21 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
             <Button variant="contained" startIcon={<AddIcon />} onClick={onAdd}>New site</Button>
           </Box>
         ) : (
-          <Box sx={{ border: '1px solid', borderColor: 'text.primary', bgcolor: 'background.paper' }}>
-            <Tabs
-              value={status}
-              onChange={(_, value) => onViewChange({ ...view, status: value })}
-              variant="scrollable"
-              scrollButtons={false}
-              aria-label="Filter by status"
-            >
-              <Tab value={ALL} label={`All (${found.length})`} />
-              {Object.entries(SITE_STATUS_CONFIG).map(([key, { label }]) => (
-                <Tab key={key} value={key} label={`${label} (${found.filter((s) => siteStatus(s) === key).length})`} />
-              ))}
-            </Tabs>
-
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, px: 1.5, py: 1.25 }}>
+          <Box sx={{ borderRadius: 1.4, bgcolor: 'background.paper', overflow: 'hidden' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, p: 2 }}>
+              <Tabs
+                value={status}
+                onChange={(_, value) => onViewChange({ ...view, status: value })}
+                variant="scrollable"
+                scrollButtons={false}
+                aria-label="Filter by status"
+                sx={{ width: { xs: '100%', sm: 'fit-content' }, '& .MuiTab-root': { px: { xs: 1.25, sm: 2 }, flexGrow: 1 } }}
+              >
+                <Tab value={ALL} label={`All (${found.length})`} />
+                {Object.entries(SITE_STATUS_CONFIG).map(([key, { label }]) => (
+                  <Tab key={key} value={key} label={`${label} (${found.filter((s) => siteStatus(s) === key).length})`} />
+                ))}
+              </Tabs>
               <TextField
                 value={query}
                 onChange={(e) => onViewChange({ ...view, query: e.target.value })}

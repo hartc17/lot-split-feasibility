@@ -17,7 +17,7 @@ function PlatFigure() {
     { x: 168, width: 136, fill: second, label: '78 ft' },
   ];
   return (
-    <Box component="svg" viewBox="0 0 344 156" role="img" aria-label="A parcel split into two lots" sx={{ display: 'block', width: '100%', mb: 2.5 }}>
+    <Box component="svg" viewBox="0 0 344 156" role="img" aria-label="A parcel split into two lots" sx={{ display: 'block', width: '100%', mb: 3, p: 2, borderRadius: 1.4, bgcolor: 'background.default' }}>
       {lots.map(({ x, width, fill, label }, i) => (
         <g key={label} fill={COLORS.ink} textAnchor="middle" fontWeight="650">
           <rect x={x} y="8" width={width} height="108" fill={fill} fillOpacity="0.4" stroke={COLORS.ink} strokeWidth="2.5" />
@@ -73,7 +73,7 @@ export default function WelcomePanel({ onLoadSample, ...addParcelProps }) {
               sx={{
                 width: 24, height: 24, flexShrink: 0, borderRadius: '50%',
                 display: 'grid', placeItems: 'center',
-                border: '1.5px solid', borderColor: 'text.primary',
+                bgcolor: 'background.default',
                 fontSize: 13, fontWeight: 650,
               }}
             >
