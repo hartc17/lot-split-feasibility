@@ -13,7 +13,7 @@ import ZoningPanel from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import ShareBar from './components/ShareBar';
-import { CollapsibleSection, Step, TitleBlock } from './components/shared';
+import { CollapsibleSection, Facts, Step } from './components/shared';
 import { useParcels } from './hooks/useParcels';
 import {
   BASE_MAPS, CLICK, NEXT_PARCEL_HASH, SATELLITE, SITES_HASH, SOURCE_LABELS, formatAcres, formatFeet, formatSqft,
@@ -510,12 +510,13 @@ export default function App() {
       )}
     >
       {parcelLoaded && (
-        <TitleBlock
-          cells={[
-            { label: 'Area', value: formatSqft(activeParcel.areaSqft), grow: 1.25 },
-            { label: 'Acres', value: formatAcres(activeParcel.areaSqft), grow: 0.7 },
-            { label: 'Zoning', value: activeParcel.zoningForm.district_code.trim() || '-', grow: 0.8 },
-            { label: 'Outline', value: activeParcel.credit ?? SOURCE_LABELS[activeParcel.source], grow: 1.15 },
+        <Facts
+          sx={{ px: 2.5, pt: 2, pb: 1.75 }}
+          items={[
+            { label: 'Area', value: formatSqft(activeParcel.areaSqft) },
+            { label: 'Acres', value: formatAcres(activeParcel.areaSqft) },
+            { label: 'Zoning', value: activeParcel.zoningForm.district_code.trim() || 'Not set' },
+            { label: 'Outline', value: activeParcel.credit ?? SOURCE_LABELS[activeParcel.source] },
           ]}
         />
       )}
@@ -525,7 +526,7 @@ export default function App() {
           value={showResults ? 'results' : 'setup'}
           onChange={(_, value) => setTab(value)}
           variant="fullWidth"
-          sx={{ flexShrink: 0 }}
+          sx={{ flexShrink: 0, mx: 2.5, mb: 1 }}
         >
           <Tab value="setup" label="Parcel and rules" />
           <Tab value="results" label="Results" disabled={!results} />
@@ -574,7 +575,7 @@ export default function App() {
               number={1}
               title="Outline"
               isDone
-              action={<Button onClick={handleEditShape} sx={{ my: -0.5, mr: -0.625, ml: 'auto' }}>{editMode ? 'Stop editing' : 'Edit shape'}</Button>}
+              action={<Button onClick={handleEditShape} sx={{ my: -0.5, mr: -1, ml: 'auto' }}>{editMode ? 'Stop editing' : 'Edit shape'}</Button>}
             />
             <Step number={2} title="Road side" isDone={canSubmit} summary={`${formatFeet(roadFt)} on the road`}>
               <EdgePanel

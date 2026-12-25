@@ -20,7 +20,7 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 | Export | What it maps |
 |---|---|
 | `COLORS`, `FONT` | Colors and lettering for the theme and the map canvas |
-| `VERDICT_CONFIG` | `recommendation` string → `{label, color}` |
+| `VERDICT_CONFIG` | `recommendation` string → `{label, color, bg}` |
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
 | `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
@@ -44,7 +44,7 @@ Reusable components that encode the repeated visual patterns across all sidebar 
 |---|---|---|
 | `Section` | Titled sidebar section, always open | `title`, `action` |
 | `Step` | Numbered setup section with a check when done | `number`, `title`, `isDone`, `summary`, `action` |
-| `TitleBlock` | Ruled row of facts | `cells`: `{label, value, color, grow}` |
+| `Facts` | Row of labelled values | `items`: `{label, value}` |
 | `PointMark` | Open or filled circle for in progress and done | `isDone` |
 | `LotNumber` | Circled lot number in the lot's color | `index` |
 | `SectionLabel` | Small heading inside a section | `sx` for spacing overrides |
@@ -89,12 +89,12 @@ if (myRef.current === null) {
 
 ## MUI theme (`src/theme.js`)
 
-The look is a recorded plat: ink lines, square corners, no shadows, and pink only for the user's own marks ([decision 10](../../docs/decisions/0010-draw-the-app-like-a-plat.md)).
+The map is drawn like a recorded plat, and the interface around it is soft: rounded surfaces, tone and space instead of black rules, green for actions, and pink only for the user's own marks ([decision 10](../../docs/decisions/0010-draw-the-map-like-a-plat.md)).
 
 The theme is the right place for font sizes, spacing, and component defaults that apply globally - not inline `sx` props on individual instances. Current overrides:
 
 - Text sizes: `h1` for the page heading or the answer, `h2` for section titles, `h3` for sub-headings, `body2` and `caption` for everything else
-- Colors: use `text.primary` for ruled lines, `divider` for hairlines, `text.secondary`, and `secondary.main` for pink, instead of hex values
+- Colors: use `background.default` for tonal fills, `divider` for hairlines, `primary.main` for actions, `text.secondary`, and `secondary.main` for pink, instead of hex values
 - `MuiButton`, `MuiTextField`, `MuiAlert`, `MuiTab` and `MuiTableCell`: size, weight and spacing
 
 **Rule**: if you are adding the same `sx` prop to every instance of a MUI component, move it to the theme's `styleOverrides` instead.

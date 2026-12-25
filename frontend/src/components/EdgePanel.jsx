@@ -21,7 +21,7 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge, on
         pieces, pick the first and last.
       </Typography>
 
-      <List dense disablePadding sx={{ maxHeight: 176, overflowY: 'auto', borderTop: '1px solid', borderColor: 'divider' }}>
+      <List dense disablePadding sx={{ maxHeight: 190, overflowY: 'auto', mx: -1 }}>
         {visible.map((edge) => {
           const selected = isSelected(edge);
           return (
@@ -36,8 +36,8 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge, on
                 justifyContent: 'space-between',
                 py: 0.5,
                 px: 1,
-                borderBottom: '1px solid',
-                borderColor: 'divider',
+                mb: 0.25,
+                borderRadius: 0.8,
                 '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'secondary.main', color: 'secondary.contrastText' },
               }}
             >

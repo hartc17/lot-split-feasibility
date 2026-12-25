@@ -20,7 +20,7 @@ export default function Header({ trail, showNew = true }) {
       component="header"
       sx={{
         display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0,
-        height: 60, px: 2, bgcolor: 'background.paper', borderBottom: '1px solid', borderColor: 'text.primary',
+        height: 60, px: 2,
       }}
     >
       <Box component="a" href={`/${SITES_HASH}`} sx={{ ...HOME_SX, '&:hover .home-label': { textDecoration: 'underline', textUnderlineOffset: 4 } }}>

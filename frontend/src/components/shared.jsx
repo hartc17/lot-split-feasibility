@@ -4,7 +4,7 @@
  * Components:
  *   Section            - titled panel section, always open
  *   Step               - numbered section that shows when it is done
- *   TitleBlock         - ruled row of facts, like the title block of a plat
+ *   Facts              - row of labelled values
  *   PointMark          - open or filled circle, for in progress and done
  *   LotNumber          - circled lot number in the lot's color
  *   CollapsibleSection - titled panel section with expand/collapse toggle
@@ -50,13 +50,13 @@ export function Section({ title, action, children }) {
 /** A numbered part of the setup. `summary` is what the user chose, once `isDone`. */
 export function Step({ number, title, isDone, summary, action, children }) {
   return (
-    <Box component="section" sx={{ ...SECTION_SX, px: 2.5, py: 2, display: 'grid', gridTemplateColumns: '26px 1fr', columnGap: 1.5 }}>
+    <Box component="section" sx={{ px: 2.5, py: 1.75, display: 'grid', gridTemplateColumns: '26px 1fr', columnGap: 1.5 }}>
       <Box
         aria-hidden
         sx={{
           width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center',
-          border: '1.5px solid', borderColor: 'text.primary', fontSize: 14, fontWeight: 650,
-          ...(isDone && { bgcolor: 'text.primary', color: 'background.paper' }),
+          bgcolor: 'background.default', fontSize: 14, fontWeight: 650,
+          ...(isDone && { bgcolor: 'primary.main', color: 'primary.contrastText' }),
         }}
       >
         {isDone ? <CheckIcon sx={{ fontSize: 16 }} /> : number}
@@ -73,20 +73,14 @@ export function Step({ number, title, isDone, summary, action, children }) {
   );
 }
 
-/** `cells` are `{label, value, color, grow}`. */
-export function TitleBlock({ cells, sx }) {
+/** `items` are `{label, value}`. */
+export function Facts({ items, sx }) {
   return (
-    <Box
-      component="dl"
-      sx={{ display: 'flex', m: 0, flexShrink: 0, borderBottom: '1px solid', borderColor: 'text.primary', ...sx }}
-    >
-      {cells.map(({ label, value, color, grow = 1 }) => (
-        <Box
-          key={label}
-          sx={{ flex: `${grow} 1 0`, minWidth: 0, px: 1.5, py: 1, '&:first-of-type': { pl: 2.5 }, '&:not(:first-of-type)': { borderLeft: '1px solid', borderColor: 'text.primary' } }}
-        >
+    <Box component="dl" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, m: 0, flexShrink: 0, ...sx }}>
+      {items.map(({ label, value }) => (
+        <Box key={label} sx={{ minWidth: 0 }}>
           <Typography component="dt" noWrap color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.3 }}>{label}</Typography>
-          <Typography component="dd" noWrap title={String(value)} sx={{ m: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35, color }}>{value}</Typography>
+          <Typography component="dd" noWrap title={String(value)} sx={{ m: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35 }}>{value}</Typography>
         </Box>
       ))}
     </Box>
@@ -101,7 +95,7 @@ export function PointMark({ isDone }) {
       aria-hidden
       sx={{
         display: 'inline-block', width: 10, height: 10, mr: 0.875, borderRadius: '50%', verticalAlign: '-0.5px',
-        border: '2px solid', borderColor: 'text.primary', bgcolor: isDone ? 'text.primary' : 'transparent',
+        border: '2px solid', borderColor: isDone ? 'primary.main' : 'text.secondary', bgcolor: isDone ? 'primary.main' : 'transparent',
       }}
     />
   );
@@ -212,7 +206,7 @@ export function StatusChip({ label, color = 'gray', sx }) {
     <Chip
       label={label}
       size="small"
-      sx={{ fontSize: 12, fontWeight: 600, height: 20, borderRadius: 0.5, '& .MuiChip-label': { px: 0.75 }, bgcolor: c.bg, color: c.color, ...sx }}
+      sx={{ fontSize: 12, fontWeight: 600, height: 22, borderRadius: 0.6, '& .MuiChip-label': { px: 0.75 }, bgcolor: c.bg, color: c.color, ...sx }}
     />
   );
 }

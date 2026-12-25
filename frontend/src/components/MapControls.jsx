@@ -20,7 +20,6 @@ function ToolButton({ icon, active = false, onClick, tooltip }) {
         onClick={onClick}
         sx={{
           width: 40, height: 40, borderRadius: 0, color: 'text.primary',
-          '& + &': { borderTop: '1px solid', borderColor: 'divider' },
           '&:hover': { bgcolor: 'background.default' },
           ...(active && { '&, &:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' } }),
         }}
@@ -150,8 +149,9 @@ export default function MapControls({
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.paper',
-        border: '1px solid',
-        borderColor: 'text.primary',
+        borderRadius: 1.2,
+        boxShadow: 3,
+        overflow: 'hidden',
       }}
     >
       {onFindPlace && (

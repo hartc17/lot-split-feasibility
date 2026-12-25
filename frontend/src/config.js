@@ -28,8 +28,9 @@ export const REPO_URL = 'https://github.com/hartc17/lot-split-feasibility';
 export const COLORS = {
   ink:      '#17231d',
   faded:    '#56625b',
-  hairline: '#cdd3cd',
-  film:     '#eceeea',
+  hairline: '#e1e5df',
+  film:     '#f0f2ed',
+  brand:    '#1f5a43',
   paper:    '#ffffff',
   mark:     '#c2185b', // Survey pink, for what the user marks: the road side, split lines, focus.
   fits:     '#1f7146',
@@ -44,18 +45,22 @@ export const VERDICT_CONFIG = {
   PURSUE: {
     label: 'Pursue',
     color: COLORS.fits,
+    bg: '#e4f1e8',
   },
   PURSUE_WITH_CAUTION: {
     label: 'Pursue with caution',
-    color: '#8a5a00',
+    color: '#7d5100',
+    bg: '#fbf0d5',
   },
   UNLIKELY: {
     label: 'Unlikely',
-    color: '#a8430f',
+    color: '#a03d0c',
+    bg: '#fcebe0',
   },
   NOT_FEASIBLE: {
     label: 'Not feasible',
     color: COLORS.fails,
+    bg: '#fbe9e7',
   },
 };
 

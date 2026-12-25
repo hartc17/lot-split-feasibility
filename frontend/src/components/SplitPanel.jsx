@@ -15,9 +15,9 @@ function SectionCard({ section, index }) {
     <Box
       sx={{
         mb: 1,
-        p: 1,
-        border: '1px solid',
-        borderColor: viable ? 'success.main' : 'error.main',
+        p: 1.5,
+        borderRadius: 1,
+        bgcolor: 'background.default',
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
