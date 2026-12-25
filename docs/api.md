@@ -30,6 +30,7 @@ Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across
 POST /v1/feasibility   Find and score splits
 POST /v1/split/compute Check a split line you drew
 POST /v1/buildings     Find existing buildings on a parcel
+POST /v1/geocode       Find a US address, roughly
 POST /v1/reports       Save a report to share
 GET  /v1/reports/{id}  Load a saved report
 GET  /health           Health check

@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.limits import RequestSizeLimit
 from app.api.routes.buildings import router as buildings_router
 from app.api.routes.feasibility import router as feasibility_router
+from app.api.routes.geocode import router as geocode_router
 from app.api.routes.parse import router as parse_router
 from app.api.routes.reports import router as reports_router
 from app.api.routes.split import router as split_router
@@ -24,6 +25,7 @@ app.include_router(parse_router, prefix="/v1/parse")
 app.include_router(feasibility_router, prefix="/v1/feasibility")
 app.include_router(split_router, prefix="/v1/split")
 app.include_router(buildings_router, prefix="/v1/buildings")
+app.include_router(geocode_router, prefix="/v1/geocode")
 app.include_router(reports_router, prefix="/v1/reports")
 
 

@@ -60,6 +60,12 @@ flowchart TB
         MSBF -->|"fails or finds nothing"| OVER
     end
 
+    subgraph AddressSearch["Address search"]
+        NOMINATIM["OSM Nominatim\n(called by the browser)"]
+        CENSUS["US Census geocoder\n(app/adapters/geocoder.py, approximate)"]
+        NOMINATIM -->|"house number not found"| CENSUS
+    end
+
     subgraph OptionalAPN["Optional: APN lookup path (app/adapters/)"]
         ARC["ArcGISParcelAdapter\nGeneric — any ArcGIS county"]
         NORM["normalizer.py\nGeoJSON → area_sqft, centroid"]

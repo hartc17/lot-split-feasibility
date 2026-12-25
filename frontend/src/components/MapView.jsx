@@ -318,7 +318,7 @@ export default function MapView({
         <MapBanner
           text={zoom < MIN_DRAW_ZOOM
             ? 'Zoom in until you can see the lot, or search for its address.'
-            : `${CLICK} each corner of the lot, then the first corner again to finish.`}
+            : `${place?.approximate ? 'The pin is approximate. ' : ''}${CLICK} each corner of the lot, then the first corner again to finish.`}
         >
           {hasCorners && <Button onClick={() => drawInteractionRef.current.removeLastPoint()}>Undo</Button>}
           <Button variant="outlined" onClick={onStopDrawing}>Cancel</Button>
