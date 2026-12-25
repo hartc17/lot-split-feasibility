@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 
-export default function ShareBar({ reportId, onShare, children }) {
+export default function ShareBar({ reportId, onShare }) {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError]   = useState(null);
@@ -48,7 +48,7 @@ export default function ShareBar({ reportId, onShare, children }) {
         <Button
           fullWidth
           size="large"
-          variant="outlined"
+          variant="contained"
           disabled={saving}
           startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <LinkIcon />}
           onClick={handleShare}
@@ -56,10 +56,9 @@ export default function ShareBar({ reportId, onShare, children }) {
           Create a link to share
         </Button>
       )}
-      <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75 }}>
+      <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75, textWrap: 'balance' }}>
         Anyone with the link can see the parcel, its name and these results.
       </Typography>
-      {children}
     </Box>
   );
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyPatch, matchesSearch, mostLots, nextDrawnLabel, nextStep, siteCenter, siteStatus, sortSites,
+  applyPatch, matchesSearch, mostLots, nextDrawnLabel, nextStep, siteCenter, siteStatus, sketch, sortSites,
 } from './sites.js';
 import { ZONING_DEFAULTS } from './zoningFields.js';
 
@@ -67,4 +67,16 @@ test('names sort by number, not digit by digit', () => {
 test('the center is inside the bounds of the parcel', () => {
   const polygon4326 = { coordinates: [[[-78, 35], [-76, 35], [-76, 36], [-78, 36], [-78, 35]]] };
   assert.deepEqual(siteCenter(site({ polygon4326 })), [-77, 35.5]);
+});
+
+test('the sketch keeps the true shape, with north up', () => {
+  // At 60 degrees north, a degree of longitude is half as long as one of latitude, so this is a square.
+  const ring = [[0, 59.5], [2, 59.5], [2, 60.5], [0, 60.5], [0, 59.5]];
+  const west = [[0, 59.5], [1, 59.5], [1, 60.5], [0, 60.5], [0, 59.5]];
+  const scenarios = [{ lots: [{ geometry: { coordinates: [west] } }] }];
+  const s = site({ polygon4326: { coordinates: [ring] }, results: { ...RESULTS, scenarios }, selectedScenario: 0 });
+  const { outline, lots } = sketch(s, 44, 2);
+  assert.equal(outline, 'M2 42L42 42L42 2L2 2L2 42Z');
+  assert.deepEqual(lots, ['M2 42L22 42L22 2L2 2L2 42Z']);
+  assert.deepEqual(sketch(site({ polygon4326: s.polygon4326 }), 44).lots, []);
 });

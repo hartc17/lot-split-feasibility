@@ -20,11 +20,13 @@ export function AddParcel({ onUploadFiles, onStartPick, onFindLot }) {
 /** Shown instead of the current parcel while the user adds the next one. */
 export function NextParcelPanel({ backLabel, onBack, ...addParcelProps }) {
   return (
-    <Box sx={{ px: 3, py: 2 }}>
-      <Button startIcon={<ArrowBackIcon />} onClick={onBack} sx={{ ml: -1, mb: 1.5 }}>
-        Back to {backLabel}
-      </Button>
-      <Typography variant="h1" sx={{ mb: 2.5 }}>Check another parcel</Typography>
+    <Box sx={{ px: 3, py: 3 }}>
+      {backLabel && (
+        <Button startIcon={<ArrowBackIcon />} onClick={onBack} sx={{ ml: -1, mb: 1.5, maxWidth: '100%' }}>
+          <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Back to {backLabel}</Box>
+        </Button>
+      )}
+      <Typography variant="h1" sx={{ mb: 2.5 }}>New site</Typography>
       <AddParcel {...addParcelProps} />
     </Box>
   );

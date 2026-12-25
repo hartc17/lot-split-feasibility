@@ -19,11 +19,12 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 
 | Export | What it maps |
 |---|---|
-| `VERDICT_CONFIG` | `recommendation` string → `{label, bg, border, color}` |
+| `COLORS`, `FONT` | Colors and lettering for the theme and the map canvas |
+| `VERDICT_CONFIG` | `recommendation` string → `{label, color}` |
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
 | `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
-| `SITE_STATUS_CONFIG` | `siteStatus(site)` → `{label, chipColor}` |
+| `SITE_STATUS_CONFIG` | `siteStatus(site)` → `{label, isDone}` |
 | `NEXT_STEP_LABELS` | `nextStep(site)` → what the user does next |
 | `scoreColor(n)` | 0-100 integer → traffic-light hex color |
 | `snakeToTitle(s)` | `SNAKE_CASE` / `snake_case` → `Title case` |
@@ -37,11 +38,15 @@ When you change the shape of a site, raise `VERSION` and convert older records i
 
 ## Shared layout primitives (`src/components/shared.jsx`)
 
-Five reusable components that encode the repeated visual patterns across all sidebar panels. If you find yourself repeating an `sx` pattern more than twice, it belongs here.
+Reusable components that encode the repeated visual patterns across all sidebar panels. If you find yourself repeating an `sx` pattern more than twice, it belongs here.
 
 | Component | Pattern it encodes | Key props |
 |---|---|---|
 | `Section` | Titled sidebar section, always open | `title`, `action` |
+| `Step` | Numbered setup section with a check when done | `number`, `title`, `isDone`, `summary`, `action` |
+| `TitleBlock` | Ruled row of facts | `cells`: `{label, value, color, grow}` |
+| `PointMark` | Open or filled circle for in progress and done | `isDone` |
+| `LotNumber` | Circled lot number in the lot's color | `index` |
 | `SectionLabel` | Small heading inside a section | `sx` for spacing overrides |
 | `StatRow` | Label / value pair in a horizontal layout | `label`, `value`, optional `children` (for trailing chips) |
 | `StatusChip` | Small categorical badge | `label`, `color` (`'green' \| 'yellow' \| 'red' \| 'gray'`) |
@@ -84,10 +89,12 @@ if (myRef.current === null) {
 
 ## MUI theme (`src/theme.js`)
 
+The look is a recorded plat: ink lines, square corners, no shadows, and pink only for the user's own marks ([decision 10](../../docs/decisions/0010-draw-the-app-like-a-plat.md)).
+
 The theme is the right place for font sizes, spacing, and component defaults that apply globally - not inline `sx` props on individual instances. Current overrides:
 
-- Text sizes: `h1` for the welcome heading, `h2` for section titles, `h3` for sub-headings, `body2` and `caption` for everything else
-- Colors: use `text.secondary`, `divider` and `primary.main` instead of hex values
+- Text sizes: `h1` for the page heading or the answer, `h2` for section titles, `h3` for sub-headings, `body2` and `caption` for everything else
+- Colors: use `text.primary` for ruled lines, `divider` for hairlines, `text.secondary`, and `secondary.main` for pink, instead of hex values
 - `MuiButton`, `MuiTextField`, `MuiAlert`, `MuiTab` and `MuiTableCell`: size, weight and spacing
 
 **Rule**: if you are adding the same `sx` prop to every instance of a MUI component, move it to the theme's `styleOverrides` instead.

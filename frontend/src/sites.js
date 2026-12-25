@@ -73,3 +73,18 @@ export function siteCenter(site) {
   };
   return [middle(0), middle(1)];
 }
+
+/** SVG paths for the parcel and the lots of its selected layout, fitted into a square. North is up. */
+export function sketch(site, size, margin = 2) {
+  const [lon, lat] = siteCenter(site);
+  // A degree of longitude is shorter than one of latitude.
+  const flatten = Math.cos((lat * Math.PI) / 180);
+  const project = ([x, y]) => [(x - lon) * flatten, lat - y];
+  const ring = site.polygon4326.coordinates[0].map(project);
+  const reach = Math.max(...ring.flat().map(Math.abs));
+  const scale = (size / 2 - margin) / reach;
+  const place = (v) => Number((size / 2 + v * scale).toFixed(1));
+  const path = (points) => `M${points.map(([x, y]) => `${place(x)} ${place(y)}`).join('L')}Z`;
+  const lots = site.results?.scenarios[site.selectedScenario]?.lots ?? [];
+  return { outline: path(ring), lots: lots.map((lot) => path(lot.geometry.coordinates[0].map(project))) };
+}

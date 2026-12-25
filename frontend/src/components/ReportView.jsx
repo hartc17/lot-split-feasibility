@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
+import { Alert, Box, CircularProgress, Typography } from '@mui/material';
 import Layout from './Layout';
 import MapView from './MapView';
 import ResultsPanel from './ResultsPanel';
@@ -99,9 +99,6 @@ export default function ReportView({ reportId }) {
             <Section title="Zoning rules used"><RulesUsed zoning={request.zoning} /></Section>
           </>
         )}
-      </Box>
-      <Box sx={{ flexShrink: 0, px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button fullWidth size="large" variant="contained" href="/#new">Check another parcel</Button>
       </Box>
     </Layout>
   );
