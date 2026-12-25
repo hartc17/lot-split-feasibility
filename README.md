@@ -16,6 +16,10 @@ The parcel below has the area for nine lots, but FEMA floodway covers 87% of it,
 
 ![A parcel where a FEMA floodway rules out every split](docs/images/floodway.png)
 
+Every parcel you check stays in one table, with what is left to do or how it came out.
+
+![A table of three sites, two completed with scores and one in progress](docs/images/sites.png)
+
 It is a first look, not legal advice or a survey.
 It does not estimate cost, value or profit.
 
@@ -28,6 +32,7 @@ It does not estimate cost, value or profit.
 - Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
 - Measures FEMA flood zones on each lot, using data stored in PostGIS
 - Checks a split line you draw yourself against the same rules
+- Keeps a table of your sites with their progress and results, saved in your browser, with CSV export ([decision 9](docs/decisions/0009-keep-sites-in-the-browser.md))
 - Saves a result as a link that keeps showing the original answer
 - Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
 
@@ -190,5 +195,6 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 13 | Done | [Live demo](https://lot-split-feasibility.fly.dev) on Fly.io and Neon |
 | 14 | Done | Parcel lookup by address or map click, for North Carolina |
 | 15 | Planned | [Zoning lookup](docs/superpowers/plans/2026-12-24-phase15-zoning-data.md): find a parcel's district and fill in its rules, starting with Raleigh |
+| 16 | Done | Sites page: every parcel, its progress and its result in one table |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

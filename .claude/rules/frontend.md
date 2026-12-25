@@ -23,10 +23,17 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
 | `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
+| `SITE_STATUS_CONFIG` | `siteStatus(site)` → `{label, chipColor}` |
+| `NEXT_STEP_LABELS` | `nextStep(site)` → what the user does next |
 | `scoreColor(n)` | 0-100 integer → traffic-light hex color |
 | `snakeToTitle(s)` | `SNAKE_CASE` / `snake_case` → `Title case` |
 
 **Rule**: never hardcode an API enum value's label or color inside a component - put it in `config.js` and reference it by key.
+
+## Saved sites (`src/siteStorage.js`)
+
+Sites live in the user's local storage for months.
+When you change the shape of a site, raise `VERSION` and convert older records in `read`. Never drop them.
 
 ## Shared layout primitives (`src/components/shared.jsx`)
 

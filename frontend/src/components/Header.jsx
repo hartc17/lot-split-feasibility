@@ -34,15 +34,17 @@ export default function Header() {
       >
         Screen a parcel against zoning rules, buildings and flood zones
       </Typography>
+      <Button href="/#sites" sx={{ ml: 'auto', flexShrink: 0 }}>Sites</Button>
       <Button
         href={REPO_URL}
         target="_blank"
         rel="noopener"
         color="inherit"
-        startIcon={<GitHubIcon />}
-        sx={{ ml: 'auto', flexShrink: 0 }}
+        aria-label="Source on GitHub"
+        sx={{ flexShrink: 0, minWidth: 0 }}
       >
-        Source
+        <GitHubIcon fontSize="small" />
+        <Box component="span" sx={{ ml: 1, display: { xs: 'none', sm: 'inline' } }}>Source</Box>
       </Button>
     </Box>
   );

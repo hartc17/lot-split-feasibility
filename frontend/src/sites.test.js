@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  applyPatch, matchesSearch, mostLots, nextDrawnLabel, nextStep, siteCenter, siteStatus, sortSites,
+} from './sites.js';
+import { ZONING_DEFAULTS } from './zoningFields.js';
+
+const RULES = {
+  ...ZONING_DEFAULTS, district_code: 'R-6',
+  min_lot_area_sqft: '6000', min_lot_width_ft: '50',
+  setback_front_ft: '10', setback_side_ft: '5', setback_rear_ft: '20',
+};
+const RESULTS = { score: { overall: 80 }, scenarios: [{ num_resulting_lots: 2 }, { num_resulting_lots: 3 }] };
+const site = (fields = {}) => ({
+  label: 'Site', notes: '', selectedEdgeIndices: [], zoningForm: ZONING_DEFAULTS, results: null, loading: false,
+  updatedAt: 1, ...fields,
+});
+
+test('walks through each step until the site is completed', () => {
+  assert.equal(nextStep(site()), 'ROAD_SIDE');
+  assert.equal(nextStep(site({ selectedEdgeIndices: [0] })), 'ZONING_RULES');
+  assert.equal(nextStep(site({ selectedEdgeIndices: [0], zoningForm: RULES })), 'RUN');
+  assert.equal(nextStep(site({ selectedEdgeIndices: [0], zoningForm: RULES, loading: true })), 'WAIT');
+  assert.equal(nextStep(site({ results: RESULTS })), null);
+  assert.equal(siteStatus(site()), 'IN_PROGRESS');
+  assert.equal(siteStatus(site({ results: RESULTS })), 'COMPLETED');
+});
+
+test('no layout that fits is 0 lots, and an unchecked site has no number', () => {
+  assert.equal(mostLots(site({ results: RESULTS })), 3);
+  assert.equal(mostLots(site({ results: { ...RESULTS, scenarios: [] } })), 0);
+  assert.equal(mostLots(site()), null);
+});
+
+test('only changes by the user move the update time', () => {
+  assert.equal(applyPatch(site(), { notes: 'Call the owner' }, 9).updatedAt, 9);
+  assert.equal(applyPatch(site(), { results: null }, 9).updatedAt, 1);
+  assert.equal(applyPatch(site(), { loading: true, footprints: [] }, 9).updatedAt, 1);
+});
+
+test('a removed drawing does not lead to two with the same name', () => {
+  assert.equal(nextDrawnLabel([]), 'Drawn parcel 1');
+  assert.equal(nextDrawnLabel([site({ label: 'Drawn parcel 2' }), site({ label: '12 Main St' })]), 'Drawn parcel 3');
+});
+
+test('search looks at the name, notes and district, in any order', () => {
+  const s = site({ label: '212 MAYWOOD AVE', notes: 'Corner lot', zoningForm: RULES });
+  assert.ok(matchesSearch(s, 'corner maywood'));
+  assert.ok(matchesSearch(s, 'r-6'));
+  assert.ok(matchesSearch(s, ''));
+  assert.ok(!matchesSearch(s, 'maywood drive'));
+});
+
+test('sites without a score come last in both directions', () => {
+  const low = site({ results: { ...RESULTS, score: { overall: 0 } } });
+  const high = site({ results: RESULTS });
+  const none = site();
+  assert.deepEqual(sortSites([none, high, low], 'score', 'asc'), [low, high, none]);
+  assert.deepEqual(sortSites([none, low, high], 'score', 'desc'), [high, low, none]);
+});
+
+test('names sort by number, not digit by digit', () => {
+  const [a, b] = [site({ label: '9 Oak St' }), site({ label: '10 Oak St' })];
+  assert.deepEqual(sortSites([b, a], 'label', 'asc'), [a, b]);
+});
+
+test('the center is inside the bounds of the parcel', () => {
+  const polygon4326 = { coordinates: [[[-78, 35], [-76, 35], [-76, 36], [-78, 36], [-78, 35]]] };
+  assert.deepEqual(siteCenter(site({ polygon4326 })), [-77, 35.5]);
+});

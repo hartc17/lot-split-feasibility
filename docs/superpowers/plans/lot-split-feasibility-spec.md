@@ -709,6 +709,12 @@ Look up a parcel's zoning district in public layers, and fill in that district's
 It starts with Raleigh.
 See the [phase plan](2026-12-24-phase15-zoning-data.md).
 
+**Phase 16 - Sites page (✅ complete).**
+A table lists every parcel the user has added, as in progress with its next step or completed with its result.
+It can be searched, filtered, sorted and exported as CSV, and each site can have a name and notes.
+It replaces the parcel list in the side panel.
+Sites are saved in the browser, as [decision 9](../../decisions/0009-keep-sites-in-the-browser.md) explains.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

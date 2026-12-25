@@ -1,49 +1,69 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { applyPatch } from '../sites';
+import { loadSites, readChange, saveSites } from '../siteStorage';
 
-// Rename this when the shape of a parcel changes, so old saved work is dropped instead of misread.
-const STORAGE_KEY = 'parcels-1';
+const ACTIVE_KEY = 'active-site'; // Each tab has its own open site.
 
-function loadSaved() {
+// Reading storage throws when the browser blocks it. The app works without it.
+function fromStorage(read, fallback) {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-    // Requests that were running when the page closed never finish.
-    return saved && {
-      ...saved,
-      parcels: saved.parcels.map((p) => ({ ...p, loading: false, splitSectionsLoading: false })),
-    };
+    return read();
   } catch {
-    return null;
-  }
-}
-
-function save(work) {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(work));
-  } catch {
-    // Storage can be full or blocked. The app works without it.
+    return fallback;
   }
 }
 
 /**
- * Manages the collection of parcels in the workspace.
+ * Manages the user's sites, which are saved in this browser and shared by its tabs.
  *
- * Each parcel carries its own polygon, edges, edge selection, zoning form
- * values, and feasibility results. One parcel is "active" at a time; the
- * sidebar operates on the active parcel. The work survives a refresh of the
- * same browser tab.
+ * Each site carries its own polygon, edges, edge selection, zoning form values, and
+ * feasibility results. One is "active" at a time; the side panel works on that one.
+ *
+ * `revision` goes up when another tab changes the active site. Components that keep
+ * their own copy of its values use it as a key, to start again from the new ones.
  *
  * @param {object} defaultZoningForm  Initial zoning form values for new parcels.
  *   Pass ZONING_DEFAULTS from ZoningPanel so new parcels start with sensible values.
  */
 export function useParcels(defaultZoningForm) {
-  const [saved] = useState(loadSaved);
-  const [parcels, setParcels] = useState(saved?.parcels ?? []);
-  const [activeParcelId, setActiveParcelId] = useState(saved?.activeParcelId ?? null);
+  const [parcels, setParcels] = useState(() => fromStorage(() => loadSites(localStorage), []));
+  const [activeParcelId, setActiveParcelId] = useState(
+    () => fromStorage(() => sessionStorage.getItem(ACTIVE_KEY), null),
+  );
+  const [isSaved, setIsSaved]   = useState(true);
+  const [revision, setRevision] = useState(0);
+  const savedRef = useRef(null);
+  if (savedRef.current === null) savedRef.current = new Map(parcels.map((p) => [p.id, p]));
 
-  useEffect(() => save({ parcels, activeParcelId }), [parcels, activeParcelId]);
+  useEffect(() => {
+    setIsSaved(fromStorage(() => saveSites(localStorage, savedRef.current, parcels), false));
+  }, [parcels]);
+
+  useEffect(() => {
+    fromStorage(() => sessionStorage.setItem(ACTIVE_KEY, activeParcelId ?? ''));
+  }, [activeParcelId]);
+
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.storageArea !== localStorage) return;
+      const change = readChange(event);
+      if (!change) return;
+      const { id, site } = change;
+      if (site) savedRef.current.set(id, site);
+      else savedRef.current.delete(id);
+      setParcels((prev) => {
+        if (!site) return prev.filter((p) => p.id !== id);
+        return prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? site : p)) : [...prev, site];
+      });
+      if (id === activeParcelId) setRevision((n) => n + 1);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [activeParcelId]);
 
   const add = useCallback((source, label, parsed, initial = {}) => {
     const id = crypto.randomUUID();
+    const now = Date.now();
     setParcels((prev) => [
       ...prev,
       {
@@ -51,6 +71,9 @@ export function useParcels(defaultZoningForm) {
         source,   // 'upload' | 'draw' | 'sample' | 'lookup'
         credit: parsed.source ?? null,   // the public parcel layer it came from
         label,
+        notes: '',
+        createdAt: now,
+        updatedAt: now,
         polygon4326: parsed.polygon,
         edges: parsed.edges,
         areaSqft: parsed.area_sqft,
@@ -74,26 +97,22 @@ export function useParcels(defaultZoningForm) {
   }, [defaultZoningForm]);
 
   const update = useCallback((id, patch) => {
-    setParcels((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    const now = Date.now();
+    setParcels((prev) => prev.map((p) => (p.id === id ? applyPatch(p, patch, now) : p)));
   }, []);
 
-  const remove = useCallback((id) => {
-    setParcels((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      setActiveParcelId((current) => {
-        if (current !== id) return current;
-        return next.length > 0 ? next[next.length - 1].id : null;
-      });
-      return next;
-    });
+  const remove = useCallback((ids) => {
+    setParcels((prev) => prev.filter((p) => !ids.includes(p.id)));
   }, []);
 
-  const clearAll = useCallback(() => {
-    setParcels([]);
-    setActiveParcelId(null);
+  /** Puts removed sites back. */
+  const restore = useCallback((sites) => {
+    setParcels((prev) => [...prev, ...sites.map((s) => ({ ...s, loading: false, splitSectionsLoading: false }))]);
   }, []);
 
   const activeParcel = parcels.find((p) => p.id === activeParcelId) ?? null;
 
-  return { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId };
+  return {
+    parcels, activeParcelId, activeParcel, isSaved, revision, add, update, remove, restore, setActiveParcelId,
+  };
 }

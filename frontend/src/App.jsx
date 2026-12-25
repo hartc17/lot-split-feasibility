@@ -1,11 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from '@mui/material';
 import MapView from './components/MapView';
-import Layout from './components/Layout';
+import Layout, { Page } from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
 import AddIcon from '@mui/icons-material/Add';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { NextParcelPanel } from './components/AddParcel';
-import ParcelListPanel from './components/ParcelListPanel';
+import ParcelPanel from './components/ParcelPanel';
+import SitesPage from './components/SitesPage';
+import SiteDetailsDialog from './components/SiteDetailsDialog';
 import EdgePanel from './components/EdgePanel';
 import ZoningPanel from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
@@ -16,19 +19,27 @@ import { useParcels } from './hooks/useParcels';
 import { BASE_MAPS, CLICK, SATELLITE } from './config';
 import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
+import { DEFAULT_VIEW, nextDrawnLabel } from './sites';
 import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields';
 import {
   parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookupParcel,
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
-const NEXT_PARCEL_HASH = '#new'; // In the address, so the browser's back button leaves it.
+// These are in the address, so the browser's back button works between them.
+const NEXT_PARCEL_HASH = '#new';
+const SITES_HASH = '#sites';
+const UNDO_MS = 8000;
+const NOT_SAVED = 'This browser could not save your latest changes, so closing the page will lose them. '
+  + 'Its storage may be full or blocked. Removing sites frees space.';
 const NO_LOTS = [];
 const NO_FLOOD_ZONES = [];
 
 export default function App() {
-  const { parcels, activeParcelId, activeParcel, add: addParcel, update, remove, clearAll, setActiveParcelId } =
-    useParcels(ZONING_DEFAULTS);
+  const {
+    parcels, activeParcelId, activeParcel, isSaved, revision,
+    add: addParcel, update, remove, restore, setActiveParcelId,
+  } = useParcels(ZONING_DEFAULTS);
 
   const [pickMode, setPickMode]   = useState(false);
   const [pickStatus, setPickStatus] = useState(null);
@@ -38,16 +49,21 @@ export default function App() {
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const [tab, setTab]             = useState('setup');
-  const [isAddingNext, setIsAddingNext] = useState(window.location.hash === NEXT_PARCEL_HASH);
+  const [hash, setHash]           = useState(window.location.hash);
+  const [sitesView, setSitesView] = useState(DEFAULT_VIEW);
+  const [detailsId, setDetailsId] = useState(null);
+  const [removed, setRemoved]     = useState(null);
   const [place, setPlace]         = useState(null);
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or tracing on the photo
-  const drawCountRef    = useRef(parcels.filter((p) => p.source === 'draw').length);
   const latestLookupRef = useRef({});
+  const openIdRef       = useRef(activeParcelId);
   const zoningPanelRef  = useRef(null);
   const zoningRef       = useRef(null);
   const errorRef        = useRef(null);
+
+  useEffect(() => { openIdRef.current = activeParcelId; }, [activeParcelId]);
 
   useEffect(() => {
     errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -71,7 +87,7 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       stopDrawing();
-      setIsAddingNext(window.location.hash === NEXT_PARCEL_HASH);
+      setHash(window.location.hash);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -79,16 +95,17 @@ export default function App() {
 
   const startNextParcel = () => { window.location.hash = NEXT_PARCEL_HASH; };
 
-  const finishNextParcel = useCallback(() => {
-    window.history.replaceState(null, '', '/');
-    setIsAddingNext(false);
+  const showParcel = useCallback(() => {
+    if (window.location.hash === NEXT_PARCEL_HASH) window.history.replaceState(null, '', '/');
+    else if (window.location.hash) window.history.pushState(null, '', '/');
+    setHash('');
   }, []);
 
   const add = useCallback((...parcel) => {
-    finishNextParcel();
+    showParcel();
     setTab('setup');
     return addParcel(...parcel);
-  }, [addParcel, finishNextParcel]);
+  }, [addParcel, showParcel]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -116,15 +133,18 @@ export default function App() {
 
   const handleUploadFiles = useCallback(async (files) => {
     setApiError(null);
-    await Promise.all(Array.from(files).map(async (file) => {
+    const added = await Promise.all(Array.from(files).map(async (file) => {
       try {
         const data = await parseFile(file);
-        const id = add('upload', file.name, data);
+        const id = add('upload', file.name.replace(/\.[^.]+$/, ''), data);
         _fetchAndStoreBuildings(id, data.polygon);
+        return true;
       } catch (err) {
         setApiError(`${file.name}: ${err.message}`);
+        return false;
       }
     }));
+    if (added.filter(Boolean).length > 1) window.location.hash = SITES_HASH;
   }, [add, _fetchAndStoreBuildings]);
 
   const handleDrawComplete = async (geojson) => {
@@ -132,8 +152,7 @@ export default function App() {
     setApiError(null);
     try {
       const data = await parseGeojson(geojson);
-      drawCountRef.current += 1;
-      const id = add('draw', `Drawn parcel ${drawCountRef.current}`, data);
+      const id = add('draw', nextDrawnLabel(parcels), data);
       _fetchAndStoreBuildings(id, data.polygon);
     } catch (err) {
       setApiError(err.message);
@@ -187,7 +206,7 @@ export default function App() {
       });
       const data = await runFeasibility(request);
       update(activeParcelId, { results: data, request, reportId: null, selectedScenario: 0, loading: false });
-      setTab('results');
+      if (openIdRef.current === activeParcelId) setTab('results');
     } catch (err) {
       update(activeParcelId, { loading: false });
       setApiError(err.message);
@@ -223,22 +242,36 @@ export default function App() {
     }
   };
 
-  const handleActivateParcel = useCallback((id) => {
-    finishNextParcel();
-    if (id === activeParcelId) return;
-    setActiveParcelId(id);
+  const openSite = useCallback((site) => {
+    showParcel();
+    setApiError(null);
+    setActiveParcelId(site.id);
+    setTab(site.results ? 'results' : 'setup');
     stopDrawing();
-  }, [activeParcelId, setActiveParcelId, stopDrawing, finishNextParcel]);
+  }, [setActiveParcelId, stopDrawing, showParcel]);
 
-  const handleEditParcel = useCallback((id) => {
+  const handleActivateParcel = (id) => {
+    if (id === activeParcelId) showParcel();
+    else openSite(parcels.find((p) => p.id === id));
+  };
+
+  const handleEditShape = () => {
     setSplitMode(false);
-    if (id !== activeParcelId) {
-      setActiveParcelId(id);
-      setEditMode(true);
-    } else {
-      setEditMode((prev) => !prev);
-    }
-  }, [activeParcelId, setActiveParcelId]);
+    setEditMode((prev) => !prev);
+  };
+
+  const handleRemove = (sites) => {
+    stopDrawing();
+    remove(sites.map((s) => s.id));
+    setRemoved(sites);
+    window.location.hash = SITES_HASH;
+  };
+
+  const handleUndoRemove = () => {
+    restore(removed);
+    removed.filter((s) => s.footprintsLoading).forEach((s) => _fetchAndStoreBuildings(s.id, s.polygon4326));
+    setRemoved(null);
+  };
 
   const {
     polygon4326, edges, selectedEdgeIndices, zoningForm, splitLines, results, request, footprints, footprintsLoading, footprintsDataGap,
@@ -366,13 +399,8 @@ export default function App() {
     }
   };
 
-  const handleClearAll = useCallback(() => {
-    clearAll();
-    stopDrawing();
-    setApiError(null);
-    drawCountRef.current = 0;
-  }, [clearAll, stopDrawing]);
-
+  const showSites            = hash === SITES_HASH || (hash === '' && parcels.length > 0 && !activeParcel);
+  const isAddingNext         = hash === NEXT_PARCEL_HASH;
   const parcelLoaded         = !!activeParcel && !isAddingNext;
   const canSubmit            = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
 
@@ -385,8 +413,49 @@ export default function App() {
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
   const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
 
+  const detailsSite          = parcels.find((p) => p.id === detailsId);
+  const overlays = (
+    <>
+      {detailsSite && (
+        <SiteDetailsDialog
+          site={detailsSite}
+          onSave={(details) => { update(detailsId, details); setDetailsId(null); }}
+          onClose={() => setDetailsId(null)}
+        />
+      )}
+      <Snackbar
+        key={removed?.[0].id}
+        open={removed !== null}
+        autoHideDuration={UNDO_MS}
+        onClose={(_, reason) => { if (reason !== 'clickaway') setRemoved(null); }}
+        message={removed?.length === 1 ? `Removed ${removed[0].label}` : `Removed ${removed?.length} sites`}
+        action={<Button color="inherit" onClick={handleUndoRemove}>Undo</Button>}
+      />
+    </>
+  );
+
+  if (showSites) {
+    return (
+      <Page onDropFiles={handleUploadFiles}>
+        <SitesPage
+          sites={parcels}
+          view={sitesView}
+          onViewChange={setSitesView}
+          error={apiError ?? (isSaved ? null : NOT_SAVED)}
+          onCloseError={apiError ? () => setApiError(null) : undefined}
+          onOpen={openSite}
+          onAdd={startNextParcel}
+          onEditDetails={(site) => setDetailsId(site.id)}
+          onRemove={handleRemove}
+        />
+        {overlays}
+      </Page>
+    );
+  }
+
   return (
     <Layout
+      key={revision}
       hidePanel={pickMode || drawMode}
       onDropFiles={handleUploadFiles}
       map={(
@@ -425,6 +494,13 @@ export default function App() {
       )}
     >
       {parcelLoaded && (
+        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 1 }}>
+          <Button href={`/${SITES_HASH}`} startIcon={<ArrowBackIcon />} sx={{ flexShrink: 0 }}>Sites</Button>
+          <Typography variant="h2" component="h1" noWrap title={activeParcel.label}>{activeParcel.label}</Typography>
+        </Box>
+      )}
+
+      {parcelLoaded && (
         <Tabs
           value={showResults ? 'results' : 'setup'}
           onChange={(_, value) => setTab(value)}
@@ -443,6 +519,8 @@ export default function App() {
           </Box>
         )}
 
+        {!isSaved && <Alert severity="warning" sx={{ mx: 2.5, mt: 2 }}>{NOT_SAVED}</Alert>}
+
         {parcels.length === 0 && (
           <WelcomePanel
             onLoadSample={handleLoadSample}
@@ -452,10 +530,10 @@ export default function App() {
           />
         )}
 
-        {activeParcel && isAddingNext && (
+        {parcels.length > 0 && isAddingNext && (
           <NextParcelPanel
-            currentLabel={activeParcel.label}
-            onBack={finishNextParcel}
+            backLabel={activeParcel?.label ?? 'sites'}
+            onBack={showParcel}
             onUploadFiles={handleUploadFiles}
             onStartPick={handleStartPick}
             onFindLot={handleFindLot}
@@ -463,19 +541,15 @@ export default function App() {
         )}
 
         {parcelLoaded && !showResults && (
-          <Section
-            title={parcels.length === 1 ? 'Parcel' : 'Parcels'}
-            action={<Button color="inherit" onClick={handleClearAll}>Clear all</Button>}
-          >
-            <ParcelListPanel
-              parcels={parcels}
-              activeParcelId={activeParcelId}
+          <Section title="Parcel">
+            <ParcelPanel
+              parcel={activeParcel}
               editMode={editMode}
-              onActivate={handleActivateParcel}
-              onEditParcel={handleEditParcel}
-              onRemove={(id) => { remove(id); stopDrawing(); }}
+              onEditShape={handleEditShape}
+              onEditDetails={() => setDetailsId(activeParcelId)}
+              onRemove={() => handleRemove([activeParcel])}
             />
-            <Button fullWidth variant="outlined" startIcon={<AddIcon />} onClick={startNextParcel}>
+            <Button fullWidth variant="outlined" startIcon={<AddIcon />} onClick={startNextParcel} sx={{ mt: 1 }}>
               Check another parcel
             </Button>
           </Section>
@@ -560,6 +634,7 @@ export default function App() {
           </Button>
         </ShareBar>
       )}
+      {overlays}
     </Layout>
   );
 }

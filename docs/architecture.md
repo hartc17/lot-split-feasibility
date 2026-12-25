@@ -125,6 +125,12 @@ sequenceDiagram
     Frontend->>User: Draw the selected scenario's lots and buildable areas on the map
 ```
 
+## Where a user's work is kept
+
+The browser keeps the user's sites in local storage, one record each (`frontend/src/siteStorage.js`), and shares them between tabs.
+The server only stores a site when the user creates a report link.
+[Decision 9](decisions/0009-keep-sites-in-the-browser.md) explains why.
+
 ## Engine Data Flow
 
 ```mermaid
