@@ -48,7 +48,8 @@ export function useParcels(defaultZoningForm) {
       ...prev,
       {
         id,
-        source,   // 'upload' | 'draw' | 'sample'
+        source,   // 'upload' | 'draw' | 'sample' | 'lookup'
+        credit: parsed.source ?? null,   // the public parcel layer it came from
         label,
         polygon4326: parsed.polygon,
         edges: parsed.edges,

@@ -30,11 +30,29 @@ Uploads are limited to 2 MB, and a parcel to 1,000 points and about 10 km across
 POST /v1/feasibility   Find and score splits
 POST /v1/split/compute Check a split line you drew
 POST /v1/buildings     Find existing buildings on a parcel
+POST /v1/parcels/lookup Load the parcel at a point
 POST /v1/geocode       Find a US address, roughly
 POST /v1/reports       Save a report to share
 GET  /v1/reports/{id}  Load a saved report
 GET  /health           Health check
 ```
+
+## Parcel lookup
+
+```
+POST /v1/parcels/lookup
+{ "lon": -78.6478, "lat": 35.7655 }
+
+Response:
+{
+  "covered": true,
+  "parcel": { ...same fields as the parse endpoints..., "parcel_id": "1703425523", "address": "1118 GREEN ST", "source": "NC OneMap" }
+}
+```
+
+`covered` is false when no public layer includes the place.
+`parcel` is null when there is no parcel at the point, such as in a road.
+The endpoint returns 503 when the layer cannot be reached, and 422 when the parcel is unclear.
 
 ## Feasibility request
 

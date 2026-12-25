@@ -53,6 +53,16 @@ export async function parseGeojson(geojson) {
   );
 }
 
+export async function lookupParcel(lon, lat) {
+  return handleResponse(
+    await fetch('/v1/parcels/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lon, lat }),
+    }),
+  );
+}
+
 export async function fetchBuildings(polygon4326) {
   return handleResponse(
     await fetch('/v1/buildings', {

@@ -7,7 +7,7 @@ flowchart TB
     subgraph Input["Input Layer — user provides geometry + rules"]
         UPLOAD["File Upload\n(GeoJSON / KML / Shapefile zip)"]
         DRAW["Draw on Map\n(address search + satellite photo,\nReact + OpenLayers, frontend/)"]
-        APN["Address / APN Lookup\n(optional convenience path)"]
+        APN["Address or map click"]
         FORM["Zoning Rules Form\n(min lot size, setbacks, etc.)"]
     end
 
@@ -66,24 +66,20 @@ flowchart TB
         NOMINATIM -->|"house number not found"| CENSUS
     end
 
-    subgraph OptionalAPN["Optional: APN lookup path (app/adapters/)"]
-        ARC["ArcGISParcelAdapter\nGeneric — any ArcGIS county"]
-        NORM["normalizer.py\nGeoJSON → area_sqft, centroid"]
-        CFG["JurisdictionConfig.from_orm()\nBuilt from Jurisdiction DB row"]
-        CFG --> ARC
-        ARC --> NORM
+    subgraph ParcelLookup["Parcel lookup (app/adapters/parcel_lookup.py)"]
+        ARC["ArcGISParcelAdapter\nany ArcGIS parcel layer"]
     end
 
     subgraph DB["PostgreSQL + PostGIS"]
         REPORTS["reports\nrequest, result (JSONB)"]
-        JURISDICTIONS["jurisdictions (optional)\ngis_feature_server_url\ngis_field_map"]
-        JURISDICTIONS --> CFG
+        SOURCES["parcel_sources\nlayer_url, field_map, coverage"]
+        SOURCES -->|"layer that covers the point"| ARC
     end
 
     UPLOAD --> Parsers
     DRAW --> FEAS
-    APN --> OptionalAPN
-    NORM --> PARSE
+    APN --> ParcelLookup
+    ARC --> FEAS
 
     Parsers --> PARSE
     PARSE --> FEAS
@@ -233,6 +229,15 @@ erDiagram
         jsonb gis_zoning_code_map
     }
 
+    parcel_sources {
+        int id PK
+        string name
+        text layer_url
+        jsonb field_map
+        text terms_url
+        geometry coverage
+    }
+
     zoning_districts {
         uuid id PK
         uuid jurisdiction_id FK
@@ -262,7 +267,7 @@ erDiagram
     zoning_districts ||--o{ parcels : "governs"
 ```
 
-> **Note:** The app uses `reports` and `flood_zones`, and runs without either. The `jurisdictions`, `zoning_districts`, and `parcels` tables support the optional APN-lookup path and are only needed if that feature is activated.
+> **Note:** The app uses `reports`, `flood_zones` and `parcel_sources`, and runs without any of them. The `jurisdictions`, `zoning_districts`, and `parcels` tables belong to the original design and are used by scripts only.
 
 ## Engine Isolation Contract
 
@@ -281,9 +286,9 @@ flowchart LR
         FORM2["Zoning form"] --> ZR["inputs.py\n→ ZoningRulesInput"]
     end
 
-    subgraph Optional["Optional path (ArcGIS-served counties)"]
-        APN2["APN / address"] --> ARC2["ArcGISParcelAdapter"] --> NORM2["normalizer.py"] --> INP
-        DB2["Jurisdiction DB row"] --> ARC2
+    subgraph Optional["Parcel lookup (areas in parcel_sources)"]
+        APN2["Address / map click"] --> ARC2["parcel_lookup.py\n→ GeoJSON"] --> PARSE
+        DB2["parcel_sources row"] --> ARC2
     end
 
     INP --> CALC["calculate_subdivision_scenarios()"]

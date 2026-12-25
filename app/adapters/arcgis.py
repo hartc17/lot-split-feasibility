@@ -10,6 +10,10 @@ from app.adapters.base import FieldMapping, JurisdictionConfig, ParcelRecord
 logger = logging.getLogger(__name__)
 
 
+class ArcGISQueryError(Exception):
+    """The service answered with an error. ArcGIS sends these with HTTP status 200."""
+
+
 class ArcGISParcelAdapter:
     """
     Generic ArcGIS REST FeatureServer adapter.
@@ -20,46 +24,49 @@ class ArcGISParcelAdapter:
         self._config = config
         self._timeout = timeout
         self._session = requests.Session()
+        # Asks only for what is mapped, because parcel layers also hold owners' names.
+        self._out_fields = ",".join(v for v in vars(config.field_mapping).values() if v)
 
     def fetch_by_apn(self, apn: str) -> ParcelRecord | None:
         apn_field = self._config.field_mapping.apn
         params = {
             "where": f"{apn_field}='{apn}'",
-            "outFields": "*",
+            "outFields": self._out_fields,
+            "outSR": "4326",
             "returnGeometry": "true",
             "f": "geojson",
         }
-        return self._query(params)
+        features = self._query(params)
+        if len(features) > 1:
+            logger.warning("ArcGIS returned %d features; using first. apn=%s", len(features), apn)
+        return self._parse_feature(features[0]) if features else None
 
     def fetch_by_location(self, lat: float, lon: float) -> ParcelRecord | None:
+        """Raises ValueError when different parcels overlap here, as either could be meant."""
         params = {
             "geometry": f"{lon},{lat}",
             "geometryType": "esriGeometryPoint",
             "spatialRel": "esriSpatialRelIntersects",
             "inSR": "4326",
-            "outFields": "*",
+            "outFields": self._out_fields,
+            "outSR": "4326",
             "returnGeometry": "true",
             "f": "geojson",
         }
-        return self._query(params)
+        features = self._query(params)
+        if any(f["geometry"] != features[0]["geometry"] for f in features):
+            raise ValueError("More than one parcel overlaps here. Upload or trace the lot instead.")
+        return self._parse_feature(features[0]) if features else None
 
-    def _query(self, params: dict) -> ParcelRecord | None:
+    def _query(self, params: dict) -> list[dict]:
         url = f"{self._config.feature_server_url}/query"
         logger.debug("ArcGIS query %s params=%s", url, params)
         response = self._session.get(url, params=params, timeout=self._timeout)
         response.raise_for_status()
-        fc = response.json()
-        features = fc.get("features", [])
-        if not features:
-            return None
-        if len(features) > 1:
-            logger.warning(
-                "ArcGIS returned %d features; using first. url=%s params=%s",
-                len(features),
-                url,
-                params,
-            )
-        return self._parse_feature(features[0])
+        body = response.json()
+        if "error" in body:
+            raise ArcGISQueryError(str(body["error"]))
+        return body["features"]
 
     def _parse_feature(self, feature: dict) -> ParcelRecord:
         # ArcGIS GeoJSON uses "properties"; esriJSON uses "attributes"

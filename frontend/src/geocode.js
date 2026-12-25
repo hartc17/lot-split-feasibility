@@ -2,6 +2,16 @@
 
 const STARTS_WITH_HOUSE_NUMBER = /^\s*\d+\s+\S/;
 
+/** The house number an address starts with, or null. */
+function houseNumber(address) {
+  return address?.match(/^\s*(\d+)\b/)?.[1] ?? null;
+}
+
+/** Whether a parcel found at a place is the one searched for. A pin can land on the lot next door. */
+export function isSameAddress(place, parcel) {
+  return place.houseNumber !== null && place.houseNumber === houseNumber(parcel.address);
+}
+
 export const NOTES = {
   none:        'Nothing found. Try the street and city only.',
   approximate: 'The first result is estimated from the street\'s address range, so the lot may be some houses away.',
@@ -23,7 +33,7 @@ async function searchOpenStreetMap(query, signal) {
       lat: Number(item.lat),
       // A whole street is too long to be a useful view of one lot.
       extent: item.class === 'highway' ? null : [west, south, east, north],
-      isHouse: !!item.address?.house_number,
+      houseNumber: houseNumber(item.address?.house_number),
       approximate: false,
     };
   });
@@ -38,7 +48,7 @@ async function searchCensus(address, signal) {
   });
   if (!res.ok) throw new Error(res.statusText);
   return (await res.json()).matches.map(({ label, lon, lat }) => ({
-    id: `census-${label}`, label, lon, lat, extent: null, isHouse: true, approximate: true,
+    id: `census-${label}`, label, lon, lat, extent: null, houseNumber: houseNumber(label), approximate: true,
   }));
 }
 
@@ -53,7 +63,7 @@ export async function findPlaces(query, signal) {
   const [osm] = await Promise.allSettled([searchOpenStreetMap(address, signal)]);
   const known = osm.value ?? [];
 
-  if (!wantsHouse || known.some((p) => p.isHouse)) {
+  if (!wantsHouse || known.some((p) => p.houseNumber)) {
     if (osm.reason) throw osm.reason;
     return { places: known, note: known.length ? null : NOTES.none };
   }

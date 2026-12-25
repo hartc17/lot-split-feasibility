@@ -30,7 +30,7 @@ export default function ParcelListPanel({
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography variant="body2" fontWeight={isActive ? 600 : 400} noWrap>{p.label}</Typography>
               <Typography variant="caption" color="text.secondary" component="p">
-                {formatParcelSize(p.areaSqft)}
+                {formatParcelSize(p.areaSqft)}{p.credit && ` · ${p.credit}`}
               </Typography>
             </Box>
             {score !== null && (

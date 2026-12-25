@@ -5,7 +5,7 @@ import View from 'ol/View';
 import { getCenter } from 'ol/extent';
 import TileLayer from 'ol/layer/Tile';
 import VectorSource from 'ol/source/Vector';
-import { fromLonLat, transformExtent } from 'ol/proj';
+import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
 import Draw from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import { noModifierKeys } from 'ol/events/condition';
@@ -20,7 +20,8 @@ import { showBaseMap } from '../baseMaps';
 
 const CONTINENTAL_US = transformExtent([-125, 24.5, -66.5, 49.5], 'EPSG:4326', 'EPSG:3857');
 const PLACE_ZOOM = 18;
-const MIN_DRAW_ZOOM = 15; // Further out, a lot is too small to trace.
+const ZOOM_IN = 'Zoom in until you can see the lot, or search for its address.';
+const MIN_DRAW_ZOOM = 15; // Further out, a lot is too small to trace or pick.
 const SNAP_PX = IS_TOUCH ? 24 : 12;
 
 export default function MapView({
@@ -29,7 +30,10 @@ export default function MapView({
   activeParcel,
   selectedEdgeIndices,
   editMode,
+  pickMode,
+  pickStatus,
   drawMode,
+  drawNote,
   splitMode,
   splitLines,
   splitSections,
@@ -41,6 +45,8 @@ export default function MapView({
   place,
   onBaseMapChange,
   onFindPlace,
+  onPick,
+  onStartDraw,
   onStopDrawing,
   onEdgeToggle,
   onDrawComplete,
@@ -65,12 +71,14 @@ export default function MapView({
   const onActivateParcelRef  = useRef(onActivateParcel);
   const onParcelModifiedRef  = useRef(onParcelModified);
   const onSplitLineAddedRef  = useRef(onSplitLineAdded);
+  const onPickRef            = useRef(null);
 
   useEffect(() => { onEdgeToggleRef.current     = onEdgeToggle; },     [onEdgeToggle]);
   useEffect(() => { onDrawCompleteRef.current   = onDrawComplete; },   [onDrawComplete]);
   useEffect(() => { onActivateParcelRef.current = onActivateParcel; }, [onActivateParcel]);
   useEffect(() => { onParcelModifiedRef.current = onParcelModified; }, [onParcelModified]);
   useEffect(() => { onSplitLineAddedRef.current = onSplitLineAdded; }, [onSplitLineAdded]);
+  useEffect(() => { onPickRef.current = pickMode ? onPick : null; }, [pickMode, onPick]);
 
   const {
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
@@ -112,12 +120,16 @@ export default function MapView({
 
     map.on('moveend', () => setZoom(map.getView().getZoom()));
 
-    // While drawing or editing, clicks must not also select edges or parcels.
+    // While picking, drawing or editing, clicks must not also select edges or parcels.
     const isDrawing = () => (
       drawInteractionRef.current !== null || splitDrawInterRef.current !== null || modifyInteractionRef.current !== null
     );
 
     map.on('pointermove', (evt) => {
+      if (onPickRef.current) {
+        map.getTargetElement().style.cursor = 'crosshair';
+        return;
+      }
       const hit = !isDrawing() && onEdgeToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
@@ -127,6 +139,10 @@ export default function MapView({
     });
 
     map.on('click', (evt) => {
+      if (onPickRef.current) {
+        if (map.getView().getZoom() >= MIN_DRAW_ZOOM) onPickRef.current(...toLonLat(evt.coordinate));
+        return;
+      }
       if (isDrawing()) return;
       const edgeFeature = onEdgeToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
@@ -311,14 +327,24 @@ export default function MapView({
     updateFootprints(footprints ?? [], footprintsConflict ?? false);
   }, [footprints, footprintsConflict]); // eslint-disable-line react-hooks/exhaustive-deps -- updateFootprints is stable
 
+  const approximate = place?.approximate ? 'The pin is approximate. ' : '';
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {pickMode && (
+        <MapBanner
+          text={zoom < MIN_DRAW_ZOOM ? ZOOM_IN : pickStatus ?? `${approximate}${CLICK} the lot.`}
+        >
+          <Button onClick={onStartDraw}>Trace it instead</Button>
+          <Button variant="outlined" onClick={onStopDrawing}>Cancel</Button>
+        </MapBanner>
+      )}
       {drawMode && (
         <MapBanner
           text={zoom < MIN_DRAW_ZOOM
-            ? 'Zoom in until you can see the lot, or search for its address.'
-            : `${place?.approximate ? 'The pin is approximate. ' : ''}${CLICK} each corner of the lot, then the first corner again to finish.`}
+            ? ZOOM_IN
+            : `${drawNote ?? approximate}${CLICK} each corner of the lot, then the first corner again to finish.`}
         >
           {hasCorners && <Button onClick={() => drawInteractionRef.current.removeLastPoint()}>Undo</Button>}
           <Button variant="outlined" onClick={onStopDrawing}>Cancel</Button>
