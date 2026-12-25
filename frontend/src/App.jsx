@@ -3,10 +3,9 @@ import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography }
 import MapView from './components/MapView';
 import Layout, { Page } from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
-import AddIcon from '@mui/icons-material/Add';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { NextParcelPanel } from './components/AddParcel';
-import ParcelPanel from './components/ParcelPanel';
+import Header from './components/Header';
+import SiteTitle from './components/SiteTitle';
 import SitesPage from './components/SitesPage';
 import SiteDetailsDialog from './components/SiteDetailsDialog';
 import EdgePanel from './components/EdgePanel';
@@ -14,9 +13,11 @@ import ZoningPanel from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import ShareBar from './components/ShareBar';
-import { CollapsibleSection, Section } from './components/shared';
+import { CollapsibleSection, Step, TitleBlock } from './components/shared';
 import { useParcels } from './hooks/useParcels';
-import { BASE_MAPS, CLICK, SATELLITE } from './config';
+import {
+  BASE_MAPS, CLICK, NEXT_PARCEL_HASH, SATELLITE, SITES_HASH, SOURCE_LABELS, formatAcres, formatFeet, formatSqft,
+} from './config';
 import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
 import { DEFAULT_VIEW, nextDrawnLabel } from './sites';
@@ -26,9 +27,6 @@ import {
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
-// These are in the address, so the browser's back button works between them.
-const NEXT_PARCEL_HASH = '#new';
-const SITES_HASH = '#sites';
 const UNDO_MS = 8000;
 const NOT_SAVED = 'This browser could not save your latest changes, so closing the page will lose them. '
   + 'Its storage may be full or blocked. Removing sites frees space.';
@@ -54,6 +52,7 @@ export default function App() {
   const [detailsId, setDetailsId] = useState(null);
   const [removed, setRemoved]     = useState(null);
   const [place, setPlace]         = useState(null);
+  const [hoveredEdge, setHoveredEdge] = useState(null);
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or tracing on the photo
@@ -409,6 +408,10 @@ export default function App() {
     : null;
   const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
 
+  const roadFt               = activeParcel?.edges
+    .filter((e) => activeParcel.selectedEdgeIndices.includes(e.index))
+    .reduce((sum, e) => sum + e.length_ft, 0);
+
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
   const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
@@ -436,7 +439,7 @@ export default function App() {
 
   if (showSites) {
     return (
-      <Page onDropFiles={handleUploadFiles}>
+      <Page header={<Header showNew={parcels.length > 0} />} onDropFiles={handleUploadFiles}>
         <SitesPage
           sites={parcels}
           view={sitesView}
@@ -456,6 +459,18 @@ export default function App() {
   return (
     <Layout
       key={revision}
+      header={(
+        <Header
+          trail={parcelLoaded && (
+            <SiteTitle
+              site={activeParcel}
+              onEditDetails={(site) => setDetailsId(site.id)}
+              onRemove={(site) => handleRemove([site])}
+            />
+          )}
+          showNew={parcelLoaded}
+        />
+      )}
       hidePanel={pickMode || drawMode}
       onDropFiles={handleUploadFiles}
       map={(
@@ -464,6 +479,7 @@ export default function App() {
           activeParcelId={activeParcelId}
           activeParcel={activeParcel}
           selectedEdgeIndices={activeParcel?.selectedEdgeIndices ?? []}
+          hoveredEdgeIndex={hoveredEdge}
           editMode={editMode}
           pickMode={pickMode}
           pickStatus={pickStatus}
@@ -494,10 +510,14 @@ export default function App() {
       )}
     >
       {parcelLoaded && (
-        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 1 }}>
-          <Button href={`/${SITES_HASH}`} startIcon={<ArrowBackIcon />} sx={{ flexShrink: 0 }}>Sites</Button>
-          <Typography variant="h2" component="h1" noWrap title={activeParcel.label}>{activeParcel.label}</Typography>
-        </Box>
+        <TitleBlock
+          cells={[
+            { label: 'Area', value: formatSqft(activeParcel.areaSqft), grow: 1.25 },
+            { label: 'Acres', value: formatAcres(activeParcel.areaSqft), grow: 0.7 },
+            { label: 'Zoning', value: activeParcel.zoningForm.district_code.trim() || '-', grow: 0.8 },
+            { label: 'Outline', value: activeParcel.credit ?? SOURCE_LABELS[activeParcel.source], grow: 1.15 },
+          ]}
+        />
       )}
 
       {parcelLoaded && (
@@ -505,14 +525,14 @@ export default function App() {
           value={showResults ? 'results' : 'setup'}
           onChange={(_, value) => setTab(value)}
           variant="fullWidth"
-          sx={{ flexShrink: 0, minHeight: 44, borderBottom: '1px solid', borderColor: 'divider' }}
+          sx={{ flexShrink: 0 }}
         >
           <Tab value="setup" label="Parcel and rules" />
           <Tab value="results" label="Results" disabled={!results} />
         </Tabs>
       )}
 
-      <Box key={showResults ? `results-${activeParcelId}` : isAddingNext ? 'next' : 'setup'} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <Box key={showResults ? `results-${activeParcelId}` : isAddingNext ? 'next' : `setup-${activeParcelId}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {apiError && (
           <Box ref={errorRef} sx={{ px: 2.5, pt: 2 }}>
             <Alert severity="error" onClose={() => setApiError(null)}>{apiError}</Alert>
@@ -532,7 +552,7 @@ export default function App() {
 
         {parcels.length > 0 && isAddingNext && (
           <NextParcelPanel
-            backLabel={activeParcel?.label ?? 'sites'}
+            backLabel={activeParcel?.label}
             onBack={showParcel}
             onUploadFiles={handleUploadFiles}
             onStartPick={handleStartPick}
@@ -541,32 +561,32 @@ export default function App() {
         )}
 
         {parcelLoaded && !showResults && (
-          <Section title="Parcel">
-            <ParcelPanel
-              parcel={activeParcel}
-              editMode={editMode}
-              onEditShape={handleEditShape}
-              onEditDetails={() => setDetailsId(activeParcelId)}
-              onRemove={() => handleRemove([activeParcel])}
-            />
-            <Button fullWidth variant="outlined" startIcon={<AddIcon />} onClick={startNextParcel} sx={{ mt: 1 }}>
-              Check another parcel
-            </Button>
-          </Section>
-        )}
-
-        {parcelLoaded && !showResults && (
           <>
-            <Section title="Road side">
+            {activeParcel.notes && (
+              <Typography
+                variant="body2"
+                sx={{ px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
+              >
+                {activeParcel.notes}
+              </Typography>
+            )}
+            <Step
+              number={1}
+              title="Outline"
+              isDone
+              action={<Button onClick={handleEditShape} sx={{ my: -0.5, mr: -0.625, ml: 'auto' }}>{editMode ? 'Stop editing' : 'Edit shape'}</Button>}
+            />
+            <Step number={2} title="Road side" isDone={canSubmit} summary={`${formatFeet(roadFt)} on the road`}>
               <EdgePanel
                 key={activeParcelId}
                 edges={activeParcel.edges}
                 selectedEdgeIndices={activeParcel.selectedEdgeIndices}
                 onToggleEdge={handleEdgeToggle}
+                onHoverEdge={setHoveredEdge}
               />
-            </Section>
+            </Step>
             <Box ref={zoningRef} component="form" id="zoning-form" noValidate onSubmit={handleRun}>
-              <Section title="Zoning rules">
+              <Step number={3} title="Zoning rules" isDone={isZoningComplete(zoningForm)}>
                 <ZoningPanel
                   key={activeParcelId}
                   ref={zoningPanelRef}
@@ -574,7 +594,7 @@ export default function App() {
                   initialValues={activeParcel.zoningForm}
                   onFormChange={handleZoningChange}
                 />
-              </Section>
+              </Step>
             </Box>
             <CollapsibleSection
               key={`split-${activeParcelId}`}
@@ -628,11 +648,7 @@ export default function App() {
       )}
 
       {showResults && (
-        <ShareBar key={`share-${activeParcel.reportId ?? activeParcelId}`} reportId={activeParcel.reportId} onShare={handleShare}>
-          <Button fullWidth startIcon={<AddIcon />} onClick={startNextParcel} sx={{ mt: 0.5 }}>
-            Check another parcel
-          </Button>
-        </ShareBar>
+        <ShareBar key={`share-${activeParcel.reportId ?? activeParcelId}`} reportId={activeParcel.reportId} onShare={handleShare} />
       )}
       {overlays}
     </Layout>

@@ -29,6 +29,7 @@ export default function MapView({
   activeParcelId,
   activeParcel,
   selectedEdgeIndices,
+  hoveredEdgeIndex = null,
   editMode,
   pickMode,
   pickStatus,
@@ -94,7 +95,11 @@ export default function MapView({
     const edgeSource  = edgeSourceRef.current;
     const parcelLayer = parcelLayerRef.current;
 
-    const baseLayer = new TileLayer();
+    // Its own class name gives it its own canvas, so a filter does not touch the layers above.
+    const baseLayer = new TileLayer({ className: 'base-map' });
+    baseLayer.on('postrender', ({ context }) => {
+      context.canvas.parentElement.style.filter = baseLayer.get('filter');
+    });
     baseTileLayerRef.current = baseLayer;
 
     const map = new Map({
@@ -104,10 +109,11 @@ export default function MapView({
       ]),
       layers: [
         baseLayer,
-        floodZoneLayerRef.current,
         splitSectionLayerRef.current,
         footprintLayerRef.current,
         parcelLayer,
+        // Above the parcel, whose white fill would make flooding look lighter inside the lot.
+        floodZoneLayerRef.current,
         proposedLotLayerRef.current,
         edgeLayer,
         splitLineLayerRef.current,
@@ -184,6 +190,12 @@ export default function MapView({
     selectedIdxRef.current = selectedEdgeIndices;
     edgeLayerRef.current?.changed();
   }, [selectedEdgeIndices]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Hovering an edge in the side panel shows which one it is.
+  useEffect(() => {
+    edgeSourceRef.current.getFeatures().forEach((f) => f.set('hovered', f.get('edgeIndex') === hoveredEdgeIndex, true));
+    edgeLayerRef.current.changed();
+  }, [hoveredEdgeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync parcel list to map (add/remove features); runs before active-parcel effect
   useEffect(() => {

@@ -16,6 +16,11 @@ import { FLOOD_RISK_CONFIG, MAP_LAYER_STYLES as S, formatFeet, formatSqft } from
 
 const _fmt = new GeoJSONFormat();
 
+function linearRingIsClockwise(ring) {
+  const doubleArea = ring.slice(1).reduce((sum, [x, y], i) => sum + (x - ring[i][0]) * (y + ring[i][1] - 2 * ring[0][1]), 0);
+  return doubleArea > 0;
+}
+
 function circleStyle({ radius, stroke, fill }, geometry) {
   return new Style({
     geometry,
@@ -42,7 +47,7 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
   return new VectorLayer({
     source,
     declutter: true,
-    style: (feature, resolution) => {
+    style: (feature) => {
       const idx        = feature.get('edgeIndex');
       const isSelected = selectedIdxRef.current?.includes(idx);
       const isHovered  = feature.get('hovered');
@@ -51,21 +56,21 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
       const stroke     = isSelected ? selected : isHovered ? S.edge.hovered : S.edge.default;
       const lbl        = S.edge.label;
       const line       = new Style({ stroke: new Stroke(stroke) });
-      const isLong     = feature.getGeometry().getLength() / resolution >= lbl.minEdgePx;
-      if (!isHovered && (lotsShown || !isLong)) return line;
+      if (!isHovered && lotsShown) return line;
 
       return [
         line,
         new Style({
           zIndex: isHovered ? 3 : isSelected ? 2 : 1,
-          geometry: new Point(feature.getGeometry().getCoordinateAt(0.5)),
+          // Written along the side, as on a plat. A side too short for its label goes without.
           text: new TextStyle({
-            text:              `Edge ${idx + 1}: ${formatFeet(feature.get('lengthFt'))}`,
-            font:              lbl.font,
-            fill:              new Fill({ color: isSelected ? lbl.selectedColor : lbl.defaultColor }),
-            backgroundFill:   new Fill({ color: lbl.bgFill }),
-            backgroundStroke: new Stroke({ color: stroke.color, width: 1 }),
-            padding:          lbl.padding,
+            text:      `Edge ${idx + 1}  ${formatFeet(feature.get('lengthFt'))}`,
+            font:      lbl.font,
+            placement: 'line',
+            overflow:  isHovered,
+            offsetY:   feature.get('outsideIsAbove') ? -lbl.offset : lbl.offset,
+            fill:      new Fill({ color: isSelected || isHovered ? lbl.selectedColor : lbl.defaultColor }),
+            stroke:    new Stroke(lbl.halo),
           }),
         }),
       ];
@@ -106,21 +111,38 @@ function buildProposedLotLayer(source) {
   return new VectorLayer({
     source,
     style: (feature) => {
-      const color = cfg.colors[feature.get('lotIndex') % cfg.colors.length];
+      const onPhoto = source.get('onPhoto');
+      const line    = onPhoto ? cfg.lineOnPhoto : cfg.line;
       if (feature.get('kind') === 'buildable') {
-        return new Style({ stroke: new Stroke({ color, ...cfg.buildable }) });
+        return new Style({ stroke: new Stroke({ color: line.color, ...cfg.buildable }) });
       }
-      return new Style({
-        stroke: new Stroke({ color, width: cfg.lineWidth }),
-        fill:   new Fill({ color: `${color}${source.get('onPhoto') ? cfg.fillAlphaOnPhoto : cfg.fillAlpha}` }),
-        text:   new TextStyle({
-          text:     feature.get('label'),
-          font:     cfg.label.font,
-          fill:     new Fill({ color: cfg.label.color }),
-          stroke:   new Stroke(cfg.label.halo),
-          overflow: true,
+      const color    = cfg.colors[feature.get('lotIndex') % cfg.colors.length];
+      const middle   = (f) => f.getGeometry().getInteriorPoint();
+      const ink      = new Fill({ color: cfg.label.color });
+      return [
+        new Style({
+          stroke: new Stroke(line),
+          fill:   new Fill({ color: `${color}${onPhoto ? cfg.fillAlphaOnPhoto : cfg.fillAlpha}` }),
         }),
-      });
+        // Plats number each lot in a circle.
+        new Style({
+          geometry: middle,
+          image: new CircleStyle({
+            radius: cfg.number.radius, stroke: new Stroke(cfg.number.stroke), fill: new Fill(cfg.number.fill),
+          }),
+          text: new TextStyle({ text: String(feature.get('lotIndex') + 1), font: cfg.number.font, fill: ink, offsetY: 1 }),
+        }),
+        new Style({
+          geometry: middle,
+          text: new TextStyle({
+            text:    feature.get('label'),
+            font:    cfg.label.font,
+            offsetY: cfg.label.offsetY,
+            fill:    ink,
+            stroke:  new Stroke(cfg.label.halo),
+          }),
+        }),
+      ];
     },
     zIndex: 6,
   });
@@ -231,6 +253,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     edgeSource.clear();
     if (!activeParcelFeature || !edges.length) return;
     const ring = activeParcelFeature.getGeometry().getLinearRing(0).getCoordinates();
+    const isClockwise = linearRingIsClockwise(ring);
     edges.forEach(({ index, length_ft }) => {
       const start = ring[index];
       const end   = ring[index + 1];
@@ -238,6 +261,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
       const f = new Feature(new LineString([start, end]));
       f.set('edgeIndex', index);
       f.set('lengthFt', length_ft);
+      // Text along a side always reads left to right, whichever way the side was drawn.
+      f.set('outsideIsAbove', isClockwise === (start[0] <= end[0]));
       edgeSource.addFeature(f);
     });
   }, []);
@@ -282,7 +307,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
       feature.setProperties({
         kind: 'lot',
         lotIndex: i,
-        label: `Lot ${i + 1}\n${formatSqft(lot.area_sqft)}\n${formatFeet(lot.frontage_ft)} on road`,
+        label: `${formatSqft(lot.area_sqft)}\n${formatFeet(lot.frontage_ft)} on road`,
       });
       source.addFeature(feature);
       if (!lot.buildable_area) return;

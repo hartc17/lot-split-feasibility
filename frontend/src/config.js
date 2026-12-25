@@ -16,42 +16,54 @@
 export const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
 export const CLICK = IS_TOUCH ? 'Tap' : 'Click';
 
+// In the address, so the browser's back button works between them.
+export const NEXT_PARCEL_HASH = '#new';
+export const SITES_HASH = '#sites';
+
 export const REPO_URL = 'https://github.com/hartc17/lot-split-feasibility';
+
+// ── Colors and lettering ─────────────────────────────────────────────────────
+// Read by the theme and by the map, which draws on a canvas and cannot use the theme.
+
+export const COLORS = {
+  ink:      '#17231d',
+  faded:    '#56625b',
+  hairline: '#cdd3cd',
+  film:     '#eceeea',
+  paper:    '#ffffff',
+  mark:     '#c2185b', // Survey pink, for what the user marks: the road side, split lines, focus.
+  fits:     '#1f7146',
+  fails:    '#b3261e',
+};
+
+export const FONT = '"National Park Variable", "Segoe UI", sans-serif';
 
 // ── Feasibility score recommendation (from app/scoring/scoring.py) ──────────
 
 export const VERDICT_CONFIG = {
   PURSUE: {
     label: 'Pursue',
-    bg: '#f0fdf4',
-    border: '#86efac',
-    color: '#15803d',
+    color: COLORS.fits,
   },
   PURSUE_WITH_CAUTION: {
     label: 'Pursue with caution',
-    bg: '#fefce8',
-    border: '#fde047',
-    color: '#a16207',
+    color: '#8a5a00',
   },
   UNLIKELY: {
     label: 'Unlikely',
-    bg: '#fff7ed',
-    border: '#fdba74',
-    color: '#c2410c',
+    color: '#a8430f',
   },
   NOT_FEASIBLE: {
     label: 'Not feasible',
-    bg: '#fef2f2',
-    border: '#fca5a5',
-    color: '#b91c1c',
+    color: COLORS.fails,
   },
 };
 
 // ── Site progress (from sites.js) ────────────────────────────────────────────
 
 export const SITE_STATUS_CONFIG = {
-  IN_PROGRESS: { label: 'In progress', chipColor: 'yellow' },
-  COMPLETED:   { label: 'Completed',   chipColor: 'green' },
+  IN_PROGRESS: { label: 'In progress', isDone: false },
+  COMPLETED:   { label: 'Completed',   isDone: true },
 };
 
 export const NEXT_STEP_LABELS = {
@@ -59,6 +71,15 @@ export const NEXT_STEP_LABELS = {
   ROAD_SIDE:    'Next: pick the road side',
   ZONING_RULES: 'Next: enter the zoning rules',
   RUN:          'Next: check this parcel',
+};
+
+// ── Where a parcel's outline came from (`source` in useParcels.js) ────────────
+
+export const SOURCE_LABELS = {
+  upload: 'Your file',
+  draw:   'Traced',
+  sample: 'Sample',
+  lookup: 'Public map',
 };
 
 // ── Sub-score display names (from app/scoring/scoring.py sub_scores keys) ───
@@ -134,8 +155,8 @@ const ESRI_ATTRIBUTION = 'Tiles © <a href="https://www.esri.com/" target="_blan
 export const SATELLITE = 'satellite';
 
 export const BASE_MAPS = [
-  // Faded so the parcel, lots and flood zones stand out.
-  { id: 'light',     label: 'Light',     url: null, opacity: 0.55 },
+  // Faded and without color, so the parcel, lots and flood zones stand out.
+  { id: 'light',     label: 'Light',     url: null, opacity: 0.6, filter: 'grayscale(1)' },
   { id: 'osm',       label: 'Street',    url: null },
   { id: SATELLITE,   label: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     attributions: ESRI_ATTRIBUTION, maxZoom: 19 },
@@ -150,46 +171,48 @@ export const BASE_MAPS = [
 
 export const MAP_LAYER_STYLES = {
   parcel: {
-    active:   { stroke: { color: '#1e293b', width: 2.5 }, fill: { color: 'rgba(30,41,59,0.06)' } },
+    active:   { stroke: { color: COLORS.ink, width: 3 }, fill: { color: 'rgba(255,255,255,0.5)' } },
     casing:   { color: '#ffffff', width: 7 },
-    inactive: { stroke: { color: '#64748b', width: 1.5 }, fill: { color: 'rgba(148,163,184,0.06)' } },
+    inactive: { stroke: { color: COLORS.faded, width: 1.5 }, fill: { color: 'rgba(255,255,255,0.2)' } },
   },
   edge: {
-    default:  { color: '#1e293b', width: 2.5 },
-    selected: { color: '#16a34a', width: 4 },
-    selectedBesideLots: { color: '#16a34a', width: 9 },
-    hovered:  { color: '#f59e0b', width: 5 },
+    default:  { color: COLORS.ink, width: 3 },
+    selected: { color: COLORS.mark, width: 6 },
+    selectedBesideLots: { color: COLORS.mark, width: 10 },
+    hovered:  { color: COLORS.mark, width: 4 },
     label: {
-      font:          '600 12px "Segoe UI", sans-serif',
-      minEdgePx:     70,
-      bgFill:        'rgba(255,255,255,0.85)',
-      selectedColor: '#15803d',
-      defaultColor:  '#334155',
-      padding:       [2, 4, 2, 4],
+      font:          `600 13px ${FONT}`,
+      offset:        12,
+      halo:          { color: '#ffffff', width: 4 },
+      selectedColor: COLORS.mark,
+      defaultColor:  COLORS.ink,
     },
   },
-  corner: { radius: 6, stroke: { color: '#1d4ed8', width: 2 }, fill: { color: '#ffffff' } },
-  place:  { radius: 9, stroke: { color: '#ffffff', width: 3 }, fill: { color: '#dc2626' } },
+  corner: { radius: 6, stroke: { color: COLORS.mark, width: 2 }, fill: { color: '#ffffff' } },
+  place:  { radius: 9, stroke: { color: '#ffffff', width: 3 }, fill: { color: COLORS.mark } },
   splitLine: {
-    color:    '#f97316',
+    color:    COLORS.mark,
     width:    2.5,
     lineDash: [8, 5],
   },
   splitSection: {
-    viable:    { stroke: { color: '#16a34a', width: 1.5 }, fill: { color: 'rgba(34,197,94,0.12)' } },
-    notViable: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.12)' } },
+    viable:    { stroke: { color: COLORS.fits, width: 2 }, fill: { color: 'rgba(31,113,70,0.16)' } },
+    notViable: { stroke: { color: COLORS.fails, width: 2 }, fill: { color: 'rgba(179,38,30,0.16)' } },
   },
   proposedLot: {
-    colors:    ['#7c3aed', '#d97706', '#0d9488', '#db2777', '#65a30d', '#475569'],
-    fillAlpha: '40',
-    fillAlphaOnPhoto: '12', // The photo has to stay readable under the lots.
-    lineWidth: 2.5,
-    buildable: { width: 1.5, lineDash: [4, 4] },
-    label:     { font: '600 13px "Segoe UI", sans-serif', color: '#0f172a', halo: { color: '#ffffff', width: 4 } },
+    // The washes of a hand-tinted plat book. No blue, which means flood water here.
+    colors:    ['#e3a72f', '#5f9a63', '#cf7350', '#8d74ad', '#b3ab3c', '#8b8478'],
+    fillAlpha: '66',
+    fillAlphaOnPhoto: '26', // The photo has to stay readable under the lots.
+    line:        { color: COLORS.ink, width: 2.5 },
+    lineOnPhoto: { color: '#ffffff', width: 3 },
+    buildable: { width: 1, lineDash: [6, 4] },
+    number:    { radius: 13, font: `650 15px ${FONT}`, stroke: { color: COLORS.ink, width: 1.5 }, fill: { color: '#ffffff' } },
+    label:     { font: `600 13px ${FONT}`, offsetY: 32, color: COLORS.ink, halo: { color: '#ffffff', width: 4 } },
   },
   footprint: {
-    normal:   { stroke: { color: '#78716c', width: 1 }, fill: { color: 'rgba(120,113,108,0.28)' } },
-    conflict: { stroke: { color: '#dc2626', width: 1.5 }, fill: { color: 'rgba(239,68,68,0.35)' } },
+    normal:   { stroke: { color: COLORS.faded, width: 1 }, fill: { color: 'rgba(86,98,91,0.32)' } },
+    conflict: { stroke: { color: COLORS.fails, width: 1.5 }, fill: { color: 'rgba(179,38,30,0.35)' } },
   },
 };
 
@@ -202,9 +225,9 @@ const SQFT_PER_ACRE = 43560;
  * Used for sub-score bars and any future score indicators.
  */
 export function scoreColor(score) {
-  if (score >= 70) return '#15803d';
-  if (score >= 50) return '#d97706';
-  return '#dc2626';
+  if (score >= 70) return COLORS.fits;
+  if (score >= 50) return '#b97a10';
+  return COLORS.fails;
 }
 
 /**
@@ -222,8 +245,8 @@ export function formatSqft(value) {
   return `${Math.round(value).toLocaleString()} sq ft`;
 }
 
-export function formatParcelSize(sqft) {
-  return `${formatSqft(sqft)} (${(sqft / SQFT_PER_ACRE).toFixed(2)} acres)`;
+export function formatAcres(sqft) {
+  return (sqft / SQFT_PER_ACRE).toFixed(2);
 }
 
 export function formatFeet(value) {

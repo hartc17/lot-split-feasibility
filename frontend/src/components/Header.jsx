@@ -1,51 +1,51 @@
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import GitHubIcon from '@mui/icons-material/GitHub';
-import { REPO_URL } from '../config';
+import Logo from './Logo';
+import { NEXT_PARCEL_HASH, REPO_URL, SITES_HASH } from '../config';
 
-function Logo() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M4 7l11-3v24H4z" fill="#7c3aed" />
-      <path d="M17 4l11 3v21H17z" fill="#d97706" />
-    </svg>
-  );
-}
+const HOME_SX = {
+  display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0,
+  color: 'inherit', textDecoration: 'none', fontSize: 17, fontWeight: 650, whiteSpace: 'nowrap',
+};
 
-export default function Header() {
+/**
+ * The bar across every page. Its left end is the only way back to the sites table.
+ *
+ * `trail` is the page inside "Sites": the name of the open site, usually with its menu.
+ */
+export default function Header({ trail, showNew = true }) {
   return (
     <Box
       component="header"
       sx={{
         display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0,
-        height: 56, px: 2, bgcolor: 'background.paper',
-        borderBottom: '1px solid', borderColor: 'divider',
+        height: 60, px: 2, bgcolor: 'background.paper', borderBottom: '1px solid', borderColor: 'text.primary',
       }}
     >
-      <Typography component="a" href="/#new" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: 'inherit', textDecoration: 'none', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+      <Box component="a" href={`/${SITES_HASH}`} sx={{ ...HOME_SX, '&:hover .home-label': { textDecoration: 'underline', textUnderlineOffset: 4 } }}>
         <Logo />
-        Lot Split Feasibility
-      </Typography>
-      <Typography
-        component="span"
-        variant="body2"
-        color="text.secondary"
-        noWrap
-        sx={{ ml: 1, display: { xs: 'none', md: 'block' } }}
-      >
-        Screen a parcel against zoning rules, buildings and flood zones
-      </Typography>
-      <Button href="/#sites" sx={{ ml: 'auto', flexShrink: 0 }}>Sites</Button>
-      <Button
-        href={REPO_URL}
-        target="_blank"
-        rel="noopener"
-        color="inherit"
-        aria-label="Source on GitHub"
-        sx={{ flexShrink: 0, minWidth: 0 }}
-      >
-        <GitHubIcon fontSize="small" />
-        <Box component="span" sx={{ ml: 1, display: { xs: 'none', sm: 'inline' } }}>Source</Box>
-      </Button>
+        <span className="home-label">{trail ? 'Sites' : 'Lot Split Feasibility'}</span>
+      </Box>
+      {trail && (
+        <>
+          <Typography component="span" color="text.secondary" aria-hidden sx={{ fontSize: 17, mr: -0.75 }}>/</Typography>
+          <Box sx={{ minWidth: 0, display: 'flex' }}>{trail}</Box>
+        </>
+      )}
+      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+        <Tooltip title="Source on GitHub">
+          <IconButton href={REPO_URL} target="_blank" rel="noopener" color="inherit" size="small" aria-label="Source on GitHub" sx={{ display: { xs: trail ? 'none' : 'inline-flex', sm: 'inline-flex' } }}>
+            <GitHubIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        {showNew && (
+          <Button variant="contained" href={`/${NEXT_PARCEL_HASH}`} aria-label="New site" sx={{ minWidth: 0, px: { xs: 1, sm: 1.75 } }}>
+            <AddIcon sx={{ fontSize: 20 }} />
+            <Box component="span" sx={{ ml: 0.5, display: { xs: 'none', sm: 'inline' } }}>New site</Box>
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 }

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, IconButton, InputAdornment, Link, ListItemText, Menu, MenuItem, Tab, Table, TableBody,
+  Alert, Box, Button, Checkbox, IconButton, InputAdornment, Link, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Tabs, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import SearchIcon from '@mui/icons-material/Search';
-import { StatusChip } from './shared';
+import ParcelSketch from './ParcelSketch';
+import SiteMenu from './SiteMenu';
+import { PointMark } from './shared';
 import {
-  NEXT_STEP_LABELS, SITE_STATUS_CONFIG, UNCHECKED_LABELS, VERDICT_CONFIG, formatDate, formatParcelSize,
+  NEXT_STEP_LABELS, SITE_STATUS_CONFIG, UNCHECKED_LABELS, VERDICT_CONFIG, formatAcres, formatDate, formatSqft,
 } from '../config';
 import { downloadCsv } from '../csv';
 import { ALL, matchesSearch, mostLots, nextStep, siteCenter, siteStatus, sortSites } from '../sites';
@@ -84,13 +86,14 @@ function SiteRow({ site, isSelected, onSelect, onOpen, onOpenMenu }) {
       <TableCell padding="checkbox" onClick={stop}>
         <Checkbox size="small" checked={isSelected} onChange={onSelect} inputProps={{ 'aria-label': `Select ${site.label}` }} />
       </TableCell>
-      <TableCell sx={{ maxWidth: { xs: 150, sm: 260 } }}>
+      <TableCell sx={{ width: 48, pr: '0 !important' }}><ParcelSketch site={site} /></TableCell>
+      <TableCell sx={{ maxWidth: { xs: 160, sm: 280 } }}>
         <Link
           component="button"
           variant="body2"
           underline="hover"
           onClick={(e) => { stop(e); onOpen(); }}
-          sx={{ fontWeight: 600, textAlign: 'left', overflowWrap: 'anywhere' }}
+          sx={{ fontSize: 15, fontWeight: 650, textAlign: 'left', overflowWrap: 'anywhere' }}
         >
           {site.label}
         </Link>
@@ -100,10 +103,13 @@ function SiteRow({ site, isSelected, onSelect, onOpen, onOpenMenu }) {
           </Typography>
         )}
       </TableCell>
-      <TableCell sx={NOT_ON_PHONES}><StatusChip label={status.label} color={status.chipColor} /></TableCell>
+      <TableCell sx={{ ...NOT_ON_PHONES, whiteSpace: 'nowrap' }}><PointMark isDone={status.isDone} />{status.label}</TableCell>
       <TableCell><Result site={site} /></TableCell>
       <TableCell align="right" sx={NOT_ON_PHONES}>{lots === 0 ? 'None fit' : lots ?? '-'}</TableCell>
-      <TableCell align="right" sx={WIDE}>{formatParcelSize(site.areaSqft)}</TableCell>
+      <TableCell align="right" sx={WIDE}>
+        {formatSqft(site.areaSqft)}
+        <Typography variant="caption" color="text.secondary" component="p">{formatAcres(site.areaSqft)} acres</Typography>
+      </TableCell>
       <TableCell sx={WIDE}>{site.zoningForm.district_code.trim() || '-'}</TableCell>
       <TableCell align="right" sx={{ ...WIDE, whiteSpace: 'nowrap' }}>{formatDate(site.updatedAt)}</TableCell>
       <TableCell padding="checkbox" onClick={stop}>
@@ -146,15 +152,10 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
     downloadCsv(`sites-${day}.csv`, csvRows(selected.length > 0 ? selected : visible));
   };
 
-  const fromMenu = (action) => () => { setMenu(null); action(menu.site); };
-
   return (
     <Box component="main" sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
       <Box sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 4 }, py: { xs: 2.5, md: 4 } }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-          <Typography variant="h1">Sites</Typography>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={onAdd} sx={{ flexShrink: 0 }}>Add a site</Button>
-        </Box>
+        <Typography variant="h1">Sites</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
           Saved in this browser only. Clearing its site data removes them.
         </Typography>
@@ -162,21 +163,21 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
         {error && <Alert severity="error" onClose={onCloseError} sx={{ mb: 2 }}>{error}</Alert>}
 
         {sites.length === 0 ? (
-          <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
+          <Box sx={{ border: '1px solid', borderColor: 'text.primary', bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
             <Typography variant="h2">No sites yet</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
               Every parcel you add is listed here, with its progress and result.
             </Typography>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={onAdd}>New site</Button>
           </Box>
         ) : (
-          <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+          <Box sx={{ border: '1px solid', borderColor: 'text.primary', bgcolor: 'background.paper' }}>
             <Tabs
               value={status}
               onChange={(_, value) => onViewChange({ ...view, status: value })}
               variant="scrollable"
               scrollButtons={false}
               aria-label="Filter by status"
-              sx={{ minHeight: 44, borderBottom: '1px solid', borderColor: 'divider' }}
             >
               <Tab value={ALL} label={`All (${found.length})`} />
               {Object.entries(SITE_STATUS_CONFIG).map(([key, { label }]) => (
@@ -205,7 +206,7 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
             </Box>
 
             <TableContainer>
-              <Table sx={{ '& .MuiTableCell-root': { fontSize: 13, px: 1.5, py: 1 }, '& .MuiTableCell-paddingCheckbox': { px: 0.5 }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
+              <Table sx={{ '& .MuiTableCell-root': { fontSize: 14, px: { xs: 0.75, sm: 1.5 }, py: 1 }, '& .MuiTableCell-paddingCheckbox': { px: 0.5 }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
                 <TableHead>
                   <TableRow>
                     <TableCell padding="checkbox">
@@ -217,6 +218,7 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
                         inputProps={{ 'aria-label': 'Select all sites shown' }}
                       />
                     </TableCell>
+                    <TableCell />
                     {COLUMNS.map((column) => (
                       <TableCell
                         key={column.key}
@@ -249,7 +251,7 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
                   ))}
                   {visible.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={COLUMNS.length + 2} align="center" sx={{ color: 'text.secondary' }}>
+                      <TableCell colSpan={COLUMNS.length + 3} align="center" sx={{ color: 'text.secondary' }}>
                         No sites match.
                       </TableCell>
                     </TableRow>
@@ -261,15 +263,13 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
         )}
       </Box>
 
-      <Menu anchorEl={menu?.anchor} open={menu !== null} onClose={() => setMenu(null)} MenuListProps={{ dense: true }}>
-        <MenuItem onClick={fromMenu(onEditDetails)}><ListItemText>Name and notes</ListItemText></MenuItem>
-        {menu?.site.reportId && (
-          <MenuItem component="a" href={`/r/${menu.site.reportId}`} target="_blank" onClick={() => setMenu(null)}>
-            <ListItemText>Open shared report</ListItemText>
-          </MenuItem>
-        )}
-        <MenuItem onClick={fromMenu((site) => onRemove([site]))}><ListItemText>Remove</ListItemText></MenuItem>
-      </Menu>
+      <SiteMenu
+        site={menu?.site}
+        anchorEl={menu?.anchor ?? null}
+        onClose={() => setMenu(null)}
+        onEditDetails={onEditDetails}
+        onRemove={(site) => onRemove([site])}
+      />
     </Box>
   );
 }

@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import {
   Box, Typography, ToggleButtonGroup, ToggleButton,
   IconButton, FormControlLabel, Checkbox,
-  Popover, Tooltip, Divider,
+  Popover, Tooltip,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -13,71 +13,21 @@ import { BASE_MAPS } from '../config';
 import AddressSearch from './AddressSearch';
 import { SectionLabel } from './shared';
 
-function ToolButton({ icon, active, onClick, tooltip }) {
+function ToolButton({ icon, active = false, onClick, tooltip }) {
   return (
     <Tooltip title={tooltip} placement="right" arrow>
       <IconButton
         onClick={onClick}
         sx={{
-          width: 36,
-          height: 36,
-          borderRadius: 1,
-          bgcolor: active ? '#eff6ff' : '#fff',
-          border: '1px solid',
-          borderColor: active ? 'primary.main' : 'divider',
-          color: active ? 'primary.main' : 'text.secondary',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-          '&:hover': {
-            bgcolor: active ? '#dbeafe' : '#f8fafc',
-            borderColor: active ? 'primary.main' : 'text.secondary',
-          },
+          width: 40, height: 40, borderRadius: 0, color: 'text.primary',
+          '& + &': { borderTop: '1px solid', borderColor: 'divider' },
+          '&:hover': { bgcolor: 'background.default' },
+          ...(active && { '&, &:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' } }),
         }}
       >
         {icon}
       </IconButton>
     </Tooltip>
-  );
-}
-
-function ZoomWidget({ mapRef }) {
-  const zoom = (delta) => {
-    const view = mapRef.current?.getView();
-    if (!view) return;
-    view.animate({ zoom: view.getZoom() + delta, duration: 200 });
-  };
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        border: '1px solid',
-        borderColor: 'divider',
-        borderRadius: 1,
-        overflow: 'hidden',
-        bgcolor: '#fff',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-      }}
-    >
-      <Tooltip title="Zoom in" placement="right" arrow>
-        <IconButton
-          size="small"
-          onClick={() => zoom(1)}
-          sx={{ width: 36, height: 36, borderRadius: 0, color: 'text.secondary', '&:hover': { bgcolor: '#f8fafc' } }}
-        >
-          <AddIcon sx={{ fontSize: 16 }} />
-        </IconButton>
-      </Tooltip>
-      <Divider />
-      <Tooltip title="Zoom out" placement="right" arrow>
-        <IconButton
-          size="small"
-          onClick={() => zoom(-1)}
-          sx={{ width: 36, height: 36, borderRadius: 0, color: 'text.secondary', '&:hover': { bgcolor: '#f8fafc' } }}
-        >
-          <RemoveIcon sx={{ fontSize: 16 }} />
-        </IconButton>
-      </Tooltip>
-    </Box>
   );
 }
 
@@ -183,6 +133,11 @@ export default function MapControls({
         : { panel, anchor: e.currentTarget }
     );
 
+  const zoomBy = (delta) => {
+    const view = mapRef.current.getView();
+    view.animate({ zoom: view.getZoom() + delta, duration: 200 });
+  };
+
   const closePopover = useCallback(() => setPopover({ panel: null, anchor: null }), []);
 
   return (
@@ -194,7 +149,9 @@ export default function MapControls({
         zIndex: 100,
         display: 'flex',
         flexDirection: 'column',
-        gap: 1,
+        bgcolor: 'background.paper',
+        border: '1px solid',
+        borderColor: 'text.primary',
       }}
     >
       {onFindPlace && (
@@ -206,7 +163,8 @@ export default function MapControls({
         />
       )}
 
-      <ZoomWidget mapRef={mapRef} />
+      <ToolButton icon={<AddIcon sx={{ fontSize: 18 }} />} onClick={() => zoomBy(1)} tooltip="Zoom in" />
+      <ToolButton icon={<RemoveIcon sx={{ fontSize: 18 }} />} onClick={() => zoomBy(-1)} tooltip="Zoom out" />
 
       <ToolButton
         icon={<MapOutlinedIcon sx={{ fontSize: 18 }} />}

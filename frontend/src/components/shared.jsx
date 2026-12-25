@@ -3,6 +3,10 @@
  *
  * Components:
  *   Section            - titled panel section, always open
+ *   Step               - numbered section that shows when it is done
+ *   TitleBlock         - ruled row of facts, like the title block of a plat
+ *   PointMark          - open or filled circle, for in progress and done
+ *   LotNumber          - circled lot number in the lot's color
  *   CollapsibleSection - titled panel section with expand/collapse toggle
  *   SectionLabel       - small heading for sub-sections
  *   SplitFlags         - what is wrong with a split line the user drew
@@ -12,17 +16,18 @@
 
 import { useRef, useState } from 'react';
 import { Alert, Box, Typography, Chip, ButtonBase, Collapse } from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { SPLIT_FLAG_CONFIG, snakeToTitle } from '../config';
+import { MAP_LAYER_STYLES, SPLIT_FLAG_CONFIG, snakeToTitle } from '../config';
 
 // ── Color palette for StatusChip ─────────────────────────────────────────────
 // Add entries here when a new semantic color is needed.
 
 const CHIP_COLORS = {
-  green:  { bg: '#dcfce7', color: '#166534' },
-  yellow: { bg: '#fef9c3', color: '#854d0e' },
-  red:    { bg: '#fee2e2', color: '#991b1b' },
-  gray:   { bg: '#f1f5f9', color: '#475569' },
+  green:  { bg: '#ddebdf', color: '#17553a' },
+  yellow: { bg: '#f6e8c3', color: '#6b4700' },
+  red:    { bg: '#f7dcd8', color: '#8c1d17' },
+  gray:   { bg: '#e6e9e4', color: '#414c46' },
 };
 
 const SECTION_SX = { borderBottom: '1px solid', borderColor: 'divider' };
@@ -38,6 +43,82 @@ export function Section({ title, action, children }) {
         {action}
       </Box>
       {children}
+    </Box>
+  );
+}
+
+/** A numbered part of the setup. `summary` is what the user chose, once `isDone`. */
+export function Step({ number, title, isDone, summary, action, children }) {
+  return (
+    <Box component="section" sx={{ ...SECTION_SX, px: 2.5, py: 2, display: 'grid', gridTemplateColumns: '26px 1fr', columnGap: 1.5 }}>
+      <Box
+        aria-hidden
+        sx={{
+          width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center',
+          border: '1.5px solid', borderColor: 'text.primary', fontSize: 14, fontWeight: 650,
+          ...(isDone && { bgcolor: 'text.primary', color: 'background.paper' }),
+        }}
+      >
+        {isDone ? <CheckIcon sx={{ fontSize: 16 }} /> : number}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 26 }}>
+          <Typography variant="h2">{title}</Typography>
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ ml: 'auto' }}>{isDone && summary}</Typography>
+          {action}
+        </Box>
+        {children && <Box sx={{ mt: 1 }}>{children}</Box>}
+      </Box>
+    </Box>
+  );
+}
+
+/** `cells` are `{label, value, color, grow}`. */
+export function TitleBlock({ cells, sx }) {
+  return (
+    <Box
+      component="dl"
+      sx={{ display: 'flex', m: 0, flexShrink: 0, borderBottom: '1px solid', borderColor: 'text.primary', ...sx }}
+    >
+      {cells.map(({ label, value, color, grow = 1 }) => (
+        <Box
+          key={label}
+          sx={{ flex: `${grow} 1 0`, minWidth: 0, px: 1.5, py: 1, '&:first-of-type': { pl: 2.5 }, '&:not(:first-of-type)': { borderLeft: '1px solid', borderColor: 'text.primary' } }}
+        >
+          <Typography component="dt" noWrap color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.3 }}>{label}</Typography>
+          <Typography component="dd" noWrap title={String(value)} sx={{ m: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35, color }}>{value}</Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/** Surveyors draw a found point as an open circle and a set one as a filled circle. */
+export function PointMark({ isDone }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={{
+        display: 'inline-block', width: 10, height: 10, mr: 0.875, borderRadius: '50%', verticalAlign: '-0.5px',
+        border: '2px solid', borderColor: 'text.primary', bgcolor: isDone ? 'text.primary' : 'transparent',
+      }}
+    />
+  );
+}
+
+export function LotNumber({ index }) {
+  const { colors } = MAP_LAYER_STYLES.proposedLot;
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-grid', placeItems: 'center', width: 22, height: 22, borderRadius: '50%',
+        border: '1.5px solid', borderColor: 'text.primary', bgcolor: `${colors[index % colors.length]}99`,
+        fontSize: 12, fontWeight: 650,
+      }}
+    >
+      {index + 1}
     </Box>
   );
 }
@@ -131,7 +212,7 @@ export function StatusChip({ label, color = 'gray', sx }) {
     <Chip
       label={label}
       size="small"
-      sx={{ fontSize: 11, fontWeight: 500, height: 20, bgcolor: c.bg, color: c.color, ...sx }}
+      sx={{ fontSize: 12, fontWeight: 600, height: 20, borderRadius: 0.5, '& .MuiChip-label': { px: 0.75 }, bgcolor: c.bg, color: c.color, ...sx }}
     />
   );
 }

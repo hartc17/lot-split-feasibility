@@ -4,7 +4,7 @@ import { formatFeet } from '../config';
 
 const SHORT_EDGE_FT = 10;
 
-export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) {
+export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge, onHoverEdge }) {
   const [showShort, setShowShort] = useState(false);
 
   const isSelected = (e) => selectedEdgeIndices.includes(e.index);
@@ -13,7 +13,6 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
   // A parcel made only of short edges, such as a circle, still needs something to pick.
   const showAll    = showShort || shortCount === edges.length;
   const visible    = showAll ? edges : edges.filter((e) => !isShort(e));
-  const totalFt    = edges.filter(isSelected).reduce((sum, e) => sum + e.length_ft, 0);
 
   return (
     <Box>
@@ -22,7 +21,7 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
         pieces, pick the first and last.
       </Typography>
 
-      <List dense disablePadding sx={{ maxHeight: 176, overflowY: 'auto' }}>
+      <List dense disablePadding sx={{ maxHeight: 176, overflowY: 'auto', borderTop: '1px solid', borderColor: 'divider' }}>
         {visible.map((edge) => {
           const selected = isSelected(edge);
           return (
@@ -31,13 +30,15 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
               selected={selected}
               aria-pressed={selected}
               onClick={() => onToggleEdge(edge.index)}
+              onMouseEnter={() => onHoverEdge(edge.index)}
+              onMouseLeave={() => onHoverEdge(null)}
               sx={{
                 justifyContent: 'space-between',
-                borderRadius: 1,
                 py: 0.5,
                 px: 1,
-                mb: 0.25,
-                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: '#dcfce7', color: '#166534' },
+                borderBottom: '1px solid',
+                borderColor: 'divider',
+                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'secondary.main', color: 'secondary.contrastText' },
               }}
             >
               <Typography variant="caption" fontWeight={selected ? 600 : 400}>
@@ -51,16 +52,11 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge }) 
         })}
       </List>
 
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5, minHeight: 30 }}>
-        <Typography variant="caption" fontWeight={600} sx={{ px: 1 }}>
-          {selectedEdgeIndices.length > 0 && `${formatFeet(totalFt)} on the road`}
-        </Typography>
-        {shortCount > 0 && shortCount < edges.length && (
-          <Button onClick={() => setShowShort((s) => !s)}>
-            {showShort ? 'Hide' : 'Show'} {shortCount} under {SHORT_EDGE_FT} ft
-          </Button>
-        )}
-      </Box>
+      {shortCount > 0 && shortCount < edges.length && (
+        <Button onClick={() => setShowShort((s) => !s)} sx={{ mt: 0.5, px: 1 }}>
+          {showShort ? 'Hide' : 'Show'} {shortCount} under {SHORT_EDGE_FT} ft
+        </Button>
+      )}
     </Box>
   );
 }
