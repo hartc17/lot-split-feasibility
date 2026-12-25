@@ -17,12 +17,12 @@ import ShareBar from './components/ShareBar';
 import { CollapsibleSection, Step } from './components/shared';
 import { useParcels } from './hooks/useParcels';
 import {
-  BASE_MAPS, CLICK, NEXT_PARCEL_HASH, SATELLITE, SITES_HASH, SOURCE_LABELS, formatAcres, formatFeet, formatSqft,
+  BASE_MAPS, CLICK, NEXT_PARCEL_HASH, SATELLITE, SITES_HASH, SOURCE_LABELS, formatAcres, formatSqft,
 } from './config';
 import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
 import { parcelSides, roadSides } from './sides';
-import { DEFAULT_VIEW, nextDrawnLabel, rulesToCopy } from './sites';
+import { DEFAULT_VIEW, firstLayout, nextDrawnLabel, rulesToCopy } from './sites';
 import { ZONING_DEFAULTS, isZoningComplete, parseForm } from './zoningFields';
 import {
   parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookupParcel,
@@ -216,7 +216,7 @@ export default function App() {
       });
       const data = await runFeasibility(sent);
       if (!isLatest()) return;
-      update(site.id, { results: data, request: sent, reportId: null, selectedScenario: 0, loading: false });
+      update(site.id, { results: data, request: sent, reportId: null, selectedScenario: firstLayout(data), loading: false });
       if (showWhenDone && openIdRef.current === site.id) setTab('results');
     } catch (err) {
       if (!isLatest()) return;
@@ -445,9 +445,6 @@ export default function App() {
     : null;
   const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
 
-  const rules                = showResults && parseForm(zoningForm);
-  const roadFt               = road.reduce((sum, side) => sum + side.lengthFt, 0);
-
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
   const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
@@ -654,10 +651,10 @@ export default function App() {
         {showResults && (
           <ResultsPanel
             results={results}
+            rules={request.zoning}
+            ownSplit={activeParcel.splitSections}
             selectedScenario={activeParcel.selectedScenario}
             onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
-            lotsHiddenBySplitLines={hasSplitLines}
-            basis={`For lots of at least ${rules.min_lot_area_sqft.toLocaleString()} sq ft and ${rules.min_lot_width_ft.toLocaleString()} ft wide, with ${formatFeet(roadFt)} on the road.`}
             onChangeRules={() => setTab('setup')}
           />
         )}

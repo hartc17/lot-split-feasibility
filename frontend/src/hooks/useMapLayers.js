@@ -42,6 +42,18 @@ function circleStyle({ radius, stroke, fill }, geometry) {
   });
 }
 
+const middle = (feature) => feature.getGeometry().getInteriorPoint();
+
+/** Plats number each lot in a circle. */
+function numberStyle(index) {
+  const { number, label } = S.proposedLot;
+  return new Style({
+    geometry: middle,
+    image: new CircleStyle({ radius: number.radius, stroke: new Stroke(number.stroke), fill: new Fill(number.fill) }),
+    text: new TextStyle({ text: String(index + 1), font: number.font, fill: new Fill({ color: label.color }), offsetY: 1 }),
+  });
+}
+
 // ── Layer builders ────────────────────────────────────────────────────────────
 
 function buildParcelLayer(source, activeIdRef) {
@@ -111,10 +123,10 @@ function buildSplitSectionLayer(source) {
     source,
     style: (feature) => {
       const cfg = feature.get('viable') ? S.splitSection.viable : S.splitSection.notViable;
-      return new Style({
-        stroke: new Stroke(cfg.stroke),
-        fill:   new Fill(cfg.fill),
-      });
+      return [
+        new Style({ stroke: new Stroke(cfg.stroke), fill: new Fill(cfg.fill) }),
+        numberStyle(feature.get('sectionIndex')),
+      ];
     },
     zIndex: 5,
   });
@@ -131,21 +143,13 @@ function buildProposedLotLayer(source) {
         return new Style({ stroke: new Stroke({ color: line.color, ...cfg.buildable }) });
       }
       const color    = cfg.colors[feature.get('lotIndex') % cfg.colors.length];
-      const middle   = (f) => f.getGeometry().getInteriorPoint();
       const ink      = new Fill({ color: cfg.label.color });
       return [
         new Style({
           stroke: new Stroke(line),
           fill:   new Fill({ color: `${color}${onPhoto ? cfg.fillAlphaOnPhoto : cfg.fillAlpha}` }),
         }),
-        // Plats number each lot in a circle.
-        new Style({
-          geometry: middle,
-          image: new CircleStyle({
-            radius: cfg.number.radius, stroke: new Stroke(cfg.number.stroke), fill: new Fill(cfg.number.fill),
-          }),
-          text: new TextStyle({ text: String(feature.get('lotIndex') + 1), font: cfg.number.font, fill: ink, offsetY: 1 }),
-        }),
+        numberStyle(feature.get('lotIndex')),
         new Style({
           geometry: middle,
           text: new TextStyle({

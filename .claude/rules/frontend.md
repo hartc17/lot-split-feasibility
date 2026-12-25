@@ -21,6 +21,7 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 |---|---|
 | `COLORS`, `FONT`, `HEADLINE_FONT` | Colors and lettering for the theme and the map canvas |
 | `VERDICT_CONFIG` | `recommendation` string → `{label, color}` |
+| `UNCHECKED_LABELS`, `UNCHECKED_ADVICE` | `not_checked` value → name, and a first step to check it |
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
 | `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
@@ -44,7 +45,6 @@ Reusable components that encode the repeated visual patterns across all sidebar 
 |---|---|---|
 | `Section` | Titled sidebar section, always open | `title`, `action` |
 | `Step` | Numbered setup section with a check when done | `number`, `title`, `isDone`, `summary`, `action` |
-| `Facts` | Row of labelled values | `items`: `{label, value}` |
 | `PointMark` | Open or filled circle for in progress and done | `isDone` |
 | `LotNumber` | Circled lot number in the lot's color | `index` |
 | `SectionLabel` | Small heading inside a section | `sx` for spacing overrides |

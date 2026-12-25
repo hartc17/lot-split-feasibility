@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyPatch, headline, matchesSearch, mostLots, nextDrawnLabel, nextStep, rulesToCopy, siteCenter, siteStatus, sketch, sortSites,
+  applyPatch, firstLayout, headline, matchesSearch, mostLots, nextDrawnLabel, nextStep, rulesToCopy, siteCenter, siteStatus, sketch, sortSites,
 } from './sites.js';
 import { ZONING_DEFAULTS } from './zoningFields.js';
 
@@ -37,6 +37,11 @@ test('the headline is the number of lots, and says when buildings were not check
   assert.equal(headline({ scenarios: [], not_checked: [] }), 'No split fits');
   assert.equal(headline({ scenarios: lots(2, 2), not_checked: ['WETLANDS'] }), 'Fits 2 lots');
   assert.equal(headline({ scenarios: lots(2, 3), not_checked: ['EXISTING_BUILDINGS'] }), 'Fits up to 3 lots, if vacant');
+});
+
+test('results open on the layout with the most lots', () => {
+  assert.equal(firstLayout({ scenarios: [2, 5, 5, 2].map((n) => ({ num_resulting_lots: n })) }), 1);
+  assert.equal(firstLayout({ scenarios: [] }), 0);
 });
 
 test('offers complete rules from other sites once each, latest first', () => {
