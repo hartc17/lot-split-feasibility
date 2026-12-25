@@ -4,7 +4,6 @@
  * Components:
  *   Section            - titled panel section, always open
  *   Step               - numbered section that shows when it is done
- *   Facts              - row of labelled values
  *   PointMark          - open or filled circle, for in progress and done
  *   LotNumber          - circled lot number in the lot's color
  *   CollapsibleSection - titled panel section with expand/collapse toggle
@@ -73,20 +72,6 @@ export function Step({ number, title, isDone, summary, action, children }) {
   );
 }
 
-/** `items` are `{label, value}`. */
-export function Facts({ items, sx }) {
-  return (
-    <Box component="dl" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, m: 0, flexShrink: 0, ...sx }}>
-      {items.map(({ label, value }) => (
-        <Box key={label} sx={{ minWidth: 0 }}>
-          <Typography component="dt" noWrap color="text.secondary" sx={{ fontSize: 12, lineHeight: 1.3 }}>{label}</Typography>
-          <Typography component="dd" noWrap title={String(value)} sx={{ m: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35 }}>{value}</Typography>
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
 export function PointMark({ isDone }) {
   return (
     <Box
@@ -100,14 +85,15 @@ export function PointMark({ isDone }) {
   );
 }
 
-export function LotNumber({ index }) {
+/** `color` replaces the lot's own color. */
+export function LotNumber({ index, color }) {
   const { colors } = MAP_LAYER_STYLES.proposedLot;
   return (
     <Box
       component="span"
       sx={{
         display: 'inline-grid', placeItems: 'center', width: 22, height: 22, borderRadius: '50%',
-        border: '1.5px solid', borderColor: 'text.primary', bgcolor: `${colors[index % colors.length]}99`,
+        border: '1.5px solid', borderColor: 'text.primary', bgcolor: color ?? `${colors[index % colors.length]}99`,
         fontSize: 12, fontWeight: 650,
       }}
     >

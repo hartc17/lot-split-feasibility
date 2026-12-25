@@ -110,15 +110,6 @@ export const LAYOUT_LABELS = {
   FLAG_LOT:       'Flag lot',
 };
 
-// ── Risk flags (from app/engine/types.py ConstraintSeverity) ─────────────────
-
-export const FLAG_SEVERITY_CONFIG = {
-  BLOCKING:      { alertSeverity: 'error' },
-  SIGNIFICANT:   { alertSeverity: 'warning' },
-  MINOR:         { alertSeverity: 'info' },
-  INFORMATIONAL: { alertSeverity: 'info' },
-};
-
 // ── Problems with a split line you drew (RiskCategory values in ManualSplitEvaluation.flags) ──
 
 export const SPLIT_FLAG_CONFIG = {
@@ -139,6 +130,17 @@ export const FLOOD_RISK_CONFIG = {
 };
 
 // ── Checks not performed (from app/scoring/scoring.py UncheckedRisk) ─────────
+
+// Who or what can answer each one, for the list of what is left to check.
+export const UNCHECKED_ADVICE = {
+  EXISTING_BUILDINGS: 'Look at the Satellite base map. These results assume the parcel is vacant.',
+  FLOOD_ZONES:        "Look up the address in FEMA's Flood Map Service Center.",
+  WETLANDS:           'Start with the National Wetlands Inventory map.',
+  STEEP_SLOPES:       'Look at the contour lines on the Topo base map.',
+  SEWER_AND_SEPTIC:   'Ask the utility about sewer, or the county health department about septic.',
+  EASEMENTS:          'Order a title search and read the recorded plat.',
+  MARKET_VALUE:       'Compare recent sales of similar lots nearby.',
+};
 
 export const UNCHECKED_LABELS = {
   EXISTING_BUILDINGS: 'Existing buildings',

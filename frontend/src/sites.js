@@ -27,6 +27,12 @@ export function mostLots(site) {
   return site.results && Math.max(0, ...site.results.scenarios.map((s) => s.num_resulting_lots));
 }
 
+/** The layout to open results on: the one the headline is about. */
+export function firstLayout({ scenarios }) {
+  const counts = scenarios.map((s) => s.num_resulting_lots);
+  return Math.max(0, counts.indexOf(Math.max(...counts)));
+}
+
 /** The answer in a few words, such as "Fits up to 3 lots". */
 export function headline({ scenarios, not_checked: notChecked }) {
   if (scenarios.length === 0) return 'No split fits';

@@ -6,6 +6,7 @@ import ResultsPanel from './ResultsPanel';
 import { Section, SectionLabel, StatRow } from './shared';
 import { fetchReport, parseGeojson } from '../api';
 import { BASE_MAPS } from '../config';
+import { firstLayout } from '../sites';
 import { FIELDS, GROUPS } from '../zoningFields';
 
 const NONE = [];
@@ -42,6 +43,7 @@ export default function ReportView({ reportId }) {
         const { polygon, edges } = await parseGeojson(saved.request.geometry);
         if (!isCurrent) return;
         document.title = `${saved.label} - Lot Split Feasibility`;
+        setSelected(firstLayout(saved.result));
         setReport({
           ...saved,
           parcels: [{ id: saved.id, polygon4326: polygon, edges }],
@@ -92,9 +94,10 @@ export default function ReportView({ reportId }) {
             </Section>
             <ResultsPanel
               results={result}
+              rules={request.zoning}
+              ownSplit={result.manual_split}
               selectedScenario={selected}
               onSelectScenario={setSelected}
-              lotsHiddenBySplitLines={splitLines.length > 0}
             />
             <Section title="Zoning rules used"><RulesUsed zoning={request.zoning} /></Section>
           </>

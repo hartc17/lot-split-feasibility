@@ -664,7 +664,7 @@ HTML template (Jinja2) + SVG lot diagram from engine geometry output. PDF export
 React 18 + MUI v5 + OpenLayers 9.x SPA. Source in `frontend/`, built to `app/static/` via Vite (`base: '/static/'`). Features: file upload (GeoJSON/KML/SHP zip), freehand polygon draw, per-edge click selection with live length labels, zoning rules form, verdict card + sub-score breakdown, scenarios table. Assets served via FastAPI `StaticFiles` mount at `/static/`.
 
 **Phase 7 — Scoring & risk model (✅ complete).**
-`app/scoring/scoring.py` — deterministic 0–100 score across four weighted sub-scores (zoning compliance 40%, physical buildability 30%, access/utility 15%, process complexity 15%). Financial upside is left out until Phase 8 supplies real values, because a placeholder would have skewed every score. `score_result()` returns a `FeasibilityScore` with sub-score breakdowns and a `Recommendation` enum (PURSUE / PURSUE_WITH_CAUTION / UNLIKELY / NOT_FEASIBLE). The response also lists what was not checked. Score and verdict card rendered in the UI.
+`app/scoring/scoring.py` — deterministic 0–100 score across four weighted sub-scores (zoning compliance 40%, physical buildability 30%, access/utility 15%, process complexity 15%). Financial upside is left out until Phase 8 supplies real values, because a placeholder would have skewed every score. `score_result()` returns a `FeasibilityScore` with sub-score breakdowns and a `Recommendation` enum (PURSUE / PURSUE_WITH_CAUTION / UNLIKELY / NOT_FEASIBLE). The response also lists what was not checked. Since Phase 20, a serious risk on the best split caps the verdict at PURSUE_WITH_CAUTION. Score and verdict card rendered in the UI.
 
 **Phase 8 — Comps/valuation layer (not planned).**
 Cut from scope: reliable sales data needs a paid license.
@@ -725,6 +725,9 @@ Colors, typefaces and surfaces suit people in real estate finance, as [decision 
 
 **Phase 19 - Side panel usability (✅ complete).**
 The user picks named sides instead of edges, and the answer updates while they change the rules, as [decision 12](../../decisions/0012-sides-not-edges-and-live-answers.md) explains.
+
+**Phase 20 - Results tab (✅ complete).**
+Results follow the questions of someone screening a deal, and a serious risk caps the verdict, as [decision 13](../../decisions/0013-results-answer-the-analysts-questions.md) explains.
 
 ---
 

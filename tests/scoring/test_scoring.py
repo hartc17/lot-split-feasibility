@@ -302,6 +302,21 @@ def test_recommend_overall_70_or_above_is_pursue():
     assert _recommend(_result(), 100) == Recommendation.PURSUE
 
 
+def test_recommend_serious_risk_on_the_best_split_is_never_plain_pursue():
+    for severity in (ConstraintSeverity.BLOCKING, ConstraintSeverity.SIGNIFICANT):
+        flag = RiskFlag(
+            RiskCategory.FLOOD_ZONE_EXPOSURE, severity, "In a FEMA floodway: Lot 1 (87%)."
+        )
+        r = _result(scenarios=[_scenario(risk_flags=[flag])])
+        assert score_result(r).recommendation == Recommendation.PURSUE_WITH_CAUTION
+
+
+def test_recommend_minor_risk_can_still_be_pursue():
+    flag = RiskFlag(RiskCategory.FLOOD_ZONE_EXPOSURE, ConstraintSeverity.MINOR, "test")
+    r = _result(scenarios=[_scenario(risk_flags=[flag])])
+    assert score_result(r).recommendation == Recommendation.PURSUE
+
+
 def test_recommend_overall_50_to_69_is_pursue_with_caution():
     assert _recommend(_result(), 50) == Recommendation.PURSUE_WITH_CAUTION
     assert _recommend(_result(), 69) == Recommendation.PURSUE_WITH_CAUTION

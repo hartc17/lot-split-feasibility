@@ -230,7 +230,12 @@ def _recommend(result: SubdivisionFeasibilityResult, overall: int) -> Recommenda
 
     if has_disqualifying or not result.scenarios or overall < 30:
         return Recommendation.NOT_FEASIBLE
-    if overall >= 70:
+    # The score is an average, so one serious risk can hide behind good marks elsewhere.
+    has_serious_risk = any(
+        f.severity in (ConstraintSeverity.BLOCKING, ConstraintSeverity.SIGNIFICANT)
+        for f in result.scenarios[0].risk_flags
+    )
+    if overall >= 70 and not has_serious_risk:
         return Recommendation.PURSUE
     if overall >= 50:
         return Recommendation.PURSUE_WITH_CAUTION
