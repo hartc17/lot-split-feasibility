@@ -5,7 +5,8 @@ import theme from './theme';
 import App from './App';
 import ReportView from './components/ReportView';
 import 'ol/ol.css';
-import '@fontsource-variable/national-park';
+import '@fontsource-variable/libre-franklin';
+import '@fontsource-variable/source-serif-4';
 
 const reportId = window.location.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1];
 

@@ -511,7 +511,7 @@ export default function App() {
     >
       {parcelLoaded && (
         <Facts
-          sx={{ px: 2.5, pt: 2, pb: 1.75 }}
+          sx={{ px: 2.5, pt: 2, pb: 1 }}
           items={[
             { label: 'Area', value: formatSqft(activeParcel.areaSqft) },
             { label: 'Acres', value: formatAcres(activeParcel.areaSqft) },
@@ -526,7 +526,7 @@ export default function App() {
           value={showResults ? 'results' : 'setup'}
           onChange={(_, value) => setTab(value)}
           variant="fullWidth"
-          sx={{ flexShrink: 0, mx: 2.5, mb: 1 }}
+          sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}
         >
           <Tab value="setup" label="Parcel and rules" />
           <Tab value="results" label="Results" disabled={!results} />

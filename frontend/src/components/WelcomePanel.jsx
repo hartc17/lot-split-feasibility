@@ -10,7 +10,7 @@ const STEPS = [
 ];
 
 /** The sample parcel, split, drawn the way the map draws a result. */
-function PlatFigure() {
+function SplitFigure() {
   const [first, second] = MAP_LAYER_STYLES.proposedLot.colors;
   const lots = [
     { x: 40, width: 128, fill: first, label: '74 ft' },
@@ -44,7 +44,7 @@ export default function WelcomePanel({ onLoadSample, ...addParcelProps }) {
 
   return (
     <Box sx={{ px: 3, py: 3.5 }}>
-      <PlatFigure />
+      <SplitFigure />
       <Typography variant="h1" sx={{ fontSize: 32 }}>Could this parcel be split into more lots?</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 3 }}>
         See which lot layouts fit the zoning rules, where existing buildings and flood zones get in

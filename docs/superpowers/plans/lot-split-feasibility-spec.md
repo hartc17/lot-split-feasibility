@@ -720,6 +720,9 @@ The map is drawn like a recorded plat, as [decision 10](../../decisions/0010-dra
 The header holds the only link to the sites table, followed by the open site's name and menu.
 Setup is three numbered steps, and results start with the number of lots that fit.
 
+**Phase 18 - Investment look (✅ complete).**
+Colors, typefaces and surfaces suit people in real estate finance, as [decision 11](../../decisions/0011-look-like-an-investment-firm.md) explains.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

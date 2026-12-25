@@ -12,9 +12,9 @@ export default function SiteTitle({ site, onEditDetails, onRemove }) {
         onClick={(e) => setAnchorEl(e.currentTarget)}
         aria-haspopup="menu"
         aria-label={`Actions for ${site.label}`}
-        sx={{ minWidth: 0, px: 0.75, py: 0.5, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+        sx={{ minWidth: 0, px: 0.75, py: 0.5, borderRadius: 1, '&:hover': { bgcolor: 'rgba(255,255,255,0.12)' } }}
       >
-        <Typography component="h1" noWrap title={site.label} sx={{ fontSize: 17, fontWeight: 650 }}>{site.label}</Typography>
+        <Typography component="h1" noWrap title={site.label} sx={{ fontSize: 16, fontWeight: 600 }}>{site.label}</Typography>
         <ExpandMoreIcon sx={{ fontSize: 20, ml: 0.25 }} />
       </ButtonBase>
       <SiteMenu site={site} anchorEl={anchorEl} onClose={() => setAnchorEl(null)} onEditDetails={onEditDetails} onRemove={onRemove} />

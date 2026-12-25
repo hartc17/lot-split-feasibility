@@ -93,7 +93,7 @@ function SiteRow({ site, isSelected, onSelect, onOpen, onOpenMenu }) {
           variant="body2"
           underline="hover"
           onClick={(e) => { stop(e); onOpen(); }}
-          sx={{ color: 'text.primary', fontSize: 15, fontWeight: 650, textAlign: 'left', overflowWrap: 'anywhere' }}
+          sx={{ color: 'text.primary', fontWeight: 600, textAlign: 'left', overflowWrap: 'anywhere' }}
         >
           {site.label}
         </Link>
@@ -106,7 +106,7 @@ function SiteRow({ site, isSelected, onSelect, onOpen, onOpenMenu }) {
       <TableCell sx={{ ...NOT_ON_PHONES, whiteSpace: 'nowrap' }}><PointMark isDone={status.isDone} />{status.label}</TableCell>
       <TableCell><Result site={site} /></TableCell>
       <TableCell align="right" sx={NOT_ON_PHONES}>{lots === 0 ? 'None fit' : lots ?? '-'}</TableCell>
-      <TableCell align="right" sx={WIDE}>
+      <TableCell align="right" sx={{ ...WIDE, whiteSpace: 'nowrap' }}>
         {formatSqft(site.areaSqft)}
         <Typography variant="caption" color="text.secondary" component="p">{formatAcres(site.areaSqft)} acres</Typography>
       </TableCell>
@@ -163,7 +163,7 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
         {error && <Alert severity="error" onClose={onCloseError} sx={{ mb: 2 }}>{error}</Alert>}
 
         {sites.length === 0 ? (
-          <Box sx={{ borderRadius: 1.4, bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
+          <Box sx={{ borderRadius: 1, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', textAlign: 'center', px: 3, py: 8 }}>
             <Typography variant="h2">No sites yet</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2.5 }}>
               Every parcel you add is listed here, with its progress and result.
@@ -171,8 +171,8 @@ export default function SitesPage({ sites, view, onViewChange, error, onCloseErr
             <Button variant="contained" startIcon={<AddIcon />} onClick={onAdd}>New site</Button>
           </Box>
         ) : (
-          <Box sx={{ borderRadius: 1.4, bgcolor: 'background.paper', overflow: 'hidden' }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, p: 2 }}>
+          <Box sx={{ borderRadius: 1, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1.25, px: 2, py: 1 }}>
               <Tabs
                 value={status}
                 onChange={(_, value) => onViewChange({ ...view, status: value })}

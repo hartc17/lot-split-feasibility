@@ -26,18 +26,20 @@ export const REPO_URL = 'https://github.com/hartc17/lot-split-feasibility';
 // Read by the theme and by the map, which draws on a canvas and cannot use the theme.
 
 export const COLORS = {
-  ink:      '#17231d',
-  faded:    '#56625b',
-  hairline: '#e1e5df',
-  film:     '#f0f2ed',
-  brand:    '#1f5a43',
+  ink:      '#131c2b',
+  faded:    '#566176',
+  hairline: '#dde2ea',
+  film:     '#f4f6f9',
+  brand:    '#14294b',
   paper:    '#ffffff',
-  mark:     '#c2185b', // Survey pink, for what the user marks: the road side, split lines, focus.
-  fits:     '#1f7146',
-  fails:    '#b3261e',
+  mark:     '#b4540a', // Copper, for what the user marks: the road side and split lines.
+  markOnBrand: '#f0a35e',
+  fits:     '#176b4d',
+  fails:    '#a8281f',
 };
 
-export const FONT = '"National Park Variable", "Segoe UI", sans-serif';
+export const FONT = '"Libre Franklin Variable", "Segoe UI", sans-serif';
+export const HEADLINE_FONT = '"Source Serif 4 Variable", Georgia, serif';
 
 // ── Feasibility score recommendation (from app/scoring/scoring.py) ──────────
 
@@ -45,22 +47,18 @@ export const VERDICT_CONFIG = {
   PURSUE: {
     label: 'Pursue',
     color: COLORS.fits,
-    bg: '#e4f1e8',
   },
   PURSUE_WITH_CAUTION: {
     label: 'Pursue with caution',
     color: '#7d5100',
-    bg: '#fbf0d5',
   },
   UNLIKELY: {
     label: 'Unlikely',
     color: '#a03d0c',
-    bg: '#fcebe0',
   },
   NOT_FEASIBLE: {
     label: 'Not feasible',
     color: COLORS.fails,
-    bg: '#fbe9e7',
   },
 };
 
@@ -201,12 +199,12 @@ export const MAP_LAYER_STYLES = {
     lineDash: [8, 5],
   },
   splitSection: {
-    viable:    { stroke: { color: COLORS.fits, width: 2 }, fill: { color: 'rgba(31,113,70,0.16)' } },
-    notViable: { stroke: { color: COLORS.fails, width: 2 }, fill: { color: 'rgba(179,38,30,0.16)' } },
+    viable:    { stroke: { color: COLORS.fits, width: 2 }, fill: { color: 'rgba(23,107,77,0.16)' } },
+    notViable: { stroke: { color: COLORS.fails, width: 2 }, fill: { color: 'rgba(168,40,31,0.16)' } },
   },
   proposedLot: {
-    // The washes of a hand-tinted plat book. No blue, which means flood water here.
-    colors:    ['#e3a72f', '#5f9a63', '#cf7350', '#8d74ad', '#b3ab3c', '#8b8478'],
+    // Muted, so the lines and figures lead. No blue, which means flood water here.
+    colors:    ['#3e8e86', '#c2a04a', '#8b6a8f', '#6f7d8f', '#b57f5e', '#87924f'],
     fillAlpha: '66',
     fillAlphaOnPhoto: '26', // The photo has to stay readable under the lots.
     line:        { color: COLORS.ink, width: 2.5 },
@@ -216,8 +214,8 @@ export const MAP_LAYER_STYLES = {
     label:     { font: `600 13px ${FONT}`, offsetY: 32, color: COLORS.ink, halo: { color: '#ffffff', width: 4 } },
   },
   footprint: {
-    normal:   { stroke: { color: COLORS.faded, width: 1 }, fill: { color: 'rgba(86,98,91,0.32)' } },
-    conflict: { stroke: { color: COLORS.fails, width: 1.5 }, fill: { color: 'rgba(179,38,30,0.35)' } },
+    normal:   { stroke: { color: COLORS.faded, width: 1 }, fill: { color: 'rgba(86,97,118,0.32)' } },
+    conflict: { stroke: { color: COLORS.fails, width: 1.5 }, fill: { color: 'rgba(168,40,31,0.35)' } },
   },
 };
 
