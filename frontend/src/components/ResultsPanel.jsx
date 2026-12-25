@@ -3,7 +3,7 @@ import {
   Table, TableHead, TableBody, TableRow, TableCell, Alert,
 } from '@mui/material';
 import {
-  BASE_MAPS, SATELLITE, VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
+  VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, MAP_LAYER_STYLES, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
 import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
@@ -247,44 +247,41 @@ function ManualSplitResults({ manualSplit }) {
   );
 }
 
-function CheckTheMap({ satelliteShown, onToggleSatellite, children }) {
+function CheckTheMap({ photoToggle, children }) {
   return (
     <Alert severity="warning" sx={{ mb: 1.5 }}>
       {children}
-      <Button size="small" variant="outlined" onClick={onToggleSatellite} sx={{ display: 'flex', mt: 1 }}>
-        {satelliteShown ? 'Back to the map' : 'Show the satellite photo'}
-      </Button>
+      {photoToggle && (
+        <Button size="small" variant="outlined" onClick={photoToggle.onToggle} sx={{ display: 'flex', mt: 1 }}>
+          {photoToggle.isShown ? 'Hide the satellite photo' : 'Show the satellite photo'}
+        </Button>
+      )}
     </Alert>
   );
 }
 
 export default function ResultsPanel({
-  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines, baseMapId, onBaseMapChange,
+  results, selectedScenario, onSelectScenario, lotsHiddenBySplitLines, photoToggle,
 }) {
   const {
     score, max_theoretical_lots, scenarios, disqualifying_flags, flood_zones, not_checked,
     data_gap, manual_split,
   } = results;
   const scenario = scenarios[selectedScenario];
-  const satelliteShown = baseMapId === SATELLITE;
-  const satelliteProps = {
-    satelliteShown,
-    onToggleSatellite: () => onBaseMapChange(satelliteShown ? BASE_MAPS[0].id : SATELLITE),
-  };
 
   return (
     <Box sx={{ px: 2.5, py: 2.5 }}>
       <VerdictCard score={score} />
 
       {not_checked.includes('EXISTING_BUILDINGS') && (
-        <CheckTheMap {...satelliteProps}>
+        <CheckTheMap photoToggle={photoToggle}>
           We could not confirm whether this parcel has buildings on it, so these results assume it
           is vacant. Check the satellite photo first.
         </CheckTheMap>
       )}
 
       {scenario && !not_checked.includes('EXISTING_BUILDINGS') && (
-        <CheckTheMap {...satelliteProps}>
+        <CheckTheMap photoToggle={photoToggle}>
           Building data can miss newer buildings. Check that nothing else stands on these lots.
         </CheckTheMap>
       )}
