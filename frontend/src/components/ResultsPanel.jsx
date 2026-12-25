@@ -6,42 +6,31 @@ import {
   VERDICT_CONFIG, SUBSCORE_LABELS, REVIEW_TIER_CONFIG, LAYOUT_LABELS, FLAG_SEVERITY_CONFIG,
   UNCHECKED_LABELS, FLOOD_RISK_CONFIG, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
-import { LotNumber, SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
+import { Facts, LotNumber, SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
 
-function ScoreRing({ score, color }) {
-  const radius = 26;
-  const length = 2 * Math.PI * radius;
-  return (
-    <Box role="img" aria-label={`Score ${score} of 100`} sx={{ position: 'relative', flexShrink: 0, width: 60, height: 60, color }}>
-      <svg width="60" height="60" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
-        <circle cx="30" cy="30" r={radius} opacity="0.18" />
-        <circle
-          cx="30" cy="30" r={radius} transform="rotate(-90 30 30)"
-          strokeDasharray={`${(score / 100) * length} ${length}`}
-        />
-      </svg>
-      <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 19, fontWeight: 700 }}>
-        {score}
-      </Box>
-    </Box>
-  );
-}
-
-/** The answer first, then how good it is. */
+/** The answer first, then the figures behind it. */
 function Answer({ score, scenarios, scenario, buildingsUnknown }) {
   const counts = scenarios.map((s) => s.num_resulting_lots);
   const most = Math.max(...counts);
   const isRange = counts.some((n) => n < most);
+  const areas = scenario?.lots.map((lot) => lot.area_sqft);
   const verdict = VERDICT_CONFIG[score.recommendation] ?? VERDICT_CONFIG.UNLIKELY;
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, p: 2, mb: 2, borderRadius: 1.4, bgcolor: verdict.bg }}>
-      <Box>
-        <Typography variant="h1" component="h2">
-          {scenario ? `Fits ${isRange ? 'up to ' : ''}${most} lots${buildingsUnknown ? ', if vacant' : ''}` : 'No split fits'}
-        </Typography>
-        <Typography sx={{ mt: 0.25, fontSize: 15, fontWeight: 600, color: verdict.color }}>{verdict.label}</Typography>
-      </Box>
-      <ScoreRing score={score.overall} color={verdict.color} />
+    <Box sx={{ mb: 2.5 }}>
+      <Typography sx={{ fontSize: 14, fontWeight: 650, color: verdict.color }}>{verdict.label}</Typography>
+      <Typography variant="h1" component="h2" sx={{ fontSize: 36 }}>
+        {scenario ? `Fits ${isRange ? 'up to ' : ''}${most} lots${buildingsUnknown ? ', if vacant' : ''}` : 'No split fits'}
+      </Typography>
+      <Facts
+        sx={{ mt: 1.75, px: 2, py: 1.5, borderRadius: 1, bgcolor: 'background.default' }}
+        items={[
+          { label: 'Score', value: `${score.overall} of 100` },
+          ...(scenario ? [
+            { label: 'Smallest lot', value: formatSqft(Math.min(...areas)) },
+            { label: 'Largest lot', value: formatSqft(Math.max(...areas)) },
+          ] : []),
+        ]}
+      />
     </Box>
   );
 }
@@ -68,7 +57,7 @@ function SubScores({ subScores }) {
                 variant="determinate"
                 value={sub.score}
                 sx={{
-                  height: 6,
+                  height: 4,
                   borderRadius: 1,
                   bgcolor: 'divider',
                   '& .MuiLinearProgress-bar': { bgcolor: scoreColor(sub.score), borderRadius: 1 },
@@ -119,8 +108,9 @@ function ScenarioPicker({ scenarios, selected, onSelect }) {
               px: 1.25,
               py: 1,
               borderRadius: 1,
-              border: '2px solid',
+              border: '1px solid',
               borderColor: isSelected ? 'primary.main' : 'divider',
+              bgcolor: isSelected ? 'background.default' : 'transparent',
               '&:hover': { borderColor: 'primary.main' },
             }}
           >

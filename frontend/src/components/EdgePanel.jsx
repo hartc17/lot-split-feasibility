@@ -38,7 +38,7 @@ export default function EdgePanel({ edges, selectedEdgeIndices, onToggleEdge, on
                 px: 1,
                 mb: 0.25,
                 borderRadius: 0.8,
-                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'secondary.main', color: 'secondary.contrastText' },
+                '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'action.selected', color: 'secondary.main' },
               }}
             >
               <Typography variant="caption" fontWeight={selected ? 600 : 400}>

@@ -19,8 +19,8 @@ The UI lives in `frontend/` - a Vite + React 18 + MUI v5 app with OpenLayers 9.x
 
 | Export | What it maps |
 |---|---|
-| `COLORS`, `FONT` | Colors and lettering for the theme and the map canvas |
-| `VERDICT_CONFIG` | `recommendation` string → `{label, color, bg}` |
+| `COLORS`, `FONT`, `HEADLINE_FONT` | Colors and lettering for the theme and the map canvas |
+| `VERDICT_CONFIG` | `recommendation` string → `{label, color}` |
 | `SUBSCORE_LABELS` | sub-score key → display name |
 | `REVIEW_TIER_CONFIG` | `subdivision_review_tier` → `{label, chipColor}` |
 | `FLOOD_RISK_CONFIG` | flood `risk` → `{label, fill, stroke}` for the map and its legend |
@@ -89,12 +89,13 @@ if (myRef.current === null) {
 
 ## MUI theme (`src/theme.js`)
 
-The map is drawn like a recorded plat, and the interface around it is soft: rounded surfaces, tone and space instead of black rules, green for actions, and pink only for the user's own marks ([decision 10](../../docs/decisions/0010-draw-the-map-like-a-plat.md)).
+The app is for people in real estate finance: navy and white, serif headlines, small corners, pale gray lines instead of black ones, and copper only for the user's own marks ([decision 11](../../docs/decisions/0011-look-like-an-investment-firm.md)).
+The map is drawn like a recorded plat ([decision 10](../../docs/decisions/0010-draw-the-map-like-a-plat.md)).
 
 The theme is the right place for font sizes, spacing, and component defaults that apply globally - not inline `sx` props on individual instances. Current overrides:
 
 - Text sizes: `h1` for the page heading or the answer, `h2` for section titles, `h3` for sub-headings, `body2` and `caption` for everything else
-- Colors: use `background.default` for tonal fills, `divider` for hairlines, `primary.main` for actions, `text.secondary`, and `secondary.main` for pink, instead of hex values
+- Colors: use `background.default` for tonal fills, `divider` for hairlines, `primary.main` for actions, `text.secondary`, and `secondary.main` for copper, instead of hex values
 - `MuiButton`, `MuiTextField`, `MuiAlert`, `MuiTab` and `MuiTableCell`: size, weight and spacing
 
 **Rule**: if you are adding the same `sx` prop to every instance of a MUI component, move it to the theme's `styleOverrides` instead.

@@ -1,6 +1,7 @@
 # 10. Draw the map like a plat
 
 **Date:** 2026-12-24
+**Partly replaced by:** [decision 11](0011-look-like-an-investment-firm.md), which changes the colors, typeface and surfaces
 
 ## Context
 

@@ -24,10 +24,10 @@ import { MAP_LAYER_STYLES, SPLIT_FLAG_CONFIG, snakeToTitle } from '../config';
 // Add entries here when a new semantic color is needed.
 
 const CHIP_COLORS = {
-  green:  { bg: '#ddebdf', color: '#17553a' },
-  yellow: { bg: '#f6e8c3', color: '#6b4700' },
-  red:    { bg: '#f7dcd8', color: '#8c1d17' },
-  gray:   { bg: '#e6e9e4', color: '#414c46' },
+  green:  { bg: '#e3f0ea', color: '#12583f' },
+  yellow: { bg: '#faf0d9', color: '#6b4700' },
+  red:    { bg: '#f9e8e6', color: '#8c1d17' },
+  gray:   { bg: '#e9edf3', color: '#3d485b' },
 };
 
 const SECTION_SX = { borderBottom: '1px solid', borderColor: 'divider' };
@@ -87,7 +87,6 @@ export function Facts({ items, sx }) {
   );
 }
 
-/** Surveyors draw a found point as an open circle and a set one as a filled circle. */
 export function PointMark({ isDone }) {
   return (
     <Box
