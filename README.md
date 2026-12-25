@@ -189,5 +189,6 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
 | 13 | Done | [Live demo](https://lot-split-feasibility.fly.dev) on Fly.io and Neon |
 | 14 | Done | Parcel lookup by address or map click, for North Carolina |
+| 15 | Planned | [Zoning lookup](docs/superpowers/plans/2026-12-24-phase15-zoning-data.md): find a parcel's district and fill in its rules, starting with Raleigh |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |
