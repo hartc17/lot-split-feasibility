@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 
-export default function ShareBar({ reportId, onShare }) {
+export default function ShareBar({ reportId, onShare, children }) {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError]   = useState(null);
@@ -59,6 +59,7 @@ export default function ShareBar({ reportId, onShare }) {
       <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75 }}>
         Anyone with the link can see the parcel, its name and these results.
       </Typography>
+      {children}
     </Box>
   );
 }

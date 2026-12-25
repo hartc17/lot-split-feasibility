@@ -3,7 +3,8 @@ import { Alert, Box, Button, CircularProgress, Tab, Tabs, Typography } from '@mu
 import MapView from './components/MapView';
 import Layout from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
-import AddParcelButtons from './components/AddParcelButtons';
+import AddIcon from '@mui/icons-material/Add';
+import { NextParcelPanel } from './components/AddParcel';
 import ParcelListPanel from './components/ParcelListPanel';
 import EdgePanel from './components/EdgePanel';
 import ZoningPanel from './components/ZoningPanel';
@@ -21,11 +22,12 @@ import {
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
+const NEXT_PARCEL_HASH = '#new'; // In the address, so the browser's back button leaves it.
 const NO_LOTS = [];
 const NO_FLOOD_ZONES = [];
 
 export default function App() {
-  const { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId } =
+  const { parcels, activeParcelId, activeParcel, add: addParcel, update, remove, clearAll, setActiveParcelId } =
     useParcels(ZONING_DEFAULTS);
 
   const [pickMode, setPickMode]   = useState(false);
@@ -36,6 +38,7 @@ export default function App() {
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const [tab, setTab]             = useState('setup');
+  const [isAddingNext, setIsAddingNext] = useState(window.location.hash === NEXT_PARCEL_HASH);
   const [place, setPlace]         = useState(null);
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
@@ -64,6 +67,28 @@ export default function App() {
     setEditMode(false);
     setPlace(null);
   }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      stopDrawing();
+      setIsAddingNext(window.location.hash === NEXT_PARCEL_HASH);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [stopDrawing]);
+
+  const startNextParcel = () => { window.location.hash = NEXT_PARCEL_HASH; };
+
+  const finishNextParcel = useCallback(() => {
+    window.history.replaceState(null, '', '/');
+    setIsAddingNext(false);
+  }, []);
+
+  const add = useCallback((...parcel) => {
+    finishNextParcel();
+    setTab('setup');
+    return addParcel(...parcel);
+  }, [addParcel, finishNextParcel]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -199,10 +224,11 @@ export default function App() {
   };
 
   const handleActivateParcel = useCallback((id) => {
+    finishNextParcel();
     if (id === activeParcelId) return;
     setActiveParcelId(id);
     stopDrawing();
-  }, [activeParcelId, setActiveParcelId, stopDrawing]);
+  }, [activeParcelId, setActiveParcelId, stopDrawing, finishNextParcel]);
 
   const handleEditParcel = useCallback((id) => {
     setSplitMode(false);
@@ -347,13 +373,13 @@ export default function App() {
     drawCountRef.current = 0;
   }, [clearAll, stopDrawing]);
 
-  const parcelLoaded         = !!activeParcel;
+  const parcelLoaded         = !!activeParcel && !isAddingNext;
   const canSubmit            = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
 
   const runBlockedBy         = activeParcel?.loading ? 'Checking layouts…'
     : activeParcel?.footprintsLoading ? 'Looking up buildings…'
     : null;
-  const showResults          = tab === 'results' && !!results && !activeParcel.loading;
+  const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
 
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
@@ -390,7 +416,7 @@ export default function App() {
           onPick={lookUpAt}
           onStartDraw={() => switchToTracing()}
           onStopDrawing={stopDrawing}
-          onEdgeToggle={showResults ? null : handleEdgeToggle}
+          onEdgeToggle={showResults || isAddingNext ? null : handleEdgeToggle}
           onDrawComplete={handleDrawComplete}
           onActivateParcel={handleActivateParcel}
           onParcelModified={handleParcelModified}
@@ -398,7 +424,7 @@ export default function App() {
         />
       )}
     >
-      {parcels.length > 0 && (
+      {parcelLoaded && (
         <Tabs
           value={showResults ? 'results' : 'setup'}
           onChange={(_, value) => setTab(value)}
@@ -410,7 +436,7 @@ export default function App() {
         </Tabs>
       )}
 
-      <Box key={showResults ? activeParcelId : 'setup'} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <Box key={showResults ? `results-${activeParcelId}` : isAddingNext ? 'next' : 'setup'} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {apiError && (
           <Box ref={errorRef} sx={{ px: 2.5, pt: 2 }}>
             <Alert severity="error" onClose={() => setApiError(null)}>{apiError}</Alert>
@@ -426,7 +452,17 @@ export default function App() {
           />
         )}
 
-        {parcels.length > 0 && !showResults && (
+        {activeParcel && isAddingNext && (
+          <NextParcelPanel
+            currentLabel={activeParcel.label}
+            onBack={finishNextParcel}
+            onUploadFiles={handleUploadFiles}
+            onStartPick={handleStartPick}
+            onFindLot={handleFindLot}
+          />
+        )}
+
+        {parcelLoaded && !showResults && (
           <Section
             title={parcels.length === 1 ? 'Parcel' : 'Parcels'}
             action={<Button color="inherit" onClick={handleClearAll}>Clear all</Button>}
@@ -439,7 +475,9 @@ export default function App() {
               onEditParcel={handleEditParcel}
               onRemove={(id) => { remove(id); stopDrawing(); }}
             />
-            <AddParcelButtons onUploadFiles={handleUploadFiles} onStartPick={handleStartPick} />
+            <Button fullWidth variant="outlined" startIcon={<AddIcon />} onClick={startNextParcel}>
+              Check another parcel
+            </Button>
           </Section>
         )}
 
@@ -516,7 +554,11 @@ export default function App() {
       )}
 
       {showResults && (
-        <ShareBar key={activeParcel.reportId ?? activeParcelId} reportId={activeParcel.reportId} onShare={handleShare} />
+        <ShareBar key={`share-${activeParcel.reportId ?? activeParcelId}`} reportId={activeParcel.reportId} onShare={handleShare}>
+          <Button fullWidth startIcon={<AddIcon />} onClick={startNextParcel} sx={{ mt: 0.5 }}>
+            Check another parcel
+          </Button>
+        </ShareBar>
       )}
     </Layout>
   );

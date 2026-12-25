@@ -101,7 +101,7 @@ export default function ReportView({ reportId }) {
         )}
       </Box>
       <Box sx={{ flexShrink: 0, px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button fullWidth size="large" variant="contained" href="/">Check another parcel</Button>
+        <Button fullWidth size="large" variant="contained" href="/#new">Check another parcel</Button>
       </Box>
     </Layout>
   );
