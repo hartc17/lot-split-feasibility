@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, CircularProgress, Divider, Typography } from '@mui/material';
-import AddParcelButtons from './AddParcelButtons';
-import AddressSearch from './AddressSearch';
+import { AddParcel } from './AddParcel';
 
 const STEPS = [
   ['Add a parcel', 'Find it by address, trace it on the satellite photo, or upload GeoJSON, KML or a zipped shapefile.'],
@@ -9,7 +8,7 @@ const STEPS = [
   ['Enter the zoning rules', 'Lot size, lot width and setbacks from the local code.'],
 ];
 
-export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartPick, onFindLot }) {
+export default function WelcomePanel({ onLoadSample, ...addParcelProps }) {
   const [loadingSample, setLoadingSample] = useState(false);
 
   const handleSample = async () => {
@@ -39,13 +38,7 @@ export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartPick,
 
       <Divider sx={{ my: 2, color: 'text.secondary', fontSize: 12 }}>or use your own</Divider>
 
-      <Typography variant="h3" sx={{ mb: 1 }}>Find a lot by address</Typography>
-      <AddressSearch onSelect={onFindLot} />
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, mb: 1 }}>
-        Already have the parcel shape, or know where it is?
-      </Typography>
-
-      <AddParcelButtons onUploadFiles={onUploadFiles} onStartPick={onStartPick} />
+      <AddParcel {...addParcelProps} />
 
       <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, mt: 4 }}>
         {STEPS.map(([title, detail], i) => (

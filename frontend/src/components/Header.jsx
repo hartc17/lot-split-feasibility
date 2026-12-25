@@ -21,8 +21,8 @@ export default function Header() {
         borderBottom: '1px solid', borderColor: 'divider',
       }}
     >
-      <Logo />
-      <Typography component="a" href="/" sx={{ color: 'inherit', textDecoration: 'none', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+      <Typography component="a" href="/#new" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: 'inherit', textDecoration: 'none', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+        <Logo />
         Lot Split Feasibility
       </Typography>
       <Typography
