@@ -1,18 +1,7 @@
 import { useRef, useState } from 'react';
 import { Box, IconButton, InputAdornment, List, ListItemButton, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-
-const STARTS_WITH_HOUSE_NUMBER = /^\s*\d+\s+\S/;
-
-function toPlace(item) {
-  const [south, north, west, east] = item.boundingbox.map(Number);
-  return {
-    lon: Number(item.lon),
-    lat: Number(item.lat),
-    // A whole street is too long to be a useful view of one lot.
-    extent: item.class === 'highway' ? null : [west, south, east, north],
-  };
-}
+import { findPlaces } from '../geocode';
 
 /** Finds a place in the United States and hands it to onSelect. */
 export default function AddressSearch({ onSelect, autoFocus = false }) {
@@ -31,28 +20,18 @@ export default function AddressSearch({ onSelect, autoFocus = false }) {
     setResults([]);
     setStatus('Searching…');
     try {
-      const params = new URLSearchParams({
-        format: 'json', addressdetails: 1, countrycodes: 'us', limit: 5, q: query,
-      });
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal: controller.signal });
-      if (!res.ok) throw new Error(res.statusText);
-      const found = await res.json();
-      const missesHouse = STARTS_WITH_HOUSE_NUMBER.test(query) && !found.some((r) => r.address?.house_number);
-      setResults(found);
-      setStatus(
-        !found.length ? 'Nothing found. Try the street and city only.'
-          : missesHouse ? 'That house number is not in the map data. Pick the closest match, then find the lot by eye.'
-          : null,
-      );
+      const { places, note } = await findPlaces(query, controller.signal);
+      setResults(places);
+      setStatus(note);
     } catch {
       if (!controller.signal.aborted) setStatus('Search is not available right now.');
     }
   };
 
-  const handleSelect = (item) => {
+  const handleSelect = (place) => {
     setResults([]);
     setStatus(null);
-    onSelect(toPlace(item));
+    onSelect(place);
   };
 
   return (
@@ -87,8 +66,8 @@ export default function AddressSearch({ onSelect, autoFocus = false }) {
           sx={{ mt: 0.75, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}
         >
           {results.map((r) => (
-            <ListItemButton key={r.place_id} onClick={() => handleSelect(r)} sx={{ py: 0.5 }}>
-              <Typography variant="caption">{r.display_name}</Typography>
+            <ListItemButton key={r.id} onClick={() => handleSelect(r)} sx={{ py: 0.5 }}>
+              <Typography variant="caption">{r.label}</Typography>
             </ListItemButton>
           ))}
         </List>

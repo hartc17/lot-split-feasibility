@@ -22,6 +22,7 @@ It does not estimate cost, value or profit.
 ## What it does
 
 - Reads GeoJSON, KML or a zipped shapefile, or a lot traced on the satellite photo
+- Finds a lot by address, with OpenStreetMap and the US Census ([decision 7](docs/decisions/0007-census-geocoder-fallback.md))
 - Tries side-by-side and flag-lot layouts against minimum lot size, lot width and setbacks
 - Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
 - Measures FEMA flood zones on each lot, using data stored in PostGIS

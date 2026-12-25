@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 
 class SectionInfo(BaseModel):
@@ -102,6 +103,20 @@ class FeasibilityRequest(BaseModel):
         if t not in ("Polygon", "MultiPolygon", "Feature", "FeatureCollection"):
             raise ValueError(f"geometry.type must be a GeoJSON Polygon type, got {t!r}")
         return self
+
+
+class GeocodeRequest(BaseModel):
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class AddressMatchInfo(BaseModel):
+    label: str
+    lon: float
+    lat: float
+
+
+class GeocodeResponse(BaseModel):
+    matches: list[AddressMatchInfo]
 
 
 class EdgeInfo(BaseModel):
