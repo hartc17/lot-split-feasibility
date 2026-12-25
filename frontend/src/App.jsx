@@ -12,11 +12,12 @@ import ResultsPanel from './components/ResultsPanel';
 import ShareBar from './components/ShareBar';
 import { CollapsibleSection, Section } from './components/shared';
 import { useParcels } from './hooks/useParcels';
-import { BASE_MAPS, SATELLITE } from './config';
+import { BASE_MAPS, CLICK, SATELLITE } from './config';
+import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
 import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields';
 import {
-  parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings,
+  parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookupParcel,
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
@@ -27,14 +28,18 @@ export default function App() {
   const { parcels, activeParcelId, activeParcel, add, update, remove, clearAll, setActiveParcelId } =
     useParcels(ZONING_DEFAULTS);
 
+  const [pickMode, setPickMode]   = useState(false);
+  const [pickStatus, setPickStatus] = useState(null);
   const [drawMode, setDrawMode]   = useState(false);
+  const [drawNote, setDrawNote]   = useState(null);
   const [editMode, setEditMode]   = useState(false);
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const [tab, setTab]             = useState('setup');
   const [place, setPlace]         = useState(null);
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
-  const baseMapBeforeDrawRef = useRef(BASE_MAPS[0].id);
+  const lookupRef       = useRef(null);
+  const baseMapBeforeDrawRef = useRef(null);  // set while picking or tracing on the photo
   const drawCountRef    = useRef(parcels.filter((p) => p.source === 'draw').length);
   const latestLookupRef = useRef({});
   const zoningPanelRef  = useRef(null);
@@ -47,12 +52,18 @@ export default function App() {
 
   // Lot lines show up best on the satellite photo, and road names on the map.
   const stopDrawing = useCallback(() => {
-    if (drawMode) setBaseMapId((id) => (id === SATELLITE ? baseMapBeforeDrawRef.current : id));
+    const before = baseMapBeforeDrawRef.current;
+    baseMapBeforeDrawRef.current = null;
+    if (before) setBaseMapId((id) => (id === SATELLITE ? before : id));
+    lookupRef.current = null;
+    setPickMode(false);
+    setPickStatus(null);
     setDrawMode(false);
+    setDrawNote(null);
     setSplitMode(false);
     setEditMode(false);
     setPlace(null);
-  }, [drawMode]);
+  }, []);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -256,16 +267,58 @@ export default function App() {
 
   const handleSplitLinesClear = useCallback(() => setSplitLines([]), [setSplitLines]);
 
-  const handleStartDraw = () => {
+  const startOnPhoto = () => {
     stopDrawing();
     baseMapBeforeDrawRef.current = baseMapId;
     setBaseMapId(SATELLITE);
+  };
+
+  const handleStartPick = () => {
+    startOnPhoto();
+    setPickMode(true);
+  };
+
+  const switchToTracing = (note = null) => {
+    lookupRef.current = null;
+    setPickMode(false);
+    setDrawNote(note);
     setDrawMode(true);
   };
 
+  // Given a searched place, only a parcel with the same house number is taken without asking.
+  const lookUpAt = async (lon, lat, searched = null) => {
+    if (lookupRef.current) return;
+    const lookup = Symbol('lookup');
+    lookupRef.current = lookup;
+    const isCurrent = () => lookupRef.current === lookup;
+    setPickStatus('Finding the parcel…');
+    try {
+      const { covered, parcel } = await lookupParcel(lon, lat);
+      if (!isCurrent()) return;
+      if (!covered) {
+        switchToTracing('There are no parcel outlines for this area yet. ');
+      } else if (parcel && (!searched || isSameAddress(searched, parcel))) {
+        stopDrawing();
+        const id = add('lookup', parcel.address ?? `Parcel ${parcel.parcel_id}`, parcel);
+        _fetchAndStoreBuildings(id, parcel.polygon);
+      } else {
+        setPickStatus(
+          !searched ? `There is no parcel there. ${CLICK} inside the lot.`
+            : searched.houseNumber && !searched.approximate ? `The pin may be off. ${CLICK} the lot.`
+            : null,
+        );
+      }
+    } catch (err) {
+      if (isCurrent()) setPickStatus(err.message);
+    } finally {
+      if (isCurrent()) lookupRef.current = null;
+    }
+  };
+
   const handleFindLot = (found) => {
-    handleStartDraw();
+    handleStartPick();
     setPlace(found);
+    lookUpAt(found.lon, found.lat, found);
   };
 
   const handleStartSplit = () => {
@@ -308,7 +361,7 @@ export default function App() {
 
   return (
     <Layout
-      hidePanel={drawMode}
+      hidePanel={pickMode || drawMode}
       onDropFiles={handleUploadFiles}
       map={(
         <MapView
@@ -317,7 +370,10 @@ export default function App() {
           activeParcel={activeParcel}
           selectedEdgeIndices={activeParcel?.selectedEdgeIndices ?? []}
           editMode={editMode}
+          pickMode={pickMode}
+          pickStatus={pickStatus}
           drawMode={drawMode}
+          drawNote={drawNote}
           splitMode={splitMode}
           splitLines={activeParcel?.splitLines ?? []}
           splitSections={activeParcel?.splitSections ?? null}
@@ -331,6 +387,8 @@ export default function App() {
           place={place}
           onBaseMapChange={setBaseMapId}
           onFindPlace={setPlace}
+          onPick={lookUpAt}
+          onStartDraw={() => switchToTracing()}
           onStopDrawing={stopDrawing}
           onEdgeToggle={showResults ? null : handleEdgeToggle}
           onDrawComplete={handleDrawComplete}
@@ -363,7 +421,7 @@ export default function App() {
           <WelcomePanel
             onLoadSample={handleLoadSample}
             onUploadFiles={handleUploadFiles}
-            onStartDraw={handleStartDraw}
+            onStartPick={handleStartPick}
             onFindLot={handleFindLot}
           />
         )}
@@ -381,7 +439,7 @@ export default function App() {
               onEditParcel={handleEditParcel}
               onRemove={(id) => { remove(id); stopDrawing(); }}
             />
-            <AddParcelButtons onUploadFiles={handleUploadFiles} onStartDraw={handleStartDraw} />
+            <AddParcelButtons onUploadFiles={handleUploadFiles} onStartPick={handleStartPick} />
           </Section>
         )}
 

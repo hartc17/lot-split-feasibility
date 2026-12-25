@@ -50,6 +50,6 @@ def database(migrated_engine: Engine, mocker) -> Engine:
     """The test database with no rows, used by the app in place of its own."""
     with migrated_engine.begin() as connection:
         connection.execute(text("TRUNCATE flood_zones, reports"))
-    for module in ("flood_zones", "reports"):
+    for module in ("flood_zones", "parcel_lookup", "reports"):
         mocker.patch(f"app.adapters.{module}.get_engine", return_value=migrated_engine)
     return migrated_engine

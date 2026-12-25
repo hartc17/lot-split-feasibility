@@ -4,12 +4,12 @@ import AddParcelButtons from './AddParcelButtons';
 import AddressSearch from './AddressSearch';
 
 const STEPS = [
-  ['Add a parcel', 'Trace it on the satellite photo, or upload GeoJSON, KML or a zipped shapefile.'],
+  ['Add a parcel', 'Find it by address, trace it on the satellite photo, or upload GeoJSON, KML or a zipped shapefile.'],
   ['Mark the road side', 'Pick the edge of the parcel that faces the road.'],
   ['Enter the zoning rules', 'Lot size, lot width and setbacks from the local code.'],
 ];
 
-export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartDraw, onFindLot }) {
+export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartPick, onFindLot }) {
   const [loadingSample, setLoadingSample] = useState(false);
 
   const handleSample = async () => {
@@ -45,7 +45,7 @@ export default function WelcomePanel({ onLoadSample, onUploadFiles, onStartDraw,
         Already have the parcel shape, or know where it is?
       </Typography>
 
-      <AddParcelButtons onUploadFiles={onUploadFiles} onStartDraw={onStartDraw} />
+      <AddParcelButtons onUploadFiles={onUploadFiles} onStartPick={onStartPick} />
 
       <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, mt: 4 }}>
         {STEPS.map(([title, detail], i) => (

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
-from app.adapters.arcgis import ArcGISParcelAdapter
+from app.adapters.arcgis import ArcGISParcelAdapter, ArcGISQueryError
 from app.adapters.base import FieldMapping, JurisdictionConfig
 
 # ------------------------------------------------------------------
@@ -136,6 +136,42 @@ def test_fetch_by_location_builds_point_query(adapter, mocker):
     assert params["geometryType"] == "esriGeometryPoint"
     assert "-97.88" in params["geometry"]
     assert "29.99" in params["geometry"]
+
+
+def test_requests_only_mapped_fields(mocker):
+    adapter = ArcGISParcelAdapter(
+        JurisdictionConfig("C", "https://example.com/0", FieldMapping(apn="ID", address="SITE"))
+    )
+    get = mocker.patch.object(
+        adapter._session, "get", return_value=_mock_response(_EMPTY_COLLECTION)
+    )
+    adapter.fetch_by_location(lat=29.990, lon=-97.880)
+    assert get.call_args[1]["params"]["outFields"] == "ID,SITE"
+
+
+def test_an_error_sent_with_status_200_is_not_no_parcel(adapter, mocker):
+    body = {"error": {"code": 400, "message": "Not supported"}}
+    mocker.patch.object(adapter._session, "get", return_value=_mock_response(body))
+    with pytest.raises(ArcGISQueryError):
+        adapter.fetch_by_location(lat=29.990, lon=-97.880)
+
+
+def _moved(feature: dict) -> dict:
+    ring = [[x + 0.0001, y] for x, y in feature["geometry"]["coordinates"][0]]
+    return {**feature, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+
+def test_stacked_records_for_one_outline_are_one_parcel(adapter, mocker):
+    body = {"type": "FeatureCollection", "features": [_FEATURE, _FEATURE]}
+    mocker.patch.object(adapter._session, "get", return_value=_mock_response(body))
+    assert adapter.fetch_by_location(lat=29.990, lon=-97.880).apn == "R102610"
+
+
+def test_different_overlapping_parcels_are_refused(adapter, mocker):
+    body = {"type": "FeatureCollection", "features": [_FEATURE, _moved(_FEATURE)]}
+    mocker.patch.object(adapter._session, "get", return_value=_mock_response(body))
+    with pytest.raises(ValueError, match="More than one parcel"):
+        adapter.fetch_by_location(lat=29.990, lon=-97.880)
 
 
 def test_multiple_features_uses_first_and_warns(adapter, mocker, caplog):

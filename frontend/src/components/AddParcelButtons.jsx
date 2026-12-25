@@ -1,9 +1,9 @@
 import { useRef } from 'react';
 import { Button, Stack } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
-import EditIcon from '@mui/icons-material/Edit';
+import PlaceIcon from '@mui/icons-material/PlaceOutlined';
 
-export default function AddParcelButtons({ onUploadFiles, onStartDraw }) {
+export default function AddParcelButtons({ onUploadFiles, onStartPick }) {
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -32,8 +32,8 @@ export default function AddParcelButtons({ onUploadFiles, onStartDraw }) {
         >
           Upload a file
         </Button>
-        <Button fullWidth variant="outlined" startIcon={<EditIcon />} onClick={onStartDraw}>
-          Draw on map
+        <Button fullWidth variant="outlined" startIcon={<PlaceIcon />} onClick={onStartPick}>
+          Pick on map
         </Button>
       </Stack>
     </>

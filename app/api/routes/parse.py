@@ -18,7 +18,7 @@ def parse_geojson_endpoint(body: dict) -> ParseResponse:
         polygon_4326 = parse_geojson(body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _build_parse_response(polygon_4326)
+    return describe_parcel(polygon_4326)
 
 
 @router.post("/kml", response_model=ParseResponse)
@@ -28,7 +28,7 @@ def parse_kml_endpoint(file: UploadFile = File(...)) -> ParseResponse:
         polygon_4326 = parse_kml(kml_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _build_parse_response(polygon_4326)
+    return describe_parcel(polygon_4326)
 
 
 @router.post("/shapefile", response_model=ParseResponse)
@@ -38,10 +38,10 @@ def parse_shapefile_endpoint(file: UploadFile = File(...)) -> ParseResponse:
         polygon_4326 = parse_shapefile_zip(zip_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _build_parse_response(polygon_4326)
+    return describe_parcel(polygon_4326)
 
 
-def _build_parse_response(polygon_4326: Polygon) -> ParseResponse:
+def describe_parcel(polygon_4326: Polygon) -> ParseResponse:
     poly_ft = project_to_feet(polygon_4326)
     edges = _edge_list(poly_ft)
     area_sqft = poly_ft.area

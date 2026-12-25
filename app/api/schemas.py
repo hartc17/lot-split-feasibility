@@ -131,6 +131,22 @@ class ParseResponse(BaseModel):
     area_acres: float
 
 
+class ParcelLookupRequest(BaseModel):
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+
+
+class FoundParcel(ParseResponse):
+    parcel_id: str
+    address: str | None
+    source: str
+
+
+class ParcelLookupResponse(BaseModel):
+    covered: bool  # False when no parcel layer includes this place
+    parcel: FoundParcel | None
+
+
 class FlagInfo(BaseModel):
     category: str
     severity: str

@@ -21,6 +21,7 @@ from app.models import (  # noqa: F401, E402
     FloodZone,
     Jurisdiction,
     Parcel,
+    ParcelSource,
     Report,
     SubdivisionScenario,
     ZoningDistrict,
