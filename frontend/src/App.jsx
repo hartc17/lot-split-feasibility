@@ -11,6 +11,7 @@ import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import ShareBar from './components/ShareBar';
 import { CollapsibleSection, Section } from './components/shared';
+import { useBaseMap } from './hooks/useBaseMap';
 import { useParcels } from './hooks/useParcels';
 import { BASE_MAPS, SATELLITE } from './config';
 import { SAMPLE } from './sample';
@@ -32,8 +33,8 @@ export default function App() {
   const [splitMode, setSplitMode] = useState(false);
   const [apiError, setApiError]   = useState(null);
   const [tab, setTab]             = useState('setup');
-  const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const [place, setPlace]         = useState(null);
+  const { baseMapId, setBaseMapId, pickBaseMap, photoToggle } = useBaseMap();
   const baseMapBeforeDrawRef = useRef(BASE_MAPS[0].id);
   const drawCountRef    = useRef(parcels.filter((p) => p.source === 'draw').length);
   const latestLookupRef = useRef({});
@@ -52,7 +53,7 @@ export default function App() {
     setSplitMode(false);
     setEditMode(false);
     setPlace(null);
-  }, [drawMode]);
+  }, [drawMode, setBaseMapId]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -329,7 +330,7 @@ export default function App() {
           }
           baseMapId={baseMapId}
           place={place}
-          onBaseMapChange={setBaseMapId}
+          onBaseMapChange={pickBaseMap}
           onFindPlace={setPlace}
           onStopDrawing={stopDrawing}
           onEdgeToggle={showResults ? null : handleEdgeToggle}
@@ -432,8 +433,7 @@ export default function App() {
             selectedScenario={activeParcel.selectedScenario}
             onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
             lotsHiddenBySplitLines={hasSplitLines}
-            baseMapId={baseMapId}
-            onBaseMapChange={setBaseMapId}
+            photoToggle={photoToggle}
           />
         )}
       </Box>
