@@ -723,6 +723,9 @@ Setup is three numbered steps, and results start with the number of lots that fi
 **Phase 18 - Investment look (✅ complete).**
 Colors, typefaces and surfaces suit people in real estate finance, as [decision 11](../../decisions/0011-look-like-an-investment-firm.md) explains.
 
+**Phase 19 - Side panel usability (✅ complete).**
+The user picks named sides instead of edges, and the answer updates while they change the rules, as [decision 12](../../decisions/0012-sides-not-edges-and-live-answers.md) explains.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

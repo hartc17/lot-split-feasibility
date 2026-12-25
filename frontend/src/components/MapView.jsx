@@ -29,7 +29,7 @@ export default function MapView({
   activeParcelId,
   activeParcel,
   selectedEdgeIndices,
-  hoveredEdgeIndex = null,
+  hoveredSide = null,
   editMode,
   pickMode,
   pickStatus,
@@ -49,7 +49,7 @@ export default function MapView({
   onPick,
   onStartDraw,
   onStopDrawing,
-  onEdgeToggle,
+  onSideToggle,
   onDrawComplete,
   onActivateParcel,
   onParcelModified,
@@ -67,14 +67,14 @@ export default function MapView({
   const [zoom, setZoom]           = useState(0);
   const [hasCorners, setHasCorners] = useState(false);
 
-  const onEdgeToggleRef      = useRef(onEdgeToggle);
+  const onSideToggleRef      = useRef(onSideToggle);
   const onDrawCompleteRef    = useRef(onDrawComplete);
   const onActivateParcelRef  = useRef(onActivateParcel);
   const onParcelModifiedRef  = useRef(onParcelModified);
   const onSplitLineAddedRef  = useRef(onSplitLineAdded);
   const onPickRef            = useRef(null);
 
-  useEffect(() => { onEdgeToggleRef.current     = onEdgeToggle; },     [onEdgeToggle]);
+  useEffect(() => { onSideToggleRef.current     = onSideToggle; },     [onSideToggle]);
   useEffect(() => { onDrawCompleteRef.current   = onDrawComplete; },   [onDrawComplete]);
   useEffect(() => { onActivateParcelRef.current = onActivateParcel; }, [onActivateParcel]);
   useEffect(() => { onParcelModifiedRef.current = onParcelModified; }, [onParcelModified]);
@@ -85,7 +85,7 @@ export default function MapView({
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
     splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
     placeLayerRef, updatePlace, setOnPhoto,
-    addParcelToMap, removeParcelFromMap, updateEdges,
+    addParcelToMap, removeParcelFromMap, updateSides,
     updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   } = useMapLayers(activeIdRef, selectedIdxRef);
 
@@ -126,7 +126,7 @@ export default function MapView({
 
     map.on('moveend', () => setZoom(map.getView().getZoom()));
 
-    // While picking, drawing or editing, clicks must not also select edges or parcels.
+    // While picking, drawing or editing, clicks must not also select sides or parcels.
     const isDrawing = () => (
       drawInteractionRef.current !== null || splitDrawInterRef.current !== null || modifyInteractionRef.current !== null
     );
@@ -136,7 +136,7 @@ export default function MapView({
         map.getTargetElement().style.cursor = 'crosshair';
         return;
       }
-      const hit = !isDrawing() && onEdgeToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
+      const hit = !isDrawing() && onSideToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
       edgeSource.getFeatures().forEach((f) => f.set('hovered', f === hit, true));
@@ -150,11 +150,11 @@ export default function MapView({
         return;
       }
       if (isDrawing()) return;
-      const edgeFeature = onEdgeToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
+      const sideFeature = onSideToggleRef.current && map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
         layerFilter: (l) => l === edgeLayer,
       });
-      if (edgeFeature) {
-        onEdgeToggleRef.current(edgeFeature.get('edgeIndex'));
+      if (sideFeature) {
+        onSideToggleRef.current(sideFeature.get('edgeIndices'));
         return;
       }
       const parcelFeature = map.forEachFeatureAtPixel(evt.pixel, (f) => f, {
@@ -191,11 +191,11 @@ export default function MapView({
     edgeLayerRef.current?.changed();
   }, [selectedEdgeIndices]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Hovering an edge in the side panel shows which one it is.
+  // Hovering a side in the panel shows which one it is.
   useEffect(() => {
-    edgeSourceRef.current.getFeatures().forEach((f) => f.set('hovered', f.get('edgeIndex') === hoveredEdgeIndex, true));
+    edgeSourceRef.current.getFeatures().forEach((f) => f.set('hovered', f.get('edgeIndices').includes(hoveredSide), true));
     edgeLayerRef.current.changed();
-  }, [hoveredEdgeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hoveredSide]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync parcel list to map (add/remove features); runs before active-parcel effect
   useEffect(() => {
@@ -254,13 +254,10 @@ export default function MapView({
     };
   }, [editMode, activeParcelId]);
 
-  // Re-sync edge layer when the active parcel's edges change (e.g. after shape edit + reparse)
+  // Redraw the sides when another parcel opens or this one's shape changes
   useEffect(() => {
-    const activeFeature = activeParcelId
-      ? parcelFeaturesRef.current[activeParcelId]
-      : null;
-    updateEdges(activeParcel?.edges ?? [], activeFeature);
-  }, [activeParcel?.edges, activeParcelId]); // eslint-disable-line react-hooks/exhaustive-deps -- updateEdges is stable
+    updateSides(activeParcel);
+  }, [activeParcel?.edges, activeParcelId]); // eslint-disable-line react-hooks/exhaustive-deps -- updateSides is stable
 
   // Draw interaction (parcel)
   useEffect(() => {

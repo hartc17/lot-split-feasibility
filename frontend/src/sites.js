@@ -27,6 +27,25 @@ export function mostLots(site) {
   return site.results && Math.max(0, ...site.results.scenarios.map((s) => s.num_resulting_lots));
 }
 
+/** The answer in a few words, such as "Fits up to 3 lots". */
+export function headline({ scenarios, not_checked: notChecked }) {
+  if (scenarios.length === 0) return 'No split fits';
+  const counts = scenarios.map((s) => s.num_resulting_lots);
+  const most = Math.max(...counts);
+  const upTo = counts.some((n) => n < most) ? 'up to ' : '';
+  return `Fits ${upTo}${most} lots${notChecked.includes('EXISTING_BUILDINGS') ? ', if vacant' : ''}`;
+}
+
+/** Other sites whose zoning rules can be copied, latest first, without repeats. */
+export function rulesToCopy(sites, site) {
+  const rules = new Map();
+  for (const other of sortSites(sites, 'updatedAt', 'desc')) {
+    const key = JSON.stringify(other.zoningForm);
+    if (other.id !== site.id && isZoningComplete(other.zoningForm) && !rules.has(key)) rules.set(key, other);
+  }
+  return [...rules.values()];
+}
+
 export function applyPatch(site, patch, now) {
   const isEdit = CONTENT_KEYS.some((key) => key in patch && patch[key] !== site[key]);
   return { ...site, ...patch, ...(isEdit ? { updatedAt: now } : {}) };

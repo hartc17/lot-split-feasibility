@@ -12,6 +12,7 @@ import { fromLonLat } from 'ol/proj';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import GeoJSONFormat from 'ol/format/GeoJSON';
+import { parcelSides } from '../sides';
 import { FLOOD_RISK_CONFIG, MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
 
 const _fmt = new GeoJSONFormat();
@@ -19,6 +20,19 @@ const _fmt = new GeoJSONFormat();
 function linearRingIsClockwise(ring) {
   const doubleArea = ring.slice(1).reduce((sum, [x, y], i) => sum + (x - ring[i][0]) * (y + ring[i][1] - 2 * ring[0][1]), 0);
   return doubleArea > 0;
+}
+
+/**
+ * Where a side's length is written: straight along its longest edge, because letters pile up
+ * where a line bends. As long as the whole side, which decides whether the text fits.
+ */
+function labelLine(ring, edges) {
+  const length = (i) => Math.hypot(ring[i + 1][0] - ring[i][0], ring[i + 1][1] - ring[i][1]);
+  const longest = edges.reduce((best, i) => (length(i) > length(best) ? i : best));
+  const [[x1, y1], [x2, y2]] = [ring[longest], ring[longest + 1]];
+  const reach = edges.reduce((sum, i) => sum + length(i), 0) / length(longest) / 2;
+  const at = (t) => [(x1 + x2) / 2 + (x2 - x1) * t, (y1 + y2) / 2 + (y2 - y1) * t];
+  return [at(-reach), at(reach)];
 }
 
 function circleStyle({ radius, stroke, fill }, geometry) {
@@ -48,8 +62,7 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
     source,
     declutter: true,
     style: (feature) => {
-      const idx        = feature.get('edgeIndex');
-      const isSelected = selectedIdxRef.current?.includes(idx);
+      const isSelected = feature.get('edgeIndices').some((i) => selectedIdxRef.current?.includes(i));
       const isHovered  = feature.get('hovered');
       const lotsShown  = !proposedLotSource.isEmpty();
       const selected   = lotsShown ? S.edge.selectedBesideLots : S.edge.selected;
@@ -61,10 +74,11 @@ function buildEdgeLayer(source, selectedIdxRef, proposedLotSource) {
       return [
         line,
         new Style({
+          geometry: feature.get('labelLine'),
           zIndex: isHovered ? 3 : isSelected ? 2 : 1,
           // Written along the side, as on a plat. A side too short for its label goes without.
           text: new TextStyle({
-            text:      `Edge ${idx + 1}  ${formatFeet(feature.get('lengthFt'))}`,
+            text:      formatFeet(feature.get('lengthFt')),
             font:      lbl.font,
             placement: 'line',
             overflow:  isHovered,
@@ -248,19 +262,18 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     if (feature) parcelSourceRef.current.removeFeature(feature);
   }, []);
 
-  const updateEdges = useCallback((edges, activeParcelFeature) => {
+  const updateSides = useCallback((parcel) => {
     const edgeSource = edgeSourceRef.current;
     edgeSource.clear();
-    if (!activeParcelFeature || !edges.length) return;
-    const ring = activeParcelFeature.getGeometry().getLinearRing(0).getCoordinates();
+    if (!parcel) return;
+    const ring = parcel.polygon4326.coordinates[0].map((point) => fromLonLat(point));
     const isClockwise = linearRingIsClockwise(ring);
-    edges.forEach(({ index, length_ft }) => {
-      const start = ring[index];
-      const end   = ring[index + 1];
-      if (!start || !end) return;
-      const f = new Feature(new LineString([start, end]));
-      f.set('edgeIndex', index);
-      f.set('lengthFt', length_ft);
+    parcelSides(parcel.polygon4326, parcel.edges).forEach(({ edges, lengthFt }) => {
+      const f = new Feature(new LineString([...edges.map((i) => ring[i]), ring[edges.at(-1) + 1]]));
+      f.set('edgeIndices', edges);
+      f.set('lengthFt', lengthFt);
+      const [start, end] = labelLine(ring, edges);
+      f.set('labelLine', new LineString([start, end]));
       // Text along a side always reads left to right, whichever way the side was drawn.
       f.set('outsideIsAbove', isClockwise === (start[0] <= end[0]));
       edgeSource.addFeature(f);
@@ -359,7 +372,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     placeLayerRef, updatePlace, setOnPhoto,
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
     splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
-    addParcelToMap, removeParcelFromMap, updateEdges,
+    addParcelToMap, removeParcelFromMap, updateSides,
     updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   };
 }

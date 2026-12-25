@@ -98,7 +98,7 @@ flowchart TB
     REP --> REPORTS
 ```
 
-## Input → Parse → Select Edge → Run Flow
+## Input → Parse → Pick Road Side → Run Flow
 
 ```mermaid
 sequenceDiagram
@@ -114,8 +114,8 @@ sequenceDiagram
     Parsers-->>API: polygon + edges [{index, length_ft}]
     API-->>Frontend: ParseResponse
 
-    Frontend->>User: Show parcel on map, label each edge
-    User->>Frontend: Click road-facing edges (frontage_edge_indices)
+    Frontend->>User: Show parcel on map, edges grouped into named sides
+    User->>Frontend: Pick the side that faces the road
     User->>Frontend: Fill in zoning rules form
 
     Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_indices, zoning}
@@ -124,6 +124,9 @@ sequenceDiagram
     API-->>Frontend: FeasibilityResponse {scenarios with lot shapes, flags, not_checked, score}
     Frontend->>User: Draw the selected scenario's lots and buildable areas on the map
 ```
+
+The browser groups edges into sides (`frontend/src/sides.js`) and sends every edge of the picked sides as `frontage_edge_indices`.
+After the first check, a change to the shape, road side or rules runs the check again by itself ([decision 12](decisions/0012-sides-not-edges-and-live-answers.md)).
 
 ## Where a user's work is kept
 

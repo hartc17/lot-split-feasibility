@@ -17,7 +17,7 @@ function SplitFigure() {
     { x: 168, width: 136, fill: second, label: '78 ft' },
   ];
   return (
-    <Box component="svg" viewBox="0 0 344 156" role="img" aria-label="A parcel split into two lots" sx={{ display: 'block', width: '100%', mb: 3, p: 2, borderRadius: 1.4, bgcolor: 'background.default' }}>
+    <Box component="svg" viewBox="0 0 344 156" role="img" aria-label="A parcel split into two lots" sx={{ display: 'block', width: '100%', mt: 3, mb: 3, p: 2, borderRadius: 1.4, bgcolor: 'background.default' }}>
       {lots.map(({ x, width, fill, label }, i) => (
         <g key={label} fill={COLORS.ink} textAnchor="middle" fontWeight="650">
           <rect x={x} y="8" width={width} height="108" fill={fill} fillOpacity="0.4" stroke={COLORS.ink} strokeWidth="2.5" />
@@ -44,7 +44,6 @@ export default function WelcomePanel({ onLoadSample, ...addParcelProps }) {
 
   return (
     <Box sx={{ px: 3, py: 3.5 }}>
-      <SplitFigure />
       <Typography variant="h1" sx={{ fontSize: 32 }}>Could this parcel be split into more lots?</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 3 }}>
         See which lot layouts fit the zoning rules, where existing buildings and flood zones get in
@@ -55,17 +54,16 @@ export default function WelcomePanel({ onLoadSample, ...addParcelProps }) {
 
       <Button
         fullWidth
-        size="large"
-        variant="contained"
         disabled={loadingSample}
         startIcon={loadingSample ? <CircularProgress size={16} color="inherit" /> : null}
         onClick={handleSample}
-        sx={{ mt: 3 }}
+        sx={{ mt: 1 }}
       >
         Try a sample parcel
       </Button>
 
-      <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, mt: 4 }}>
+      <SplitFigure />
+      <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0 }}>
         {STEPS.map(([title, detail], i) => (
           <Box component="li" key={title} sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
             <Box

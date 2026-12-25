@@ -1,5 +1,5 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { Alert, Box, Button, CircularProgress, Snackbar, Tab, Tabs, Typography } from '@mui/material';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { Alert, Box, Button, Snackbar, Tab, Tabs, Typography } from '@mui/material';
 import MapView from './components/MapView';
 import Layout, { Page } from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
@@ -8,25 +8,28 @@ import Header from './components/Header';
 import SiteTitle from './components/SiteTitle';
 import SitesPage from './components/SitesPage';
 import SiteDetailsDialog from './components/SiteDetailsDialog';
-import EdgePanel from './components/EdgePanel';
+import RoadSideStep from './components/RoadSideStep';
 import ZoningPanel from './components/ZoningPanel';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
+import RunBar from './components/RunBar';
 import ShareBar from './components/ShareBar';
-import { CollapsibleSection, Facts, Step } from './components/shared';
+import { CollapsibleSection, Step } from './components/shared';
 import { useParcels } from './hooks/useParcels';
 import {
   BASE_MAPS, CLICK, NEXT_PARCEL_HASH, SATELLITE, SITES_HASH, SOURCE_LABELS, formatAcres, formatFeet, formatSqft,
 } from './config';
 import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
-import { DEFAULT_VIEW, nextDrawnLabel } from './sites';
-import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields';
+import { parcelSides, roadSides } from './sides';
+import { DEFAULT_VIEW, nextDrawnLabel, rulesToCopy } from './sites';
+import { ZONING_DEFAULTS, isZoningComplete, parseForm } from './zoningFields';
 import {
   parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookupParcel,
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
+const RECHECK_DELAY_MS = 700; // Long enough to finish typing a number.
 const UNDO_MS = 8000;
 const NOT_SAVED = 'This browser could not save your latest changes, so closing the page will lose them. '
   + 'Its storage may be full or blocked. Removing sites frees space.';
@@ -52,14 +55,17 @@ export default function App() {
   const [detailsId, setDetailsId] = useState(null);
   const [removed, setRemoved]     = useState(null);
   const [place, setPlace]         = useState(null);
-  const [hoveredEdge, setHoveredEdge] = useState(null);
+  const [hoveredSide, setHoveredSide] = useState(null);
+  const [isRoadMissing, setIsRoadMissing] = useState(false);
+  const [queued, setQueued]       = useState(null); // {id, isRecheck}: a check waiting for typing or buildings
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or tracing on the photo
   const latestLookupRef = useRef({});
+  const latestRunRef    = useRef({});
   const openIdRef       = useRef(activeParcelId);
   const zoningPanelRef  = useRef(null);
-  const zoningRef       = useRef(null);
+  const roadRef         = useRef(null);
   const errorRef        = useRef(null);
 
   useEffect(() => { openIdRef.current = activeParcelId; }, [activeParcelId]);
@@ -103,6 +109,7 @@ export default function App() {
   const add = useCallback((...parcel) => {
     showParcel();
     setTab('setup');
+    setIsRoadMissing(false);
     return addParcel(...parcel);
   }, [addParcel, showParcel]);
 
@@ -172,45 +179,51 @@ export default function App() {
     }
   }, [add, _fetchAndStoreBuildings]);
 
-  const handleEdgeToggle = (index) => {
-    if (!activeParcelId) return;
-    const current = activeParcel?.selectedEdgeIndices ?? [];
-    update(activeParcelId, {
-      selectedEdgeIndices: current.includes(index)
-        ? current.filter((i) => i !== index)
-        : [...current, index],
-      results: null,
-      splitSections: null,
+  /** Changes what a check depends on. A site that already had an answer gets a new one by itself. */
+  const editSite = (patch) => {
+    if (!activeParcel) return;
+    delete latestRunRef.current[activeParcelId]; // A check of the old values must not land.
+    if (activeParcel.results || activeParcel.loading || queued?.id === activeParcelId) {
+      setQueued({ id: activeParcelId, isRecheck: true });
+    }
+    update(activeParcelId, { ...patch, results: null, loading: false, splitSections: null });
+  };
+
+  const handleSideToggle = (sideEdges) => {
+    const { selectedEdgeIndices: selected } = activeParcel;
+    const isPicked = sideEdges.some((i) => selected.includes(i));
+    setIsRoadMissing(false);
+    editSite({
+      selectedEdgeIndices: isPicked ? selected.filter((i) => !sideEdges.includes(i)) : [...selected, ...sideEdges],
     });
   };
 
-  const handleZoningChange = (values) => {
-    if (!activeParcelId) return;
-    update(activeParcelId, { zoningForm: values, results: null, splitSections: null });
-  };
+  const handleZoningChange = (values) => editSite({ zoningForm: values });
 
-  const handleZoningSubmit = useCallback(async (zoningData) => {
-    if (!activeParcel) return;
-    stopDrawing();
-    update(activeParcelId, { loading: true, results: null });
+  const runCheck = useCallback(async (site, road, showWhenDone) => {
+    const run = Symbol(site.id);
+    latestRunRef.current[site.id] = run;
+    const isLatest = () => latestRunRef.current[site.id] === run;
+    update(site.id, { loading: true, results: null });
     setApiError(null);
     try {
-      const footprintsKnown = !activeParcel.footprintsLoading && !activeParcel.footprintsDataGap;
-      const request = feasibilityRequest({
-        geometry: activeParcel.polygon4326,
-        frontageEdgeIndices: activeParcel.selectedEdgeIndices,
-        zoning: zoningData,
-        splitLines: activeParcel.splitLines.map((l) => l.geometry4326),
-        footprints: footprintsKnown ? activeParcel.footprints : null,
+      const sent = feasibilityRequest({
+        geometry: site.polygon4326,
+        frontageEdgeIndices: road,
+        zoning: parseForm(site.zoningForm),
+        splitLines: site.splitLines.map((l) => l.geometry4326),
+        footprints: site.footprintsDataGap ? null : site.footprints,
       });
-      const data = await runFeasibility(request);
-      update(activeParcelId, { results: data, request, reportId: null, selectedScenario: 0, loading: false });
-      if (openIdRef.current === activeParcelId) setTab('results');
+      const data = await runFeasibility(sent);
+      if (!isLatest()) return;
+      update(site.id, { results: data, request: sent, reportId: null, selectedScenario: 0, loading: false });
+      if (showWhenDone && openIdRef.current === site.id) setTab('results');
     } catch (err) {
-      update(activeParcelId, { loading: false });
+      if (!isLatest()) return;
+      update(site.id, { loading: false });
       setApiError(err.message);
     }
-  }, [activeParcel, activeParcelId, update, stopDrawing]);
+  }, [update]);
 
   const handleShare = async () => {
     const { id, label, request } = activeParcel;
@@ -223,15 +236,13 @@ export default function App() {
     setApiError(null);
     try {
       const data = await parseGeojson(geojson);
-      update(activeParcelId, {
+      editSite({
         polygon4326:         data.polygon,
         edges:               data.edges,
         areaSqft:            data.area_sqft,
         // Moving a corner keeps the edge numbers. Adding or removing one shifts them.
         selectedEdgeIndices: data.edges.length === edges.length ? selectedEdgeIndices : [],
-        results:             null,
         splitLines:          [],
-        splitSections:       null,
         footprints:          [],
         footprintsDataGap:   false,
       });
@@ -244,6 +255,7 @@ export default function App() {
   const openSite = useCallback((site) => {
     showParcel();
     setApiError(null);
+    setIsRoadMissing(false);
     setActiveParcelId(site.id);
     setTab(site.results ? 'results' : 'setup');
     stopDrawing();
@@ -275,7 +287,22 @@ export default function App() {
   const {
     polygon4326, edges, selectedEdgeIndices, zoningForm, splitLines, results, request, footprints, footprintsLoading, footprintsDataGap,
   } = activeParcel ?? {};
-  const canCheckSplit = splitLines?.length > 0 && selectedEdgeIndices.length > 0 && isZoningComplete(zoningForm);
+  const sides = useMemo(() => (edges ? parcelSides(polygon4326, edges) : []), [polygon4326, edges]);
+  const road  = useMemo(() => roadSides(sides, selectedEdgeIndices ?? []), [sides, selectedEdgeIndices]);
+  const roadEdges     = useMemo(() => road.flatMap((s) => s.edges), [road]);
+  const isReady       = road.length > 0 && isZoningComplete(zoningForm);
+  const canCheckSplit = splitLines?.length > 0 && isReady;
+  const isQueued      = queued !== null && queued.id === activeParcelId;
+
+  // Every change starts the wait again, and a check never runs before the buildings are known.
+  useEffect(() => {
+    if (!isQueued || !isReady || footprintsLoading) return undefined;
+    const timer = setTimeout(() => {
+      setQueued(null);
+      runCheck(activeParcel, roadEdges, !queued.isRecheck);
+    }, queued.isRecheck ? RECHECK_DELAY_MS : 0);
+    return () => clearTimeout(timer);
+  }, [isQueued, queued, isReady, footprintsLoading, activeParcel, roadEdges, runCheck]);
 
   // Rechecks the user's own split lines whenever anything they depend on changes.
   useEffect(() => {
@@ -286,7 +313,7 @@ export default function App() {
       try {
         const footprintsKnown = !footprintsLoading && !footprintsDataGap;
         const splitSections = await computeSplit(
-          polygon4326, selectedEdgeIndices, zoningForm,
+          polygon4326, roadEdges, zoningForm,
           splitLines.map((l) => l.geometry4326), footprintsKnown ? footprints : null,
         );
         if (isLatest) update(activeParcelId, { splitSections });
@@ -298,7 +325,7 @@ export default function App() {
     }, SPLIT_CHECK_DELAY_MS);
     return () => { isLatest = false; clearTimeout(timer); update(activeParcelId, { splitSectionsLoading: false }); };
   }, [
-    canCheckSplit, activeParcelId, polygon4326, selectedEdgeIndices, zoningForm, splitLines,
+    canCheckSplit, activeParcelId, polygon4326, roadEdges, zoningForm, splitLines,
     footprints, footprintsLoading, footprintsDataGap, update,
   ]);
 
@@ -392,25 +419,34 @@ export default function App() {
 
   const handleRun = (e) => {
     e.preventDefault();
-    // The fields with problems may be scrolled out of view.
-    if (!zoningPanelRef.current.submit()) {
-      zoningRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (activeParcel.loading || (isQueued && !queued.isRecheck)) return;
+    if (road.length === 0) {
+      setIsRoadMissing(true);
+      roadRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    const form = e.currentTarget;
+    const problem = zoningPanelRef.current.showProblems();
+    if (problem) {
+      // The field may be in a part of the form that is just opening.
+      setTimeout(() => form.elements[problem].focus());
+    } else {
+      stopDrawing();
+      setQueued({ id: activeParcelId, isRecheck: false });
     }
   };
 
   const showSites            = hash === SITES_HASH || (hash === '' && parcels.length > 0 && !activeParcel);
   const isAddingNext         = hash === NEXT_PARCEL_HASH;
   const parcelLoaded         = !!activeParcel && !isAddingNext;
-  const canSubmit            = (activeParcel?.selectedEdgeIndices.length ?? 0) > 0;
-
-  const runBlockedBy         = activeParcel?.loading ? 'Checking layouts…'
-    : activeParcel?.footprintsLoading ? 'Looking up buildings…'
+  const isRechecking         = isQueued && queued.isRecheck && isReady;
+  const runStatus            = isQueued && isReady && footprintsLoading ? 'Looking up buildings…'
+    : activeParcel?.loading || (isQueued && isReady) ? 'Checking layouts…'
     : null;
   const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
 
-  const roadFt               = activeParcel?.edges
-    .filter((e) => activeParcel.selectedEdgeIndices.includes(e.index))
-    .reduce((sum, e) => sum + e.length_ft, 0);
+  const rules                = showResults && parseForm(zoningForm);
+  const roadFt               = road.reduce((sum, side) => sum + side.lengthFt, 0);
 
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
@@ -479,7 +515,7 @@ export default function App() {
           activeParcelId={activeParcelId}
           activeParcel={activeParcel}
           selectedEdgeIndices={activeParcel?.selectedEdgeIndices ?? []}
-          hoveredEdgeIndex={hoveredEdge}
+          hoveredSide={hoveredSide}
           editMode={editMode}
           pickMode={pickMode}
           pickStatus={pickStatus}
@@ -501,7 +537,7 @@ export default function App() {
           onPick={lookUpAt}
           onStartDraw={() => switchToTracing()}
           onStopDrawing={stopDrawing}
-          onEdgeToggle={showResults || isAddingNext ? null : handleEdgeToggle}
+          onSideToggle={showResults || isAddingNext ? null : handleSideToggle}
           onDrawComplete={handleDrawComplete}
           onActivateParcel={handleActivateParcel}
           onParcelModified={handleParcelModified}
@@ -510,15 +546,11 @@ export default function App() {
       )}
     >
       {parcelLoaded && (
-        <Facts
-          sx={{ px: 2.5, pt: 2, pb: 1 }}
-          items={[
-            { label: 'Area', value: formatSqft(activeParcel.areaSqft) },
-            { label: 'Acres', value: formatAcres(activeParcel.areaSqft) },
-            { label: 'Zoning', value: activeParcel.zoningForm.district_code.trim() || 'Not set' },
-            { label: 'Outline', value: activeParcel.credit ?? SOURCE_LABELS[activeParcel.source] },
-          ]}
-        />
+        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, px: 2.5, pt: 1.75, flexShrink: 0 }}>
+          <Typography sx={{ fontSize: 16, fontWeight: 650 }}>{formatSqft(activeParcel.areaSqft)}</Typography>
+          <Typography variant="body2" color="text.secondary">{formatAcres(activeParcel.areaSqft)} acres</Typography>
+          <Typography variant="body2" noWrap sx={{ ml: 'auto', fontWeight: 600 }}>{zoningForm.district_code.trim()}</Typography>
+        </Box>
       )}
 
       {parcelLoaded && (
@@ -529,7 +561,7 @@ export default function App() {
           sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}
         >
           <Tab value="setup" label="Parcel and rules" />
-          <Tab value="results" label="Results" disabled={!results} />
+          <Tab value="results" label="Results" disabled={!results && !isRechecking && !activeParcel.loading} />
         </Tabs>
       )}
 
@@ -575,25 +607,27 @@ export default function App() {
               number={1}
               title="Outline"
               isDone
-              action={<Button onClick={handleEditShape} sx={{ my: -0.5, mr: -1, ml: 'auto' }}>{editMode ? 'Stop editing' : 'Edit shape'}</Button>}
+              summary={activeParcel.credit ?? SOURCE_LABELS[activeParcel.source]}
+              action={<Button onClick={handleEditShape}>{editMode ? 'Stop editing' : 'Edit shape'}</Button>}
             />
-            <Step number={2} title="Road side" isDone={canSubmit} summary={`${formatFeet(roadFt)} on the road`}>
-              <EdgePanel
+            <Box ref={roadRef}>
+              <RoadSideStep
                 key={activeParcelId}
-                edges={activeParcel.edges}
-                selectedEdgeIndices={activeParcel.selectedEdgeIndices}
-                onToggleEdge={handleEdgeToggle}
-                onHoverEdge={setHoveredEdge}
+                sides={sides}
+                selectedEdgeIndices={selectedEdgeIndices}
+                isMissing={isRoadMissing}
+                onToggleSide={handleSideToggle}
+                onHoverSide={setHoveredSide}
               />
-            </Step>
-            <Box ref={zoningRef} component="form" id="zoning-form" noValidate onSubmit={handleRun}>
+            </Box>
+            <Box component="form" id="zoning-form" noValidate onSubmit={handleRun}>
               <Step number={3} title="Zoning rules" isDone={isZoningComplete(zoningForm)}>
                 <ZoningPanel
                   key={activeParcelId}
                   ref={zoningPanelRef}
-                  onSubmit={handleZoningSubmit}
-                  initialValues={activeParcel.zoningForm}
+                  initialValues={zoningForm}
                   onFormChange={handleZoningChange}
+                  copyFrom={rulesToCopy(parcels, activeParcel)}
                 />
               </Step>
             </Box>
@@ -623,29 +657,14 @@ export default function App() {
             selectedScenario={activeParcel.selectedScenario}
             onSelectScenario={(i) => update(activeParcelId, { selectedScenario: i })}
             lotsHiddenBySplitLines={hasSplitLines}
+            basis={`For lots of at least ${rules.min_lot_area_sqft.toLocaleString()} sq ft and ${rules.min_lot_width_ft.toLocaleString()} ft wide, with ${formatFeet(roadFt)} on the road.`}
+            onChangeRules={() => setTab('setup')}
           />
         )}
       </Box>
 
       {parcelLoaded && !showResults && (
-        <Box sx={{ flexShrink: 0, px: 2.5, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Button
-            fullWidth
-            size="large"
-            variant="contained"
-            disabled={!canSubmit || runBlockedBy !== null}
-            type="submit"
-            form="zoning-form"
-            startIcon={runBlockedBy ? <CircularProgress size={16} color="inherit" /> : null}
-          >
-            {runBlockedBy ?? 'Check this parcel'}
-          </Button>
-          {!canSubmit && (
-            <Typography variant="caption" color="text.secondary" component="p" align="center" sx={{ mt: 0.75 }}>
-              Pick the side that faces the road first.
-            </Typography>
-          )}
-        </Box>
+        <RunBar results={results} status={runStatus} onShowResults={() => setTab('results')} />
       )}
 
       {showResults && (

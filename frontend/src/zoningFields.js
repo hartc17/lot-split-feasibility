@@ -19,7 +19,18 @@ const positive   = atLeast((n) => n > 0, 'Must be above 0');
 const zeroOrMore = atLeast((n) => n >= 0, 'Must be 0 or more');
 const lotCount   = atLeast((n) => Number.isInteger(n) && n >= 2, 'Must be a whole number, 2 or more');
 
+export const DISTRICT = 'District';
+export const OTHER_RULES = 'Other rules'; // Most users keep the defaults, so the form folds these.
+
 export const FIELDS = [
+  {
+    key:     'district_code',
+    group:   DISTRICT,
+    label:   'Zoning district (optional)',
+    type:    'text',
+    xs:      12,
+    default: '',
+  },
   {
     key:      'min_lot_area_sqft',
     group:    'Smallest lot allowed',
@@ -82,7 +93,7 @@ export const FIELDS = [
   },
   {
     key:      'minor_subdivision_threshold',
-    group:    'Other rules',
+    group:    OTHER_RULES,
     label:    'Most lots staff can approve without a hearing',
     type:     'number',
     xs:       12,
@@ -91,16 +102,8 @@ export const FIELDS = [
     validate: (v) => (v === '' ? null : lotCount(v)),
   },
   {
-    key:     'district_code',
-    group:   'Other rules',
-    label:   'Zoning district (optional)',
-    type:    'text',
-    xs:      12,
-    default: '',
-  },
-  {
     key:     'requires_public_road_frontage',
-    group:   'Other rules',
+    group:   OTHER_RULES,
     label:   'Every lot must touch a public road',
     type:    'checkbox',
     xs:      12,
@@ -108,7 +111,7 @@ export const FIELDS = [
   },
   {
     key:     'allows_flag_lots',
-    group:   'Other rules',
+    group:   OTHER_RULES,
     label:   'Flag lots are allowed',
     type:    'checkbox',
     xs:      12,
@@ -116,7 +119,7 @@ export const FIELDS = [
   },
   {
     key:      'flag_lot_min_access_strip_ft',
-    group:    'Other rules',
+    group:    OTHER_RULES,
     label:    'Flag lot driveway width',
     unit:     'ft',
     type:     'number',
@@ -131,6 +134,16 @@ export const FIELDS = [
 export const GROUPS = [...new Set(FIELDS.map((f) => f.group))];
 
 export const ZONING_DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.default]));
+
+/** The folded rules in words, so nobody has to open them to know what is assumed. */
+export function describeOtherRules(form) {
+  const rules = parseForm(form);
+  return [
+    `Staff can approve up to ${rules.minor_subdivision_threshold} lots`,
+    rules.requires_public_road_frontage ? 'every lot must touch a public road' : 'lots do not have to touch a public road',
+    rules.allows_flag_lots ? `flag lots allowed with a ${rules.flag_lot_min_access_strip_ft} ft driveway` : 'no flag lots',
+  ].join(', ');
+}
 
 /** The form as the API takes it. Empty number fields fall back to their default. */
 export function parseForm(form) {
