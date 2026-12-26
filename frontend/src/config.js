@@ -80,7 +80,7 @@ export const NEXT_STEP_LABELS = {
 
 export const SOURCE_LABELS = {
   upload: 'Your file',
-  draw:   'Traced',
+  draw:   'Drawn',
   sample: 'Sample',
   lookup: 'Public map',
 };

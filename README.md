@@ -25,7 +25,7 @@ It does not estimate cost, value or profit.
 
 ## What it does
 
-- Reads GeoJSON, KML or a zipped shapefile, or a lot traced on the satellite photo
+- Reads GeoJSON, KML or a zipped shapefile, or a lot you draw on the satellite photo
 - Finds a lot by address, with OpenStreetMap and the US Census ([decision 7](docs/decisions/0007-census-geocoder-fallback.md))
 - Loads the real parcel outline by address or by a click on the map, anywhere in North Carolina ([decision 8](docs/decisions/0008-public-parcel-layers.md))
 - Tries side-by-side and flag-lot layouts against minimum lot size, lot width and setbacks
@@ -121,7 +121,7 @@ cd frontend && npm run build
 ```
 
 **Flood zones, parcel lookup and report links** need a database.
-Without one the app still runs, lists flood zones as not checked, asks the user to trace the lot, and cannot create links.
+Without one the app still runs, lists flood zones as not checked, asks the user to draw the lot, and cannot create links.
 Copy `.env.example` to `.env`, then:
 
 ```bash
@@ -200,5 +200,6 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 18 | Done | Look suited to real estate finance ([decision 11](docs/decisions/0011-look-like-an-investment-firm.md)) |
 | 19 | Done | Side panel usability: named sides and answers that update ([decision 12](docs/decisions/0012-sides-not-edges-and-live-answers.md)) |
 | 20 | Done | Results that follow an analyst's questions ([decision 13](docs/decisions/0013-results-answer-the-analysts-questions.md)) |
+| 21 | Done | Every way to add a lot in the side panel, which stays open while drawing |
 | 5 | Not planned | PDF reports |
 | 8 | Not planned | Sales comparisons and valuation |

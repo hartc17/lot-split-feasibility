@@ -729,6 +729,12 @@ The user picks named sides instead of edges, and the answer updates while they c
 **Phase 20 - Results tab (✅ complete).**
 Results follow the questions of someone screening a deal, and a serious risk caps the verdict, as [decision 13](../../decisions/0013-results-answer-the-analysts-questions.md) explains.
 
+**Phase 21 - Adding a site (✅ complete).**
+The side panel lists every way to add a lot: by address, by picking it on the map, by drawing it, or from a file.
+It stays open while the user picks or draws, so they can switch at any time.
+The box on the map only gives instructions.
+On a phone the panel shrinks to a switch between picking and drawing.
+
 ---
 
 ## 13. Open Technical Risks & Unknowns to Resolve Early

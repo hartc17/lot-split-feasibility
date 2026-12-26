@@ -21,38 +21,36 @@ export function Page({ header = <Header />, children, onDropFiles }) {
   );
 }
 
-/** Header, map and side panel. The panel moves below the map on narrow screens. */
-export default function Layout({ header, map, children, hidePanel = false, onDropFiles }) {
+/** Header, map and side panel. On narrow screens the panel is below the map, and `giveMapRoom` shrinks it to its content. */
+export default function Layout({ header, map, children, giveMapRoom = false, onDropFiles }) {
   return (
     <Page header={header} onDropFiles={onDropFiles}>
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flex: 1, minHeight: 0 }}>
-        <Box sx={{ flex: { xs: hidePanel ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative', overflow: 'hidden', bgcolor: 'background.paper',
+        <Box sx={{ flex: { xs: giveMapRoom ? '1' : '0 0 42%', md: 1 }, minWidth: 0, minHeight: 0, position: 'relative', overflow: 'hidden', bgcolor: 'background.paper',
           // On phones the panel's rounded top overlaps the map, and the map credit has to stay visible.
           '& .ol-attribution, & .ol-scale-line': { bottom: { xs: 22, md: 6 } } }}>
           {map}
         </Box>
-        {!hidePanel && (
-          <Box
-            component="aside"
-            sx={{
-              width: { xs: '100%', md: 420 },
-              flex: { xs: '1 1 0', md: '0 0 auto' },
-              minHeight: 0,
-              bgcolor: 'background.paper',
-              borderRadius: { xs: '10px 10px 0 0', md: 0 },
-              boxShadow: { xs: 4, md: 0 },
-              borderLeft: { md: '1px solid' },
-              borderColor: { md: 'divider' },
-              mt: { xs: -2, md: 0 },
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {children}
-          </Box>
-        )}
+        <Box
+          component="aside"
+          sx={{
+            width: { xs: '100%', md: 420 },
+            flex: { xs: giveMapRoom ? '0 0 auto' : '1 1 0', md: '0 0 auto' },
+            minHeight: 0,
+            bgcolor: 'background.paper',
+            borderRadius: { xs: '10px 10px 0 0', md: 0 },
+            boxShadow: { xs: 4, md: 0 },
+            borderLeft: { md: '1px solid' },
+            borderColor: { md: 'divider' },
+            mt: { xs: -2, md: 0 },
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {children}
+        </Box>
       </Box>
     </Page>
   );
