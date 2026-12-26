@@ -4,7 +4,7 @@ import { AddParcel } from './AddParcel';
 import { COLORS, MAP_LAYER_STYLES } from '../config';
 
 const STEPS = [
-  ['Add a parcel', 'Find it by address, trace it on the satellite photo, or upload GeoJSON, KML or a zipped shapefile.'],
+  ['Add a parcel', 'By address, on the map or from a file.'],
   ['Mark the road side', 'Pick the edge of the parcel that faces the road.'],
   ['Enter the zoning rules', 'Lot size, lot width and setbacks from the local code.'],
 ];

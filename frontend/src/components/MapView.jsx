@@ -47,7 +47,6 @@ export default function MapView({
   onBaseMapChange,
   onFindPlace,
   onPick,
-  onStartDraw,
   onStopDrawing,
   onSideToggle,
   onDrawComplete,
@@ -345,7 +344,6 @@ export default function MapView({
         <MapBanner
           text={zoom < MIN_DRAW_ZOOM ? ZOOM_IN : pickStatus ?? `${approximate}${CLICK} the lot.`}
         >
-          <Button onClick={onStartDraw}>Trace it instead</Button>
           <Button variant="outlined" onClick={onStopDrawing}>Cancel</Button>
         </MapBanner>
       )}

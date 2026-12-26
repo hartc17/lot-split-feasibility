@@ -1,8 +1,9 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { Alert, Box, Button, Snackbar, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Snackbar, Tab, Tabs, Typography, useMediaQuery } from '@mui/material';
 import MapView from './components/MapView';
 import Layout, { Page } from './components/Layout';
 import WelcomePanel from './components/WelcomePanel';
+import { MapMethodSwitch } from './components/AddMethods';
 import { NextParcelPanel } from './components/AddParcel';
 import Header from './components/Header';
 import SiteTitle from './components/SiteTitle';
@@ -37,6 +38,7 @@ const NO_LOTS = [];
 const NO_FLOOD_ZONES = [];
 
 export default function App() {
+  const isNarrow = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const {
     parcels, activeParcelId, activeParcel, isSaved, revision,
     add: addParcel, update, remove, restore, setActiveParcelId,
@@ -60,7 +62,7 @@ export default function App() {
   const [queued, setQueued]       = useState(null); // {id, isRecheck}: a check waiting for typing or buildings
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
-  const baseMapBeforeDrawRef = useRef(null);  // set while picking or tracing on the photo
+  const baseMapBeforeDrawRef = useRef(null);  // set while picking or drawing on the photo
   const latestLookupRef = useRef({});
   const latestRunRef    = useRef({});
   const openIdRef       = useRef(activeParcelId);
@@ -107,11 +109,12 @@ export default function App() {
   }, []);
 
   const add = useCallback((...parcel) => {
+    stopDrawing();
     showParcel();
     setTab('setup');
     setIsRoadMissing(false);
     return addParcel(...parcel);
-  }, [addParcel, showParcel]);
+  }, [addParcel, showParcel, stopDrawing]);
 
   const _fetchAndStoreBuildings = useCallback(async (id, polygon4326) => {
     // Editing the shape starts a new lookup, and a slower one for the old shape must not win.
@@ -352,22 +355,19 @@ export default function App() {
 
   const handleSplitLinesClear = useCallback(() => setSplitLines([]), [setSplitLines]);
 
-  const startOnPhoto = () => {
-    stopDrawing();
-    baseMapBeforeDrawRef.current = baseMapId;
-    setBaseMapId(SATELLITE);
-  };
+  const activeMethod = pickMode ? 'pick' : drawMode ? 'draw' : null;
 
-  const handleStartPick = () => {
-    startOnPhoto();
-    setPickMode(true);
-  };
-
-  const switchToTracing = (note = null) => {
+  /** Starts picking or drawing, or switches between them. `note` says why the app chose to draw. */
+  const startMethod = (method, note = null) => {
+    if (!baseMapBeforeDrawRef.current) {
+      baseMapBeforeDrawRef.current = baseMapId;
+      setBaseMapId(SATELLITE);
+    }
     lookupRef.current = null;
-    setPickMode(false);
+    setPickStatus(null);
+    setPickMode(method === 'pick');
+    setDrawMode(method === 'draw');
     setDrawNote(note);
-    setDrawMode(true);
   };
 
   // Given a searched place, only a parcel with the same house number is taken without asking.
@@ -381,9 +381,8 @@ export default function App() {
       const { covered, parcel } = await lookupParcel(lon, lat);
       if (!isCurrent()) return;
       if (!covered) {
-        switchToTracing('There are no parcel outlines for this area yet. ');
+        startMethod('draw', 'There are no parcel outlines for this area yet. ');
       } else if (parcel && (!searched || isSameAddress(searched, parcel))) {
-        stopDrawing();
         const id = add('lookup', parcel.address ?? `Parcel ${parcel.parcel_id}`, parcel);
         _fetchAndStoreBuildings(id, parcel.polygon);
       } else {
@@ -401,8 +400,10 @@ export default function App() {
   };
 
   const handleFindLot = (found) => {
-    handleStartPick();
     setPlace(found);
+    // Someone who chose to draw only wants the map moved.
+    if (drawMode && !drawNote) return;
+    startMethod('pick');
     lookUpAt(found.lon, found.lat, found);
   };
 
@@ -448,6 +449,14 @@ export default function App() {
   const hasSplitLines        = (activeParcel?.splitLines.length ?? 0) > 0;
   const selectedLots         = activeParcel?.results?.scenarios[activeParcel.selectedScenario]?.lots;
   const proposedLots         = hasSplitLines ? NO_LOTS : (selectedLots ?? NO_LOTS);
+
+  const addParcelProps = {
+    activeMethod,
+    onStartMethod: (method) => { if (method !== activeMethod) startMethod(method); },
+    onUploadFiles: handleUploadFiles,
+    onFindLot:     handleFindLot,
+  };
+  const handleBack = () => { stopDrawing(); showParcel(); };
 
   const detailsSite          = parcels.find((p) => p.id === detailsId);
   const overlays = (
@@ -504,7 +513,7 @@ export default function App() {
           showNew={parcelLoaded}
         />
       )}
-      hidePanel={pickMode || drawMode}
+      giveMapRoom={isNarrow && activeMethod !== null}
       onDropFiles={handleUploadFiles}
       map={(
         <MapView
@@ -532,7 +541,6 @@ export default function App() {
           onBaseMapChange={setBaseMapId}
           onFindPlace={setPlace}
           onPick={lookUpAt}
-          onStartDraw={() => switchToTracing()}
           onStopDrawing={stopDrawing}
           onSideToggle={showResults || isAddingNext ? null : handleSideToggle}
           onDrawComplete={handleDrawComplete}
@@ -571,23 +579,14 @@ export default function App() {
 
         {!isSaved && <Alert severity="warning" sx={{ mx: 2.5, mt: 2 }}>{NOT_SAVED}</Alert>}
 
-        {parcels.length === 0 && (
-          <WelcomePanel
-            onLoadSample={handleLoadSample}
-            onUploadFiles={handleUploadFiles}
-            onStartPick={handleStartPick}
-            onFindLot={handleFindLot}
-          />
+        {!parcelLoaded && isNarrow && activeMethod && (
+          <MapMethodSwitch active={activeMethod} onStart={addParcelProps.onStartMethod} />
         )}
 
-        {parcels.length > 0 && isAddingNext && (
-          <NextParcelPanel
-            backLabel={activeParcel?.label}
-            onBack={showParcel}
-            onUploadFiles={handleUploadFiles}
-            onStartPick={handleStartPick}
-            onFindLot={handleFindLot}
-          />
+        {!parcelLoaded && !(isNarrow && activeMethod) && (
+          parcels.length === 0
+            ? <WelcomePanel onLoadSample={handleLoadSample} {...addParcelProps} />
+            : <NextParcelPanel backLabel={activeParcel?.label} onBack={handleBack} {...addParcelProps} />
         )}
 
         {parcelLoaded && !showResults && (

@@ -1,18 +1,16 @@
 import { Box, Button, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import AddParcelButtons from './AddParcelButtons';
+import { AddMethods } from './AddMethods';
 import AddressSearch from './AddressSearch';
 
-/** Every way to add a parcel: by address, from a file or on the map. */
-export function AddParcel({ onUploadFiles, onStartPick, onFindLot }) {
+/** Every way to add a parcel. Stays open while the user picks or draws, so they can switch. */
+export function AddParcel({ activeMethod, onStartMethod, onUploadFiles, onFindLot }) {
   return (
     <>
       <Typography variant="h3" sx={{ mb: 1 }}>Find a lot by address</Typography>
       <AddressSearch onSelect={onFindLot} />
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, mb: 1 }}>
-        Already have the parcel shape, or know where it is?
-      </Typography>
-      <AddParcelButtons onUploadFiles={onUploadFiles} onStartPick={onStartPick} />
+      <Typography variant="h3" sx={{ mt: 2.5, mb: 1 }}>Or add it another way</Typography>
+      <AddMethods active={activeMethod} onStart={onStartMethod} onUploadFiles={onUploadFiles} />
     </>
   );
 }
