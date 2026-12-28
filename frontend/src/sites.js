@@ -57,6 +57,12 @@ export function applyPatch(site, patch, now) {
   return { ...site, ...patch, ...(isEdit ? { updatedAt: now } : {}) };
 }
 
+/** The request a result came from, with the split lines the site has now. They do not change its layouts. */
+export function withSplitLines(request, splitLines) {
+  const { split_lines: _, ...rest } = request;
+  return { ...rest, ...(splitLines.length ? { split_lines: splitLines.map((l) => l.geometry4326) } : {}) };
+}
+
 export function nextDrawnLabel(sites) {
   const numbers = sites.map((s) => Number(/^Drawn parcel (\d+)$/.exec(s.label)?.[1] ?? 0));
   return `Drawn parcel ${Math.max(0, ...numbers) + 1}`;

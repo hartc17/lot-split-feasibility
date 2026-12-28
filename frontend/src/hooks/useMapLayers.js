@@ -255,9 +255,19 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
       featureProjection: 'EPSG:3857',
     });
     feature.set('parcelId', id);
+    feature.set('polygon4326', polygon4326);
     parcelSourceRef.current.addFeature(feature);
     parcelLayerRef.current.changed();
     return feature;
+  }, []);
+
+  // Changes the shape in place, because editing holds on to the feature.
+  const redrawParcel = useCallback((feature, polygon4326) => {
+    feature.set('polygon4326', polygon4326);
+    feature.setGeometry(new GeoJSONFormat().readGeometry(polygon4326, {
+      dataProjection:    'EPSG:4326',
+      featureProjection: 'EPSG:3857',
+    }));
   }, []);
 
   const removeParcelFromMap = useCallback((id) => {
@@ -372,7 +382,7 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
     placeLayerRef, updatePlace, setOnPhoto,
     parcelSourceRef, edgeSourceRef, parcelLayerRef, edgeLayerRef,
     splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
-    addParcelToMap, removeParcelFromMap, updateSides,
+    addParcelToMap, redrawParcel, removeParcelFromMap, updateSides,
     updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   };
 }

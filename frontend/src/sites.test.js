@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyPatch, firstLayout, headline, matchesSearch, mostLots, nextDrawnLabel, nextStep, rulesToCopy, siteCenter, siteStatus, sketch, sortSites,
+  applyPatch, firstLayout, headline, matchesSearch, mostLots, nextDrawnLabel, nextStep, rulesToCopy, siteCenter, siteStatus, sketch, sortSites, withSplitLines,
 } from './sites.js';
 import { ZONING_DEFAULTS } from './zoningFields.js';
 
@@ -102,4 +102,10 @@ test('the sketch keeps the true shape, with north up', () => {
   assert.equal(outline, 'M2 42L42 42L42 2L2 2L2 42Z');
   assert.deepEqual(lots, ['M2 42L22 42L22 2L2 2L2 42Z']);
   assert.deepEqual(sketch(site({ polygon4326: s.polygon4326 }), 44).lots, []);
+});
+
+test('a shared request has the split lines drawn now, not those from the check', () => {
+  const checked = { zoning: { min_lot_area_sqft: 6000 }, split_lines: ['old'] };
+  assert.deepEqual(withSplitLines(checked, [{ id: 'a', geometry4326: 'new' }]), { zoning: checked.zoning, split_lines: ['new'] });
+  assert.deepEqual(withSplitLines(checked, []), { zoning: checked.zoning });
 });

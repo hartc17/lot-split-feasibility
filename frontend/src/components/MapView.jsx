@@ -84,7 +84,7 @@ export default function MapView({
     parcelLayerRef, edgeLayerRef, edgeSourceRef,
     splitLineLayerRef, splitSectionLayerRef, proposedLotLayerRef, floodZoneLayerRef, footprintLayerRef,
     placeLayerRef, updatePlace, setOnPhoto,
-    addParcelToMap, removeParcelFromMap, updateSides,
+    addParcelToMap, redrawParcel, removeParcelFromMap, updateSides,
     updateSplitLines, updateSplitSections, updateProposedLots, updateFloodZones, updateFootprints,
   } = useMapLayers(activeIdRef, selectedIdxRef);
 
@@ -204,6 +204,8 @@ export default function MapView({
     parcels.forEach((p) => {
       if (!(p.id in registry)) {
         registry[p.id] = addParcelToMap(p.id, p.polygon4326);
+      } else if (registry[p.id].get('polygon4326') !== p.polygon4326) {
+        redrawParcel(registry[p.id], p.polygon4326);
       }
     });
 

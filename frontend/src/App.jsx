@@ -24,7 +24,7 @@ import {
 import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
 import { parcelSides, roadSides } from './sides';
-import { DEFAULT_VIEW, firstLayout, nextDrawnLabel, rulesToCopy } from './sites';
+import { DEFAULT_VIEW, firstLayout, nextDrawnLabel, rulesToCopy, withSplitLines } from './sites';
 import { fillRules } from './zoning';
 import { ZONING_DEFAULTS, isZoningComplete, parseForm } from './zoningFields';
 import {
@@ -63,12 +63,14 @@ export default function App() {
   const [hoveredSide, setHoveredSide] = useState(null);
   const [isRoadMissing, setIsRoadMissing] = useState(false);
   const [queued, setQueued]       = useState(null); // {id, isRecheck}: a check waiting for typing or buildings
+  const [readingShapeId, setReadingShapeId] = useState(null); // site whose edited outline is being read
   const [pressedEarlyId, setPressedEarlyId] = useState(null); // site whose check was asked for during its zoning lookup
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or drawing on the photo
   const latestLookupRef = useRef({});
   const latestRunRef    = useRef({});
+  const latestShapeRef  = useRef({});
   const zoningAskedRef  = useRef({}); // site id -> the outline its running zoning lookup is about
   const openIdRef       = useRef(activeParcelId);
   const zoningPanelRef  = useRef(null);
@@ -189,13 +191,19 @@ export default function App() {
   }, [add, _fetchAndStoreBuildings]);
 
   /** Changes what a check depends on. A site that already had an answer gets a new one by itself. */
-  const editSite = (patch) => {
+  const editSite = (change) => {
     if (!activeParcel) return;
     delete latestRunRef.current[activeParcelId]; // A check of the old values must not land.
     if (activeParcel.results || activeParcel.loading || queued?.id === activeParcelId) {
       setQueued({ id: activeParcelId, isRecheck: true });
     }
-    update(activeParcelId, { ...patch, results: null, loading: false, splitSections: null });
+    update(activeParcelId, (site) => ({
+      ...(typeof change === 'function' ? change(site) : change),
+      results: null,
+      reportId: null,
+      loading: false,
+      splitSections: null,
+    }));
   };
 
   const handleSideToggle = (sideEdges) => {
@@ -236,30 +244,42 @@ export default function App() {
   }, [update]);
 
   const handleShare = async () => {
-    const { id, label, request } = activeParcel;
-    const report = await createReport(label, request);
-    update(id, { reportId: report.id });
+    const { id, label, request: shared } = activeParcel;
+    const report = await createReport(label, withSplitLines(shared, splitLines));
+    // The site can change while the link is made, and then the link is for an older answer.
+    update(id, (site) => (site.request === shared && site.splitLines === splitLines ? { reportId: report.id } : {}));
   };
 
   const handleParcelModified = async (geojson) => {
     if (!activeParcelId) return;
     setApiError(null);
+    // Replies can come back out of order, and only the last shape drawn counts.
+    const edit = Symbol(activeParcelId);
+    latestShapeRef.current[activeParcelId] = edit;
+    const isLatest = () => latestShapeRef.current[activeParcelId] === edit;
+    setReadingShapeId(activeParcelId);
     try {
       const data = await parseGeojson(geojson);
-      editSite({
+      if (!isLatest()) return;
+      editSite((site) => ({
         polygon4326:         data.polygon,
         edges:               data.edges,
         areaSqft:            data.area_sqft,
         // Moving a corner keeps the edge numbers. Adding or removing one shifts them.
-        selectedEdgeIndices: data.edges.length === edges.length ? selectedEdgeIndices : [],
+        selectedEdgeIndices: data.edges.length === site.edges.length ? site.selectedEdgeIndices : [],
         splitLines:          [],
         footprints:          [],
         zoning:              undefined,
         footprintsDataGap:   false,
-      });
+      }));
       _fetchAndStoreBuildings(activeParcelId, data.polygon);
     } catch (err) {
+      if (!isLatest()) return;
+      // A new copy makes the map draw the saved shape again.
+      update(activeParcelId, (site) => ({ polygon4326: { ...site.polygon4326 } }));
       setApiError(err.message);
+    } finally {
+      if (isLatest()) setReadingShapeId(null);
     }
   };
 
@@ -322,7 +342,7 @@ export default function App() {
       update(activeParcelId, (site) => {
         if (site.polygon4326 !== polygon4326) return {};
         // Results stay with the rules they came from, and a failed lookup says nothing about the old ones.
-        if (site.results || answer.failed) return { zoning: answer };
+        if (site.results || site.loading || answer.failed) return { zoning: answer };
         const { form, filled } = fillRules(site.zoningForm, answer.zoning, site.filledRules);
         return { zoning: answer, zoningForm: form, filledRules: filled };
       });
@@ -330,7 +350,7 @@ export default function App() {
   }, [isZoningUnknown, activeParcelId, polygon4326, update]);
 
   // Every change starts the wait again, and a check never runs before the buildings and zoning are known.
-  const isLookingUp = footprintsLoading || isZoningUnknown;
+  const isLookingUp = footprintsLoading || isZoningUnknown || readingShapeId === activeParcelId;
   useEffect(() => {
     if (!isQueued || !isReady || isLookingUp) return undefined;
     const timer = setTimeout(() => {
@@ -367,15 +387,9 @@ export default function App() {
 
   const setSplitLines = useCallback((lines) => {
     if (!activeParcelId) return;
-    // The suggested layouts do not depend on these lines, so only the manual part goes stale.
-    update(activeParcelId, {
-      splitLines: lines,
-      splitSections: null,
-      results: results && { ...results, manual_split: null },
-      request: { ...request, split_lines: undefined },
-      reportId: null,
-    });
-  }, [activeParcelId, results, request, update]);
+    // The suggested layouts do not depend on these lines, so the results stay.
+    update(activeParcelId, { splitLines: lines, splitSections: null, reportId: null });
+  }, [activeParcelId, update]);
 
   const handleSplitLineAdded = useCallback((geometry4326) => {
     stopDrawing();
