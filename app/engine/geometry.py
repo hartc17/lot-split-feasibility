@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import Enum, auto
 
 import numpy as np
@@ -63,30 +64,9 @@ def frontage_length(lot: Polygon, frontage_edge: LineString) -> float:
     return float(frontage_edge.intersection(lot.buffer(_SHARED_EDGE_TOLERANCE_FT)).length)
 
 
-def clears_structures(
-    lot_line: BaseGeometry,
-    existing_structures: list[StructureInput],
-    required_ft: float,
-) -> bool:
-    """Return True if every existing structure is at least required_ft from a new lot line."""
-    return all(
-        not s.footprint.intersects(lot_line) and s.footprint.distance(lot_line) >= required_ft
-        for s in existing_structures
-    )
-
-
-def structure_clearances(
-    zoning: ZoningRulesInput, existing_structures: list[StructureInput]
-) -> list[float]:
-    """
-    Distances to try keeping between structures and a new lot line, best first.
-
-    The full setback comes first, so the tolerance is only used when no lot line can meet it.
-    """
-    if not existing_structures:
-        return [0.0]
-    setback = zoning.setback_side_ft
-    return [setback, max(setback - SETBACK_TOLERANCE_FT, 0.0)]
+def setback_tolerances(existing_structures: list[StructureInput]) -> list[float]:
+    """How far inside a setback a building may be, strictest first. The allowance is a last resort."""
+    return [0.0, SETBACK_TOLERANCE_FT] if existing_structures else [0.0]
 
 
 def measure_frontage_width(lot: Polygon, frontage_direction: np.ndarray) -> float:
@@ -154,27 +134,99 @@ def max_lots_by_density(site: Polygon, zoning: ZoningRulesInput) -> int | None:
     return int(acres * zoning.max_density_units_per_acre)
 
 
-def buildable_area(
-    lot: Polygon,
-    zoning: ZoningRulesInput,
-    frontage_edge: LineString,
-    inward: np.ndarray,
-) -> BaseGeometry:
-    """
-    Part of the lot left after applying the front, side and rear setbacks.
-
-    Lines on the road or facing it take the front setback, lines facing directly away take the
-    rear, others the side.
-    """
-    setbacks = {
+def _setbacks(zoning: ZoningRulesInput) -> dict[_LotLine, float]:
+    """Lines on the road or facing it take the front setback, and lines facing away the rear."""
+    return {
         _LotLine.ROAD: zoning.setback_front_ft,
         _LotLine.FACING_ROAD: zoning.setback_front_ft,
         _LotLine.REAR: zoning.setback_rear_ft,
         _LotLine.SIDE: zoning.setback_side_ft,
     }
+
+
+def structures_by_lot(
+    lots: list[Polygon], existing_structures: list[StructureInput]
+) -> list[list[StructureInput]]:
+    """The structures on each lot. One that spans lots belongs to the lot holding most of it."""
+    on_lots: list[list[StructureInput]] = [[] for _ in lots]
+    for structure in existing_structures:
+        overlaps = [lot.intersection(structure.footprint).area for lot in lots]
+        on_lots[overlaps.index(max(overlaps))].append(structure)
+    return on_lots
+
+
+def keeps_setbacks_to_new_lines(
+    lot: Polygon,
+    new_lines: BaseGeometry,
+    structures_on_lot: list[StructureInput],
+    zoning: ZoningRulesInput,
+    frontage_edge: LineString,
+    inward: np.ndarray,
+    tolerance_ft: float,
+) -> bool:
+    """
+    Return True if every building on the lot keeps its setback from the lot's new lines.
+
+    Only new lines count, because a building may already be too close to the parcel's boundary.
+    """
+    setbacks = _setbacks(zoning)
+    widest = max(setbacks.values()) - tolerance_ft
+    footprints = [s.footprint for s in structures_on_lot]
+    nearby = [f for f in footprints if f.distance(new_lines) < widest]
+    if not nearby:
+        return True
+    return not any(
+        footprint.distance(line) < setbacks[kind] - tolerance_ft
+        for kind, line in _lot_lines(lot, frontage_edge, inward)
+        if new_lines.distance(line.centroid) <= _SHARED_EDGE_TOLERANCE_FT
+        for footprint in nearby
+    )
+
+
+def new_lines_clear_structures(
+    lots: list[Polygon],
+    new_lines: BaseGeometry,
+    existing_structures: list[StructureInput],
+    zoning: ZoningRulesInput,
+    frontage_edge: LineString,
+    inward: np.ndarray,
+    tolerance_ft: float,
+) -> bool:
+    """
+    Return True if no new line crosses a building or breaks a setback.
+
+    Every lot faces the same road.
+    """
+    if any(s.footprint.intersects(new_lines) for s in existing_structures):
+        return False
+    return all(
+        keeps_setbacks_to_new_lines(
+            lot, new_lines, on_lot, zoning, frontage_edge, inward, tolerance_ft
+        )
+        for lot, on_lot in zip(lots, structures_by_lot(lots, existing_structures), strict=True)
+    )
+
+
+def buildable_area(
+    lot: Polygon,
+    zoning: ZoningRulesInput,
+    frontage_edge: LineString,
+    inward: np.ndarray,
+    other_roads: Sequence[LineString] = (),
+) -> BaseGeometry:
+    """
+    Part of the lot left after applying the front, side and rear setbacks.
+
+    The front setback applies along every road, not only the one the lot faces.
+    """
+    setbacks = _setbacks(zoning)
     setback_lines: dict[float, list[LineString]] = {}
     for kind, line in _lot_lines(lot, frontage_edge, inward):
-        setback_lines.setdefault(setbacks[kind], []).append(line)
+        on_other_road = any(
+            road.distance(line.centroid) < _ON_ROAD_TOLERANCE_FT for road in other_roads
+        )
+        setback = zoning.setback_front_ft if on_other_road else setbacks[kind]
+        setback_lines.setdefault(setback, []).append(line)
 
     remaining: BaseGeometry = lot
     for setback, lines in setback_lines.items():

@@ -11,4 +11,4 @@ paths:
 - Assert on results and side effects. Assert on an internal call only when the call is the contract, such as an adapter's HTTP request.
 - Shared parcels and zoning inputs live in `tests/fixtures/`.
 - Name tests `test_<thing>_<condition>_<expected>`.
-- For geometry bugs, also test the parcel rotated and in another UTM zone.
+- For geometry bugs, also test the parcel rotated and in another part of the country.

@@ -61,8 +61,8 @@ The engine rotates each parcel so the road runs along one axis, finds the splits
 Tests run the same parcel at different angles and compare the results.
 
 **Measurements hold across the US.**
-Each parcel is projected to its own UTM zone.
-Tests check that areas stay within 0.2% of true ground area.
+Each parcel is measured in a map projection centered on it.
+Tests check that a lot platted at exactly 100 by 120 ft measures that in five places across the US.
 
 **Flood zones come from PostGIS, not a live FEMA call.**
 FEMA's service often drops connections, and stored data keeps a lookup well under a second.

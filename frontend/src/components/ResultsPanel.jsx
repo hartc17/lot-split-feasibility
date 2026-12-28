@@ -296,7 +296,7 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
           action={<StatusChip label={ownSplit.all_sections_viable ? 'Every lot fits' : 'Problems found'} color={ownSplit.all_sections_viable ? 'green' : 'red'} />}
         >
           <SplitFlags flags={ownSplit.flags} />
-          <LotsTable lots={ownSplit.sections} rules={rules} buildingsUnknown={buildingsUnknown} isOwn />
+          {ownSplit.sections.length > 1 && <LotsTable lots={ownSplit.sections} rules={rules} buildingsUnknown={buildingsUnknown} isOwn />}
         </Part>
       )}
 

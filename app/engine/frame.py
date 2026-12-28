@@ -24,7 +24,7 @@ class FrontageFrame:
 
     In the local frame the frontage starts at the origin and runs along +x, and the parcel
     interior lies toward +y. Split strategies only work in this frame: they treat x as distance
-    along the road and y as depth, which is meaningless in raw UTM coordinates.
+    along the road and y as depth, which is meaningless in map coordinates.
     """
 
     origin: np.ndarray
@@ -55,7 +55,12 @@ class FrontageFrame:
         frontage = self._to_local(parcel.frontage_edge)
         if frontage.coords[0][0] > frontage.coords[-1][0]:
             frontage = frontage.reverse()
-        return replace(parcel, boundary=self._to_local(parcel.boundary), frontage_edge=frontage)
+        return replace(
+            parcel,
+            boundary=self._to_local(parcel.boundary),
+            frontage_edge=frontage,
+            other_roads=[self._to_local(road) for road in parcel.other_roads],
+        )
 
     def localize_structures(self, structures: list[StructureInput]) -> list[StructureInput]:
         return [replace(s, footprint=self._to_local(s.footprint)) for s in structures]

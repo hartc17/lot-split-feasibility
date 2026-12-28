@@ -2,10 +2,10 @@
 
 import pytest
 from pyproj import Geod
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 
 from app.parsers.geojson import parse_geojson
-from app.parsers.projection import get_utm_epsg, project_to_feet
+from app.parsers.projection import project_to_feet
 
 # ~1-acre polygon near Kyle TX (same as normalizer test fixture)
 _ACRE_POLYGON_4326 = {
@@ -34,21 +34,6 @@ _SMALL_POLYGON_4326 = {
         ]
     ],
 }
-
-
-def test_get_utm_epsg_texas():
-    epsg = get_utm_epsg(-97.88, 29.99)
-    assert epsg == "EPSG:32614"  # UTM zone 14N covers central Texas
-
-
-def test_get_utm_epsg_northern_hemisphere():
-    epsg = get_utm_epsg(-74.0, 40.7)  # New York City
-    assert epsg.startswith("EPSG:326")
-
-
-def test_get_utm_epsg_southern_hemisphere():
-    epsg = get_utm_epsg(-43.2, -22.9)  # Rio de Janeiro
-    assert epsg.startswith("EPSG:327")
 
 
 def test_project_to_feet_returns_polygon():
@@ -85,6 +70,20 @@ def test_project_preserves_rough_shape():
     assert len(poly_ft.exterior.coords) == len(poly_4326.exterior.coords)
 
 
+@pytest.mark.parametrize("lon", [-97.88, -78.64, -99.0, -122.42, -74.0])
+def test_a_lot_measures_what_it_does_on_the_ground(lon: float):
+    """A lot platted at exactly the zoning minimum must not come out a hair short."""
+    geod, feet = Geod(ellps="WGS84"), 0.3048
+    south_west = (lon, 35.0)
+    south_east = geod.fwd(*south_west, 90, 100 * feet)[:2]
+    north_east = geod.fwd(*south_east, 0, 120 * feet)[:2]
+    north_west = geod.fwd(*south_west, 0, 120 * feet)[:2]
+    lot = project_to_feet(Polygon([south_west, south_east, north_east, north_west]))
+    front = LineString(lot.exterior.coords[:2]).length
+    assert front == pytest.approx(100, abs=0.005)
+    assert lot.area == pytest.approx(12_000, abs=1)
+
+
 @pytest.mark.parametrize(
     ("lon", "lat"),
     [
@@ -101,4 +100,4 @@ def test_project_to_feet_area_is_close_to_true_ground_area(lon, lat):
     parcel = box(lon, lat, lon + 0.0006, lat + 0.0006)
     square_meters = abs(Geod(ellps="WGS84").geometry_area_perimeter(parcel)[0])
     true_sqft = square_meters * 3.28084**2
-    assert project_to_feet(parcel).area == pytest.approx(true_sqft, rel=0.002)
+    assert project_to_feet(parcel).area == pytest.approx(true_sqft, rel=0.0001)

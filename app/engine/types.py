@@ -46,6 +46,7 @@ class RiskCategory(StrEnum):
     REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED = "REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED"
     EXISTING_STRUCTURE_CONFLICT = "EXISTING_STRUCTURE_CONFLICT"
     SPLIT_LINE_CROSSES_STRUCTURE = "SPLIT_LINE_CROSSES_STRUCTURE"
+    SPLIT_LINE_MISSES_PARCEL = "SPLIT_LINE_MISSES_PARCEL"
     EXISTING_STRUCTURE_SETBACK_VIOLATION = "EXISTING_STRUCTURE_SETBACK_VIOLATION"
     EXISTING_COVERAGE_EXCEEDS_MAXIMUM = "EXISTING_COVERAGE_EXCEEDS_MAXIMUM"
     NO_FOOTPRINT_DATA = "NO_FOOTPRINT_DATA"
@@ -77,9 +78,10 @@ class ParcelGeometryInput:
     """
 
     boundary: Polygon
-    frontage_edge: LineString  # the road-facing edge of the parcel
+    frontage_edge: LineString  # the road the lots face
     zoning_district_code: str | None  # None triggers DATA_GAP
     multi_district: bool = False  # parcel straddles two zoning boundaries
+    other_roads: list[LineString] = field(default_factory=list)  # a second street, if any
 
 
 @dataclass
@@ -153,6 +155,15 @@ class ManualLotResult:
     has_buildable_envelope: bool
     existing_coverage_sqft: float = 0.0
     existing_coverage_pct: float = 0.0
+
+    @property
+    def is_viable(self) -> bool:
+        return (
+            self.meets_min_lot_size
+            and self.meets_min_frontage
+            and self.meets_min_depth
+            and self.has_buildable_envelope
+        )
 
 
 @dataclass

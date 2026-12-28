@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.adapters.arcgis import ArcGISQueryError, request_arcgis
 from app.adapters.db import get_engine
 from app.models import ZoningDistrict, ZoningSource
-from app.parsers.projection import get_utm_epsg, project_geometry_to_feet, unproject_from_feet
+from app.parsers.projection import local_crs, project_geometry_to_feet, unproject_from_feet
 
 _LOG = logging.getLogger(__name__)
 
@@ -55,13 +55,13 @@ def find_zoning(polygon_4326: Polygon) -> ZoningLookup | None:
     source = _source_at(polygon_4326)
     if source is None:
         return None
-    utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
-    parcel_ft = project_geometry_to_feet(polygon_4326, utm_epsg)
+    crs = local_crs(polygon_4326)
+    parcel_ft = project_geometry_to_feet(polygon_4326, crs)
     inside_ft = parcel_ft.buffer(-_LINE_NOISE_FT)
     if inside_ft.is_empty:
         inside_ft = parcel_ft
     area = {
-        "geometry": json.dumps(_esri_polygon(unproject_from_feet(inside_ft, utm_epsg))),
+        "geometry": json.dumps(_esri_polygon(unproject_from_feet(inside_ft, crs))),
         "geometryType": "esriGeometryPolygon",
     }
     try:
@@ -75,9 +75,7 @@ def find_zoning(polygon_4326: Polygon) -> ZoningLookup | None:
 
     zoned = unary_union(
         [
-            make_valid(project_geometry_to_feet(shape(f["geometry"]), utm_epsg)).intersection(
-                inside_ft
-            )
+            make_valid(project_geometry_to_feet(shape(f["geometry"]), crs)).intersection(inside_ft)
             for f in features
         ]
     )

@@ -1,13 +1,15 @@
 """Tests for engine input builders."""
 
+from math import cos, pi, sin
+
+import numpy as np
 import pytest
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 from app.engine.inputs import (
     build_parcel_geometry_input,
     build_zoning_rules_input,
-    extract_edge,
-    extract_edges,
+    extract_roads,
 )
 from app.engine.types import ParcelGeometryInput, ZoningRulesInput
 from app.parsers.geojson import parse_geojson
@@ -36,71 +38,76 @@ _ZONING_DICT = {
 }
 
 
-# --- extract_edges / extract_edge ---
+# --- extract_roads ---
+
+_LOT = Polygon([(0, 0), (100, 0), (100, 125), (0, 125)])
 
 
-def test_extract_edge_returns_linestring():
-    poly_4326 = parse_geojson(_POLYGON_4326)
-    edge = extract_edge(poly_4326, 0)
-    assert isinstance(edge, LineString)
-    assert len(list(edge.coords)) == 2
+def _coords(roads: list[LineString]) -> list[list[tuple[float, float]]]:
+    return [list(road.coords) for road in roads]
 
 
-def test_extract_edge_correct_coords():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    edge0 = extract_edge(poly, 0)
-    assert list(edge0.coords) == [(0.0, 0.0), (100.0, 0.0)]
-
-    edge1 = extract_edge(poly, 1)
-    assert list(edge1.coords) == [(100.0, 0.0), (100.0, 125.0)]
+def test_one_edge_is_one_road():
+    assert _coords(extract_roads(_LOT, [1])) == [[(100, 0), (100, 125)]]
 
 
-def test_extract_edge_out_of_range_raises():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
+@pytest.mark.parametrize("index", [4, 99, -1])
+def test_an_edge_that_does_not_exist_is_refused(index: int):
     with pytest.raises(ValueError, match="out of range"):
-        extract_edge(poly, 4)
+        extract_roads(_LOT, [0, index])
 
 
-def test_extract_edge_negative_index_raises():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    with pytest.raises(ValueError, match="out of range"):
-        extract_edge(poly, -1)
-
-
-def test_extract_edges_merges_contiguous():
-    poly = Polygon([(0, 0), (50, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    merged = extract_edges(poly, [0, 1])
-    assert list(merged.coords) == [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)]
-
-
-def test_extract_edges_single_index_matches_extract_edge():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    assert list(extract_edges(poly, [0]).coords) == list(extract_edge(poly, 0).coords)
-
-
-def test_extract_edges_fills_gap_between_endpoints():
-    # Selecting [0, 2] fills the range 0–2, producing a 4-point LineString
-    poly = Polygon([(0, 0), (50, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    merged = extract_edges(poly, [0, 2])
-    assert list(merged.coords) == [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0), (100.0, 125.0)]
-
-
-def test_extract_edges_selection_across_ring_start_takes_short_way_round():
-    poly = Polygon([(100, 0), (200, 0), (200, 120), (0, 120), (0, 0)])
-    merged = extract_edges(poly, [0, 4])
-    assert list(merged.coords) == [(0.0, 0.0), (100.0, 0.0), (200.0, 0.0)]
-
-
-def test_extract_edges_whole_ring_raises():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125)])
+def test_the_whole_boundary_cannot_be_road():
     with pytest.raises(ValueError, match="entire parcel boundary"):
-        extract_edges(poly, [0, 1, 2, 3])
+        extract_roads(_LOT, [0, 1, 2, 3])
 
 
-def test_extract_edges_out_of_range_raises():
-    poly = Polygon([(0, 0), (100, 0), (100, 125), (0, 125), (0, 0)])
-    with pytest.raises(ValueError, match="out of range"):
-        extract_edges(poly, [0, 99])
+def test_edges_that_continue_are_one_road_even_through_the_ring_start():
+    lot = Polygon([(100, 0), (200, 0), (200, 120), (0, 120), (0, 0)])
+    assert _coords(extract_roads(lot, [0, 4])) == [[(0, 0), (100, 0), (200, 0)]]
+
+
+def test_a_sliver_left_out_between_two_edges_is_filled():
+    lot = Polygon([(0, 0), (50, 0), (54, 0), (100, 0), (100, 125), (0, 125)])
+    assert _coords(extract_roads(lot, [0, 2])) == [[(0, 0), (50, 0), (54, 0), (100, 0)]]
+
+
+def test_an_edge_left_out_of_a_straight_road_is_filled():
+    lot = Polygon([(0, 0), (40, 0), (110, 1), (150, 0), (150, 125), (0, 125)])
+    (road,) = extract_roads(lot, [0, 2])
+    assert round(road.length) == 150
+
+
+def test_a_straight_side_between_two_short_road_edges_is_not_filled():
+    lot = Polygon([(0, 0), (2, 0), (2, 100), (0, 100)])
+    assert len(extract_roads(lot, [0, 2])) == 2
+
+
+def test_the_rest_of_a_round_lot_is_not_road():
+    lot = Point(0, 0).buffer(200)
+    (road,) = extract_roads(lot, [0])
+    assert road.length < 50
+
+
+def test_opposite_sides_are_two_roads_without_the_side_between_them():
+    assert _coords(extract_roads(_LOT, [0, 2])) == [[(0, 0), (100, 0)], [(100, 125), (0, 125)]]
+
+
+def test_a_street_corner_starts_another_road_and_the_longest_comes_first():
+    assert _coords(extract_roads(_LOT, [0, 1])) == [[(100, 0), (100, 125)], [(0, 0), (100, 0)]]
+
+
+def test_a_rounded_street_corner_is_still_a_corner():
+    corner = [(100 - 20 + 20 * sin(t), 20 - 20 * cos(t)) for t in np.linspace(0, pi / 2, 9)]
+    lot = Polygon([(0, 0), *corner, (100, 125), (0, 125)])
+    roads = extract_roads(lot, list(range(10)))
+    assert [round(road.length) for road in roads] == [121, 96]
+
+
+def test_a_cul_de_sac_is_one_road():
+    bulb = [(50 * cos(t), 50 * sin(t)) for t in np.linspace(pi, 0, 25)]
+    lot = Polygon([*bulb, (150, 0), (150, 200), (-150, 200), (-150, 0)])
+    assert len(extract_roads(lot, list(range(24)))) == 1
 
 
 # --- build_parcel_geometry_input ---
@@ -128,11 +135,10 @@ def test_build_parcel_geometry_input_invalid_edge_raises():
         build_parcel_geometry_input(poly_4326, frontage_edge_indices=[99])
 
 
-def test_build_parcel_geometry_input_multi_edge_merges():
-    poly_4326 = parse_geojson(_POLYGON_4326)
-    single = build_parcel_geometry_input(poly_4326, frontage_edge_indices=[0])
-    multi = build_parcel_geometry_input(poly_4326, frontage_edge_indices=[0, 1])
-    assert multi.frontage_edge.length > single.frontage_edge.length
+def test_build_parcel_geometry_input_keeps_the_second_street_of_a_corner_lot():
+    parcel = build_parcel_geometry_input(parse_geojson(_POLYGON_4326), frontage_edge_indices=[0, 1])
+    assert len(parcel.other_roads) == 1
+    assert parcel.frontage_edge.length >= parcel.other_roads[0].length
 
 
 def test_build_parcel_geometry_input_passes_district_code():

@@ -9,7 +9,7 @@ from shapely.geometry import shape
 
 from app.api.app import app
 from app.parsers.geojson import parse_geojson
-from app.parsers.projection import get_utm_epsg, project_geometry_to_feet
+from app.parsers.projection import local_crs, project_geometry_to_feet
 
 client = TestClient(app)
 
@@ -51,12 +51,12 @@ def test_app_matches_expected_answer(case):
     most_lots = max((s["num_resulting_lots"] for s in result["scenarios"]), default=1)
     assert most_lots == case["expected_max_lots"], case["working"]
     parcel_shape = parse_geojson(parcel)
-    utm_epsg = get_utm_epsg(parcel_shape.centroid.x, parcel_shape.centroid.y)
+    crs = local_crs(parcel_shape)
     for scenario in result["scenarios"]:
         for building in case["buildings"]:
-            outline = project_geometry_to_feet(shape(building), utm_epsg)
+            outline = project_geometry_to_feet(shape(building), crs)
             for lot in scenario["lots"]:
-                other_lot = project_geometry_to_feet(shape(lot["geometry"]), utm_epsg)
+                other_lot = project_geometry_to_feet(shape(lot["geometry"]), crs)
                 if not other_lot.contains(outline.centroid):
                     assert other_lot.distance(outline) >= zoning["setback_side_ft"] - 0.05
     reasons = [flag["category"] for flag in result["disqualifying_flags"]]

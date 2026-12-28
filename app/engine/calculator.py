@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.engine.constraints import CONSTRAINT_RISK_CATEGORY, apply_constraints, blocking
+from app.engine.constraints import CONSTRAINT_RISK_CATEGORY, blocking, flag_constraints
 from app.engine.eligibility import check_eligibility
 from app.engine.frame import FrontageFrame
 from app.engine.geometry import MEASUREMENT_TOLERANCE, max_lots_by_density
@@ -55,13 +55,18 @@ def _generate_scenarios(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: list[ConstraintInput],
 ) -> list[ScenarioResult]:
     density_limit = max_lots_by_density(parcel.boundary, zoning)
     most_strips = MAX_STRIPS if density_limit is None else min(MAX_STRIPS, density_limit)
     return [
-        *run_frontage_strip(parcel, zoning, existing_structures, most_strips),
-        *run_flag_lot(parcel, zoning, existing_structures),
+        *run_frontage_strip(parcel, zoning, existing_structures, constraints, most_strips),
+        *run_flag_lot(parcel, zoning, existing_structures, constraints),
     ]
+
+
+def _largest(constraints: list[ConstraintInput], parcel: ParcelGeometryInput) -> ConstraintInput:
+    return max(constraints, key=lambda c: c.geometry.intersection(parcel.boundary).area)
 
 
 def _max_theoretical_lots(parcel: ParcelGeometryInput, zoning: ZoningRulesInput) -> int:
@@ -118,7 +123,36 @@ def calculate_subdivision_scenarios(
     """
     Core feasibility engine. Pure function — no I/O, no DB access.
     All inputs must be pre-populated by the calling adapter/orchestration layer.
+
+    On a parcel with several roads, the lots all face the one that fits the most of them.
     """
+    roads = [parcel.frontage_edge, *parcel.other_roads]
+    results = [
+        _calculate_along_one_road(
+            replace(parcel, frontage_edge=road, other_roads=[r for r in roads if r is not road]),
+            zoning,
+            constraints,
+            existing_structures,
+        )
+        for road in roads
+    ]
+    return max(results, key=_most_lots)
+
+
+def _most_lots(result: SubdivisionFeasibilityResult) -> tuple[int, bool]:
+    """Between layouts with as many lots, prefers one that needs no flag lot."""
+    return max(
+        ((s.num_resulting_lots, not s.requires_flag_lot_provision) for s in result.scenarios),
+        default=(0, False),
+    )
+
+
+def _calculate_along_one_road(
+    parcel: ParcelGeometryInput,
+    zoning: ZoningRulesInput,
+    constraints: list[ConstraintInput],
+    existing_structures: list[StructureInput],
+) -> SubdivisionFeasibilityResult:
     # Step 1: Eligibility gate
     disqualifying_flags = check_eligibility(parcel, zoning)
 
@@ -157,24 +191,60 @@ def calculate_subdivision_scenarios(
         for s in frame.localize_structures(existing_structures)
         if s.footprint.intersects(parcel.boundary)
     ]
-    scenarios = _generate_scenarios(parcel, zoning, structures)
+    constraints = frame.localize_constraints(constraints)
+    scenarios = _generate_scenarios(parcel, zoning, structures, constraints)
 
-    if not scenarios and structures and _generate_scenarios(parcel, zoning, []):
+    if (
+        not scenarios
+        and blocking(constraints)
+        and _generate_scenarios(parcel, zoning, structures, [])
+    ):
+        cause = _largest(blocking(constraints), parcel)
+        disqualifying_flags.append(
+            RiskFlag(
+                category=CONSTRAINT_RISK_CATEGORY.get(cause.constraint_type, RiskCategory.DATA_GAP),
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    "Every way to split this parcel leaves a lot with no room to build, "
+                    f"because of {cause.label}."
+                ),
+            )
+        )
+    elif not scenarios and structures and _generate_scenarios(parcel, zoning, [], constraints):
         disqualifying_flags.append(
             RiskFlag(
                 category=RiskCategory.EXISTING_STRUCTURE_CONFLICT,
                 severity=ConstraintSeverity.BLOCKING,
                 message=(
                     "This parcel could be split if it were vacant, but every valid lot line "
-                    "would cross an existing structure, break its side setback, or leave a lot "
+                    "would cross an existing structure, break its setback, or leave a lot "
                     "with no room to build. Removing or relocating a structure may be required."
                 ),
             )
         )
     elif (
         not scenarios
+        and structures
+        and blocking(constraints)
+        and _generate_scenarios(parcel, zoning, [], [])
+    ):
+        cause = _largest(blocking(constraints), parcel)
+        disqualifying_flags.append(
+            RiskFlag(
+                category=RiskCategory.EXISTING_STRUCTURE_CONFLICT,
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    "Every way to split this parcel is blocked by its existing structures, "
+                    f"and also by {cause.label}."
+                ),
+            )
+        )
+    elif (
+        not scenarios
         and zoning.min_lot_depth_ft is not None
-        and _generate_scenarios(parcel, replace(zoning, min_lot_depth_ft=None), structures)
+        and _generate_scenarios(
+            parcel, replace(zoning, min_lot_depth_ft=None), structures, constraints
+        )
     ):
         disqualifying_flags.append(
             RiskFlag(
@@ -191,28 +261,11 @@ def calculate_subdivision_scenarios(
 
     _apply_existing_coverage(scenarios, structures, zoning)
 
-    # Step 4: Apply environmental constraints
-    unconstrained = scenarios
-    if constraints:
-        constraints = frame.localize_constraints(constraints)
-        scenarios = apply_constraints(scenarios, constraints, structures)
-    if unconstrained and not scenarios:
-        cause = max(
-            blocking(constraints), key=lambda c: c.geometry.intersection(parcel.boundary).area
-        )
-        disqualifying_flags.append(
-            RiskFlag(
-                category=CONSTRAINT_RISK_CATEGORY.get(cause.constraint_type, RiskCategory.DATA_GAP),
-                severity=ConstraintSeverity.BLOCKING,
-                message=(
-                    "Every way to split this parcel leaves a lot with no room to build, "
-                    f"because of {cause.label}."
-                ),
-            )
-        )
+    # Step 4: Warn about constraints on each lot
+    scenarios = flag_constraints(scenarios, constraints)
     scenarios = [frame.restore_scenario(s) for s in scenarios]
 
-    # Step 6: Rank
+    # Step 5: Rank
     scenarios = _rank_scenarios(scenarios)
 
     return SubdivisionFeasibilityResult(

@@ -15,7 +15,7 @@ flowchart TB
         PGJ["geojson.py"]
         PKML["kml.py"]
         PSHP["shapefile.py"]
-        PROJ["projection.py\nWGS84 → local feet\n(auto-UTM zone detection)"]
+        PROJ["projection.py\nWGS84 → local feet\n(centered on the parcel)"]
 
         PGJ --> PROJ
         PKML --> PROJ
@@ -153,7 +153,7 @@ The server only stores a site when the user creates a report link.
 
 ```mermaid
 flowchart LR
-    IN["ParcelGeometryInput\n(boundary in feet, frontage_edge)\nZoningRulesInput\nConstraintInput[]\nStructureInput[]"]
+    IN["ParcelGeometryInput\n(boundary in feet, frontage_edge, other_roads)\nZoningRulesInput\nConstraintInput[]\nStructureInput[]"]
 
     IN --> EL["check_eligibility()"]
     EL -->|"DATA_GAP or\nMULTI_DISTRICT"| EARLY1["return early\ndata_gap=True"]
@@ -162,26 +162,30 @@ flowchart LR
     FRAME --> STRAT
 
     subgraph STRAT["Strategy Layer"]
-        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\n3–6 equal-width strips,\nup to the density limit"]
+        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\nleaves each lot room outside a floodway\n3–6 equal-width strips,\nup to the density limit"]
         FLG["run_flag_lot()\nif allows_flag_lots\nstrip on either side"]
     end
 
     STRAT -->|"only possible\nif vacant"| CONFLICT["EXISTING_STRUCTURE_CONFLICT\nno scenarios"]
     STRAT -->|"only possible\nwith shallower lots"| DEPTH["ZONING_DEPTH_SHORTFALL\nno scenarios"]
-    STRAT --> AC["apply_constraints()\nBLOCKING → cut from buildable area\nno room left → eliminate\nSIGNIFICANT/MINOR → flag"]
+    STRAT -->|"only possible\nwithout a floodway"| BLOCKED["FLOOD_ZONE_EXPOSURE\nno scenarios"]
+    STRAT --> AC["flag_constraints()\nsay which lots each\nconstraint touches"]
     AC --> BACK["restore lots to\nmap coordinates"]
     BACK --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
     RANK --> OUT["SubdivisionFeasibilityResult\nmax_theoretical_lots\nscenarios[]\ndisqualifying_flags[]"]
 ```
 
 The strategies only accept geometry in the frontage frame (`app/engine/frame.py`).
-They treat x as distance along the road, which has no meaning in raw UTM feet.
+They treat x as distance along the road, which has no meaning in map coordinates.
 
-No automatic split line may cross an existing structure or break its side setback.
+No automatic split line may cross an existing structure or break its setback, which depends on whether the line is behind it, in front of it or beside it.
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
 
 Each lot line gets the setback for the way it faces: front along the road, rear facing away from it, side otherwise.
 [Decision 15](decisions/0015-measure-depth-straight-back-from-the-road.md) explains how depth is measured between those lines.
+On a parcel with several roads, this runs once for each road and the one that fits the most lots is kept.
+[Decision 16](decisions/0016-measure-each-lot-on-one-road.md) explains how marked sides become roads.
+
 A lot needs one contiguous area of at least 400 sqft inside those setbacks, unless it already holds a house-sized structure.
 
 ## Building Lookup
@@ -226,9 +230,9 @@ flowchart LR
     RAW["Uploaded geometry\nWGS84, or any CRS with a .prj\nPolygon Z or 2D"]
 
     RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip\n+ single_parcel() check"| POLY["Shapely Polygon\n(2D, WGS84)"]
-    POLY -->|"get_utm_epsg(centroid)\nTransformer.from_crs()"| UTM["Polygon\n(UTM meters)"]
-    UTM -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
-    FEET -->|"extract_edges(indices)"| EDGE["LineString\nfrontage_edge\n(feet)"]
+    POLY -->|"local_crs(polygon)\nTransformer.from_crs()"| LOCAL["Polygon\n(meters around the\nparcel's center)"]
+    LOCAL -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
+    FEET -->|"extract_roads(indices)"| EDGE["LineStrings\nfrontage_edge, other_roads\n(feet)"]
 ```
 
 ## Database Schema

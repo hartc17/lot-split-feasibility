@@ -1,24 +1,27 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import product
 
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
+from app.engine.constraints import remove_blocked_land
 from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
     buildable_area,
-    clears_structures,
     frontage_length,
     has_buildable_envelope,
     lot_depth,
     meets_min_depth,
     meets_minimum,
-    structure_clearances,
+    new_lines_clear_structures,
+    setback_tolerances,
 )
 from app.engine.types import (
+    ConstraintInput,
     LotLayoutType,
     LotResult,
     ParcelGeometryInput,
@@ -60,11 +63,12 @@ def _try_layout(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput],
     front_left: float,
     front_right: float,
     split_depth: float,
     strip_width: float,
-    clearance_ft: float,
+    tolerance_ft: float,
 ) -> ScenarioResult | None:
     """Evaluate one front-lot rectangle; everything else becomes the rear flag lot."""
     min_x, min_y, max_x, max_y = parcel.boundary.bounds
@@ -75,7 +79,15 @@ def _try_layout(
         return None
 
     new_lot_line = front_lot.boundary.intersection(rear_lot.boundary)
-    if not clears_structures(new_lot_line, existing_structures, clearance_ft):
+    if not new_lines_clear_structures(
+        [front_lot, rear_lot],
+        new_lot_line,
+        existing_structures,
+        zoning,
+        parcel.frontage_edge,
+        LOCAL_INWARD,
+        tolerance_ft,
+    ):
         return None
     if not _strip_stays_open(rear_lot, parcel.frontage_edge, strip_width):
         return None
@@ -93,7 +105,10 @@ def _try_layout(
         lot_min_x, _, lot_max_x, _ = lot.bounds
         depth = lot_depth(body, parcel.frontage_edge, LOCAL_INWARD)
         frontage = frontage_length(lot, parcel.frontage_edge)
-        buildable = buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD)
+        buildable = remove_blocked_land(
+            buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD, parcel.other_roads),
+            constraints,
+        )
         result = LotResult(
             geometry=lot,
             area_sqft=lot.area,
@@ -131,6 +146,7 @@ def run_flag_lot(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput] = (),
 ) -> list[ScenarioResult]:
     """
     Try a 2-lot flag lot split: a conventional front lot, and a rear lot reached by an
@@ -157,18 +173,19 @@ def run_flag_lot(
 
     num_candidates = min(_MAX_DEPTH_CANDIDATES, int(max_depth - min_depth) + 2)
     depths = np.linspace(min_depth, max_depth, num_candidates)
-    for clearance_ft, depth, front_left in product(
-        structure_clearances(zoning, existing_structures), depths, (left, left + strip_width)
+    for tolerance_ft, depth, front_left in product(
+        setback_tolerances(existing_structures), depths, (left, left + strip_width)
     ):
         scenario = _try_layout(
             parcel,
             zoning,
             existing_structures,
+            constraints,
             front_left,
             front_left + front_width,
             float(depth),
             strip_width,
-            clearance_ft,
+            tolerance_ft,
         )
         if scenario:
             return [scenario]
