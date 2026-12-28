@@ -1,7 +1,11 @@
 """Tests for the zipped shapefile parser, using real shapefiles written by fiona."""
 
 import io
+import subprocess
+import sys
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 
 import pytest
 from shapely.geometry import Point, Polygon, box
@@ -92,6 +96,67 @@ def test_parse_shapefile_corrupt_contents_raises():
         for ext in (".shp", ".shx", ".dbf", ".prj"):
             archive.writestr(f"parcel{ext}", b"garbage")
     with pytest.raises(ValueError, match="could not be read"):
+        parse_shapefile_zip(buffer.getvalue())
+
+
+@pytest.mark.parametrize(
+    "disguised",
+    [
+        '<OGRVRTDataSource><OGRVRTLayer name="parcel">'
+        "<SrcDataSource>/vsicurl/{url}</SrcDataSource></OGRVRTLayer></OGRVRTDataSource>",
+        "<OGRWFSDataSource><URL>{url}</URL></OGRWFSDataSource>",
+    ],
+    ids=["vrt", "wfs"],
+)
+def test_parse_shapefile_never_fetches_an_address_in_the_file(tmp_path, disguised: str):
+    requested = []
+
+    class Listener(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requested.append(self.path)
+            self.send_error(404)
+
+        do_HEAD = do_GET
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Listener)
+    Thread(target=server.serve_forever, daemon=True).start()
+    upload = tmp_path / "upload.zip"
+    with zipfile.ZipFile(upload, "w") as archive:
+        url = f"http://127.0.0.1:{server.server_port}/x"
+        archive.writestr("parcel.shp", disguised.format(url=url))
+        for ext in (".shx", ".dbf", ".prj"):
+            archive.writestr(f"parcel{ext}", "")
+    # In its own process, because a fetch would block every thread, the listener's included.
+    script = (
+        "import sys; from pathlib import Path; "
+        "from app.parsers.shapefile import parse_shapefile_zip; "
+        "parse_shapefile_zip(Path(sys.argv[1]).read_bytes())"
+    )
+    try:
+        run = subprocess.run(
+            [sys.executable, "-c", script, str(upload)], capture_output=True, text=True, timeout=60
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert requested == []
+    assert "ValueError: The shapefile could not be read" in run.stderr
+
+
+def test_parse_shapefile_far_too_big_for_one_parcel_raises(tmp_path):
+    ring = Point(-97.88, 29.99).buffer(0.001, quad_segs=6_000)
+    with pytest.raises(ValueError, match="too large for one parcel"):
+        parse_shapefile_zip(zipped_shapefile(tmp_path, ring))
+
+
+def test_parse_shapefile_unusable_coordinate_system_raises(tmp_path):
+    buffer = io.BytesIO(zipped_shapefile(tmp_path, _PARCEL, omit=(".prj",)))
+    with zipfile.ZipFile(buffer, "a") as archive:
+        archive.writestr("parcel.prj", 'LOCAL_CS["Site grid",UNIT["Foot",0.3048]]')
+    with pytest.raises(ValueError, match="coordinate system"):
         parse_shapefile_zip(buffer.getvalue())
 
 
