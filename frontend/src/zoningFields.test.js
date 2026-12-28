@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ZONING_DEFAULTS, describeOtherRules, getErrors, isZoningComplete, parseForm } from './zoningFields.js';
+import { FIELDS, ZONING_DEFAULTS, describeOtherRules, formatRule, getErrors, isZoningComplete, parseForm } from './zoningFields.js';
 
 const COMPLETE = {
   ...ZONING_DEFAULTS,
@@ -36,6 +36,17 @@ test('no lot depth or density means there is no such rule', () => {
   assert.equal(parseForm(COMPLETE).max_density_units_per_acre, null);
   assert.equal(parseForm({ ...COMPLETE, min_lot_depth_ft: '100' }).min_lot_depth_ft, 100);
   assert.ok(getErrors({ ...COMPLETE, min_lot_depth_ft: '0' }).min_lot_depth_ft);
+});
+
+test('a report shows a dash for a rule that was not set', () => {
+  const show = (key, value) => formatRule(FIELDS.find((f) => f.key === key), value);
+  // The API sends null, and reports saved before a rule existed have nothing at all.
+  for (const missing of [null, undefined, '']) {
+    assert.equal(show('min_lot_depth_ft', missing), '-');
+    assert.equal(show('max_density_units_per_acre', missing), '-');
+  }
+  assert.equal(show('min_lot_depth_ft', 80), '80 ft');
+  assert.equal(show('allows_flag_lots', false), 'No');
 });
 
 test('the folded rules say what is assumed', () => {

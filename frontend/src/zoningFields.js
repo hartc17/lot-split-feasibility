@@ -159,6 +159,13 @@ export const ZONING_DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.de
 
 export const homesPerAcre = (n) => `${n} ${n === 1 ? 'home' : 'homes'} per acre`;
 
+/** One rule from a saved report, as text. */
+export function formatRule(field, value) {
+  if (field.type === 'checkbox') return value ? 'Yes' : 'No';
+  if (value == null || value === '') return '-';
+  return field.unit ? `${value.toLocaleString()} ${field.unit}` : String(value);
+}
+
 /** The folded rules in words, so nobody has to open them to know what is assumed. */
 export function describeOtherRules(form) {
   const rules = parseForm(form);

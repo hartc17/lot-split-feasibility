@@ -7,15 +7,9 @@ import { Section, SectionLabel, StatRow } from './shared';
 import { fetchReport, parseGeojson } from '../api';
 import { BASE_MAPS } from '../config';
 import { firstLayout } from '../sites';
-import { FIELDS, GROUPS } from '../zoningFields';
+import { FIELDS, GROUPS, formatRule } from '../zoningFields';
 
 const NONE = [];
-
-function formatRule(field, value) {
-  if (field.type === 'checkbox') return value ? 'Yes' : 'No';
-  if (value === '') return '-';
-  return field.unit ? `${value.toLocaleString()} ${field.unit}` : String(value);
-}
 
 function RulesUsed({ zoning }) {
   return GROUPS.map((group) => (

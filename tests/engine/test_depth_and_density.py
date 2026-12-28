@@ -118,6 +118,19 @@ def test_a_parcel_too_small_for_two_homes_is_refused_with_the_reason():
     assert "1.90 acres" in result.disqualifying_flags[0].message
 
 
+def test_a_flag_lot_with_no_land_behind_the_front_lot_is_skipped():
+    boundary = Polygon([(0, 0), (120, 0), (120, 100), (60, 100), (60, 220), (0, 220)])
+    zoning = replace(
+        _ZONING,
+        min_lot_width_ft=65,
+        min_lot_depth_ft=130,
+        allows_flag_lots=True,
+        flag_lot_min_access_strip_ft=20,
+    )
+    result = _calculate(_parcel(boundary, 120), zoning)
+    assert LotLayoutType.FLAG_LOT not in [s.lot_layout_type for s in result.scenarios]
+
+
 def test_a_drawn_split_reports_which_piece_is_too_shallow():
     result = evaluate_manual_split(
         _parcel(box(0, 0, 100, 200), 100),
