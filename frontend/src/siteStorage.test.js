@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSites, readChange, saveSites } from './siteStorage.js';
+import { ZONING_DEFAULTS, isZoningComplete } from './zoningFields.js';
 
 class FakeStorage {
   constructor(maxItems = Infinity) { this.items = new Map(); this.maxItems = maxItems; this.writes = 0; }
@@ -60,8 +61,24 @@ test('records it cannot read are skipped but kept', () => {
   assert.equal(storage.length, 3);
 });
 
+test('a site saved before lot depth and density keeps its rules and has its zoning looked up again', () => {
+  const storage = new FakeStorage();
+  const { min_lot_depth_ft: _depth, max_density_units_per_acre: _density, ...oldForm } = ZONING_DEFAULTS;
+  const zoningForm = {
+    ...oldForm, min_lot_area_sqft: '6000', min_lot_width_ft: '50', setback_front_ft: '10', setback_side_ft: '5', setback_rear_ft: '20',
+  };
+  const old = { ...site('old'), zoningForm, zoning: { zoning: null }, results: { scenarios: [] } };
+  storage.setItem('site:old', JSON.stringify({ version: 1, site: old }));
+
+  const [converted] = loadSites(storage);
+  assert.deepEqual(converted.zoningForm, { ...ZONING_DEFAULTS, ...zoningForm });
+  assert.equal(isZoningComplete(converted.zoningForm), true);
+  assert.equal(converted.zoning, undefined);
+  assert.deepEqual(converted.results, old.results);
+});
+
 test('reads what another tab saved or removed', () => {
-  const newValue = JSON.stringify({ version: 1, site: site('a') });
+  const newValue = JSON.stringify({ version: 2, site: site('a') });
   assert.deepEqual(readChange({ key: 'site:a', newValue }), { id: 'a', site: site('a') });
   assert.deepEqual(readChange({ key: 'site:a', newValue: null }), { id: 'a', site: null });
   assert.equal(readChange({ key: 'theme', newValue: 'x' }), null);

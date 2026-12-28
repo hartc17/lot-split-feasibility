@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.engine.constraints import CONSTRAINT_RISK_CATEGORY, apply_constraints, blocking
 from app.engine.eligibility import check_eligibility
 from app.engine.frame import FrontageFrame
-from app.engine.geometry import MEASUREMENT_TOLERANCE
+from app.engine.geometry import MEASUREMENT_TOLERANCE, max_lots_by_density
 from app.engine.strategies.flag_lot import run_flag_lot
-from app.engine.strategies.simple_halve import run_frontage_strip
+from app.engine.strategies.simple_halve import MAX_STRIPS, run_frontage_strip
 from app.engine.types import (
     ConstraintInput,
     ConstraintSeverity,
@@ -54,20 +56,18 @@ def _generate_scenarios(
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
 ) -> list[ScenarioResult]:
+    density_limit = max_lots_by_density(parcel.boundary, zoning)
+    most_strips = MAX_STRIPS if density_limit is None else min(MAX_STRIPS, density_limit)
     return [
-        *run_frontage_strip(parcel, zoning, existing_structures),
+        *run_frontage_strip(parcel, zoning, existing_structures, most_strips),
         *run_flag_lot(parcel, zoning, existing_structures),
     ]
 
 
 def _max_theoretical_lots(parcel: ParcelGeometryInput, zoning: ZoningRulesInput) -> int:
-    area = parcel.boundary.area
-    by_area = int((area + MEASUREMENT_TOLERANCE) // zoning.min_lot_area_sqft)
-    if zoning.max_density_units_per_acre:
-        acres = area / 43_560.0
-        by_density = int(acres * zoning.max_density_units_per_acre)
-        return min(by_area, by_density)
-    return by_area
+    by_area = int((parcel.boundary.area + MEASUREMENT_TOLERANCE) // zoning.min_lot_area_sqft)
+    by_density = max_lots_by_density(parcel.boundary, zoning)
+    return by_area if by_density is None else min(by_area, by_density)
 
 
 def _rank_scenarios(scenarios: list[ScenarioResult]) -> list[ScenarioResult]:
@@ -134,7 +134,7 @@ def calculate_subdivision_scenarios(
             data_gap=any(f.category == RiskCategory.DATA_GAP for f in disqualifying_flags),
         )
 
-    # Area shortfall: surface flags, no scenarios
+    # Area shortfall or density limit: surface flags, no scenarios
     if disqualifying_flags:
         max_lots = _max_theoretical_lots(parcel, zoning)
         if not zoning.allows_flag_lots:
@@ -168,6 +168,21 @@ def calculate_subdivision_scenarios(
                     "This parcel could be split if it were vacant, but every valid lot line "
                     "would cross an existing structure, break its side setback, or leave a lot "
                     "with no room to build. Removing or relocating a structure may be required."
+                ),
+            )
+        )
+    elif (
+        not scenarios
+        and zoning.min_lot_depth_ft is not None
+        and _generate_scenarios(parcel, replace(zoning, min_lot_depth_ft=None), structures)
+    ):
+        disqualifying_flags.append(
+            RiskFlag(
+                category=RiskCategory.ZONING_DEPTH_SHORTFALL,
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    f"Each lot must be at least {zoning.min_lot_depth_ft:g} ft deep, and every "
+                    "split that meets the other rules leaves a lot shallower than that."
                 ),
             )
         )

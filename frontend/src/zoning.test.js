@@ -14,6 +14,7 @@ const R6 = {
     values: {
       min_lot_area_sqft: 6000, min_lot_width_ft: 50, setback_front_ft: 10, setback_side_ft: 5, setback_rear_ft: 20,
       requires_public_road_frontage: true, allows_flag_lots: false, minor_subdivision_threshold: 6,
+      min_lot_depth_ft: 80, max_density_units_per_acre: null,
     },
   },
 };
@@ -25,6 +26,8 @@ test('an empty form is filled in and ready to check', () => {
   assert.equal(isZoningComplete(form), true);
   assert.equal(form.district_code, 'R-6');
   assert.equal(form.minor_subdivision_threshold, '6');
+  assert.equal(form.min_lot_depth_ft, '80');
+  assert.equal(form.max_density_units_per_acre, '');
   assert.deepEqual(changedRules(parseForm(form), R6), []);
 });
 
@@ -33,6 +36,11 @@ test('what the user typed is never replaced', () => {
   assert.equal(form.min_lot_area_sqft, '7,500');
   assert.equal('min_lot_area_sqft' in filled, false);
   assert.deepEqual(changedRules(parseForm(form), R6), ['Area']);
+});
+
+test('a density limit the code does not have counts as a change', () => {
+  const { form } = fillRules(ZONING_DEFAULTS, R6);
+  assert.deepEqual(changedRules(parseForm({ ...form, max_density_units_per_acre: '4', min_lot_depth_ft: '' }), R6), ['Depth', 'Most homes per acre']);
 });
 
 test('a new shape in another district updates only what was filled in', () => {

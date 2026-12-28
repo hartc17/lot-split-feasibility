@@ -29,7 +29,7 @@ It does not estimate cost, value or profit.
 - Finds a lot by address, with OpenStreetMap and the US Census ([decision 7](docs/decisions/0007-census-geocoder-fallback.md))
 - Loads the real parcel outline by address or by a click on the map, anywhere in North Carolina ([decision 8](docs/decisions/0008-public-parcel-layers.md))
 - Fills in Raleigh's lot rules for the parcel's zoning district, with a link to the code, and warns when an overlay or condition changes them ([decision 14](docs/decisions/0014-fill-in-zoning-rules-only-when-sure.md))
-- Tries side-by-side and flag-lot layouts against minimum lot size, lot width and setbacks
+- Tries side-by-side and flag-lot layouts against minimum lot size, width, depth, setbacks and homes per acre ([decision 15](docs/decisions/0015-measure-depth-straight-back-from-the-road.md))
 - Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
 - Measures FEMA flood zones on each lot, using data stored in PostGIS
 - Checks a split line you draw yourself against the same rules

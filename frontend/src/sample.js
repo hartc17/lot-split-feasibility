@@ -9,6 +9,7 @@ export const SAMPLE = {
     district_code: 'R-6',
     min_lot_area_sqft: '6000',
     min_lot_width_ft: '50',
+    min_lot_depth_ft: '80',
     setback_front_ft: '10',
     setback_side_ft: '5',
     setback_rear_ft: '20',

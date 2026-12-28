@@ -102,6 +102,8 @@ def build_zoning_rules_input(data: dict) -> ZoningRulesInput:
         requires_public_road_frontage=bool(data.get("requires_public_road_frontage", True)),
         allows_flag_lots=bool(data.get("allows_flag_lots", False)),
         minor_subdivision_threshold=int(data["minor_subdivision_threshold"]),
+        min_lot_depth_ft=data.get("min_lot_depth_ft"),
+        max_density_units_per_acre=data.get("max_density_units_per_acre"),
         flag_lot_min_access_strip_ft=data.get("flag_lot_min_access_strip_ft"),
         max_lot_coverage_pct=data.get("max_lot_coverage_pct"),
     )

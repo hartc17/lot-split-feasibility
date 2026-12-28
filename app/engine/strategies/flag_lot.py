@@ -4,6 +4,7 @@ from itertools import product
 
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
+from shapely.geometry.base import BaseGeometry
 
 from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
@@ -12,6 +13,8 @@ from app.engine.geometry import (
     clears_structures,
     frontage_length,
     has_buildable_envelope,
+    lot_depth,
+    meets_min_depth,
     meets_minimum,
     structure_clearances,
 )
@@ -35,6 +38,10 @@ def _classify_tier(num_lots: int, zoning: ZoningRulesInput) -> SubdivisionReview
     return SubdivisionReviewTier.PLANNING_COMMISSION_MAJOR
 
 
+def _largest_part(geometry: BaseGeometry) -> BaseGeometry:
+    return max(getattr(geometry, "geoms", [geometry]), key=lambda part: part.area)
+
+
 def _strip_stays_open(rear_lot: Polygon, frontage_edge: LineString, strip_width: float) -> bool:
     """
     Return True if a corridor strip_width wide runs unbroken from the road to the rear lot body.
@@ -46,9 +53,7 @@ def _strip_stays_open(rear_lot: Polygon, frontage_edge: LineString, strip_width:
     core = rear_lot.buffer(-(half_width - _STRIP_TOLERANCE_FT))
     if core.is_empty:
         return False
-    parts = getattr(core, "geoms", [core])
-    body = max(parts, key=lambda part: part.area)
-    return body.distance(frontage_edge) <= half_width
+    return _largest_part(core).distance(frontage_edge) <= half_width
 
 
 def _try_layout(
@@ -76,12 +81,17 @@ def _try_layout(
         return None
 
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
+    # The access strip does not count toward the rear lot's depth.
+    rear_body = _largest_part(rear_lot.intersection(box(min_x, split_depth, max_x, max_y)))
+    if not isinstance(rear_body, Polygon):
+        return None
     lots = []
-    for lot, required_frontage, is_front in (
-        (front_lot, min_road_frontage, True),
-        (rear_lot, strip_width - _STRIP_TOLERANCE_FT, False),
+    for lot, body, required_frontage, is_front in (
+        (front_lot, front_lot, min_road_frontage, True),
+        (rear_lot, rear_body, strip_width - _STRIP_TOLERANCE_FT, False),
     ):
-        lot_min_x, lot_min_y, lot_max_x, lot_max_y = lot.bounds
+        lot_min_x, _, lot_max_x, _ = lot.bounds
+        depth = lot_depth(body, parcel.frontage_edge, LOCAL_INWARD)
         frontage = frontage_length(lot, parcel.frontage_edge)
         buildable = buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD)
         result = LotResult(
@@ -89,16 +99,18 @@ def _try_layout(
             area_sqft=lot.area,
             frontage_ft=frontage,
             buildable_width_ft=lot_max_x - lot_min_x,
-            buildable_depth_ft=lot_max_y - (lot_min_y if is_front else split_depth),
+            buildable_depth_ft=depth,
             has_direct_frontage=is_front,
             meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
             meets_min_frontage=meets_minimum(frontage, required_frontage),
+            meets_min_depth=meets_min_depth(depth, zoning),
             has_buildable_envelope=has_buildable_envelope(lot, buildable, existing_structures),
             buildable_area=buildable,
         )
         if not (
             result.meets_min_lot_size
             and result.meets_min_frontage
+            and result.meets_min_depth
             and result.has_buildable_envelope
         ):
             return None
@@ -138,7 +150,7 @@ def run_flag_lot(
     if not meets_minimum(front_width, zoning.min_lot_width_ft):
         return []
 
-    min_depth = zoning.min_lot_area_sqft / front_width
+    min_depth = max(zoning.min_lot_area_sqft / front_width, zoning.min_lot_depth_ft or 0.0)
     max_depth = parcel.boundary.bounds[3]
     if min_depth >= max_depth:
         return []

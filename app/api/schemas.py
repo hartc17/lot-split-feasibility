@@ -17,6 +17,7 @@ class SectionInfo(BaseModel):
     has_direct_frontage: bool
     meets_min_lot_size: bool
     meets_min_frontage: bool
+    meets_min_depth: bool = True  # absent from reports saved before depth was a rule
     has_buildable_envelope: bool
     existing_coverage_sqft: float = 0.0
     existing_coverage_pct: float = 0.0
@@ -40,6 +41,8 @@ class ZoningRulesRequest(BaseModel):
     flag_lot_min_access_strip_ft: float = Field(default=20.0, gt=0)
     minor_subdivision_threshold: int = Field(default=4, gt=0)
     max_lot_coverage_pct: float | None = Field(default=None, ge=0.0, le=1.0)
+    min_lot_depth_ft: float | None = Field(default=None, gt=0)
+    max_density_units_per_acre: float | None = Field(default=None, gt=0)
 
 
 PlainText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -81,6 +84,8 @@ class RuleValues(BaseModel):
     requires_public_road_frontage: bool
     allows_flag_lots: bool
     minor_subdivision_threshold: int
+    min_lot_depth_ft: float | None = None
+    max_density_units_per_acre: float | None = None
 
 
 class DistrictRules(BaseModel):

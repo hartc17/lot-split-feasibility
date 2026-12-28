@@ -17,6 +17,7 @@ const atLeast = (isEnough, message) => (v) => {
 };
 const positive   = atLeast((n) => n > 0, 'Must be above 0');
 const zeroOrMore = atLeast((n) => n >= 0, 'Must be 0 or more');
+const optional   = (check) => (v) => (v === '' ? null : check(v));
 const lotCount   = atLeast((n) => Number.isInteger(n) && n >= 2, 'Must be a whole number, 2 or more');
 
 export const DISTRICT = 'District';
@@ -54,6 +55,17 @@ export const FIELDS = [
     default:  '',
     example:  '50',
     validate: positive,
+  },
+  {
+    key:      'min_lot_depth_ft',
+    group:    'Smallest lot allowed',
+    label:    'Depth (optional)',
+    unit:     'ft',
+    type:     'number',
+    xs:       12,
+    default:  '',
+    example:  '100',
+    validate: optional(positive),
   },
   {
     key:      'setback_front_ft',
@@ -99,7 +111,17 @@ export const FIELDS = [
     xs:       12,
     default:  '4',
     example:  '3',
-    validate: (v) => (v === '' ? null : lotCount(v)),
+    validate: optional(lotCount),
+  },
+  {
+    key:      'max_density_units_per_acre',
+    group:    OTHER_RULES,
+    label:    'Most homes per acre (optional)',
+    type:     'number',
+    xs:       12,
+    default:  '',
+    example:  '4',
+    validate: optional(positive),
   },
   {
     key:     'requires_public_road_frontage',
@@ -127,13 +149,15 @@ export const FIELDS = [
     default:  '20',
     show:     (form) => form.allows_flag_lots,
     example:  '20',
-    validate: (v) => (v === '' ? null : zeroOrMore(v)),
+    validate: optional(positive),
   },
 ];
 
 export const GROUPS = [...new Set(FIELDS.map((f) => f.group))];
 
 export const ZONING_DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.default]));
+
+export const homesPerAcre = (n) => `${n} ${n === 1 ? 'home' : 'homes'} per acre`;
 
 /** The folded rules in words, so nobody has to open them to know what is assumed. */
 export function describeOtherRules(form) {
@@ -142,15 +166,16 @@ export function describeOtherRules(form) {
     `Staff can approve up to ${rules.minor_subdivision_threshold} lots`,
     rules.requires_public_road_frontage ? 'every lot must touch a public road' : 'lots do not have to touch a public road',
     rules.allows_flag_lots ? `flag lots allowed with a ${rules.flag_lot_min_access_strip_ft} ft driveway` : 'no flag lots',
-  ].join(', ');
+    rules.max_density_units_per_acre !== null && `at most ${homesPerAcre(rules.max_density_units_per_acre)}`,
+  ].filter(Boolean).join(', ');
 }
 
-/** The form as the API takes it. Empty number fields fall back to their default. */
+/** The form as the API takes it. Empty number fields fall back to their default, or null for no such rule. */
 export function parseForm(form) {
   return Object.fromEntries(FIELDS.map(({ key, type, default: fallback }) => {
     if (type !== 'number') return [key, form[key]];
-    const n = toNumber(form[key]);
-    return [key, Number.isNaN(n) ? toNumber(fallback) : n];
+    const n = [form[key], fallback].map(toNumber).find((value) => !Number.isNaN(value));
+    return [key, n ?? null];
   }));
 }
 

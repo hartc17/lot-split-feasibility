@@ -61,16 +61,12 @@ def test_raleigh_rules_match_the_code(source_id: int, code: str, expected: tuple
     keys = ("min_lot_area_sqft", "min_lot_width_ft")
     setbacks = ("setback_front_ft", "setback_side_ft", "setback_rear_ft")
     assert tuple(values[k] for k in (*keys, *setbacks)) == expected[:5]
-    assert rules["not_tested"][0] == f"Each lot must be at least {expected[5]} ft deep."
+    assert values["min_lot_depth_ft"] == expected[5]
+    assert values["max_density_units_per_acre"] == (1 if code == "R-1" else None)
+    assert "minimum width" in rules["not_tested"][1]
     assert rules["url"].startswith("https://udo.raleighnc.gov/")
     assert rules["checked_on"] == "2026-12-28"
     assert zoning["rules_apply"]
-
-
-def test_only_r1_has_a_density_limit(source_id: int):
-    limit = "At most 1 home per acre of the whole site."
-    assert limit in _check(source_id, "R-1")["zoning"]["rules"]["not_tested"]
-    assert limit not in _check(source_id, "R-2")["zoning"]["rules"]["not_tested"]
 
 
 def test_rules_without_a_date_are_never_used(source_id: int, undated_r6: None):

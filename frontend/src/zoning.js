@@ -7,7 +7,7 @@ const names = (districts) => districts.map((d) => d.label).join(' and ');
 function valuesFrom(zoning) {
   if (!zoning) return {};
   const rules = zoning.rules && zoning.rules_apply ? zoning.rules.values : {};
-  const values = Object.entries(rules).map(([key, v]) => [key, typeof v === 'number' ? String(v) : v]);
+  const values = Object.entries(rules).filter(([, v]) => v !== null).map(([key, v]) => [key, typeof v === 'number' ? String(v) : v]);
   return { district_code: names(zoning.districts), ...Object.fromEntries(values) };
 }
 
@@ -31,8 +31,8 @@ export function fillRules(form, zoning, lastFilled = {}) {
 /** Labels of the rules that differ from the ones on file. */
 export function changedRules(rules, zoning) {
   const onFile = zoning?.rules?.values ?? {};
-  return FIELDS.filter(({ key }) => key in onFile && rules[key] !== onFile[key])
-    .map(({ label, group }) => (group === 'Setbacks' ? `${label} setback` : label));
+  return FIELDS.filter(({ key }) => key in onFile && (rules[key] ?? null) !== onFile[key])
+    .map(({ label, group }) => (group === 'Setbacks' ? `${label} setback` : label.replace(' (optional)', '')));
 }
 
 /** Why the district's own rules may not be the whole story, worst first. */

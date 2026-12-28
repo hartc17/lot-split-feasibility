@@ -39,7 +39,7 @@ In all these cases except a failed lookup, the verdict is at most "Pursue with c
 Of 238 real parcels, every stray overlap from lines that do not quite match reached 1 ft or less.
 
 **Rules the engine cannot test are listed as not checked.**
-For Raleigh these are lot depth, density in R-1, the side street setback, matching the neighbors' front setback, and flag lots for tiny houses.
+For Raleigh these are the side street setback, keeping the lot width for the whole depth, matching the neighbors' front setback, and flag lots for tiny houses.
 
 **The browser sends back only codes and names.**
 The server looks up the rules, links and effects again for each result, so a shared report cannot carry a link someone else put there.
@@ -49,4 +49,4 @@ The server looks up the rules, links and effects again for each result, so a sha
 - A saved report keeps the source of its rules, even after the rules change.
 - Values the user typed are never replaced, and results name each rule that differs from the code.
 - Raleigh's residential parking overlay is not looked up, because it only sets where cars can park.
-- The engine should learn lot depth and density next, since both can be tested from the shape.
+- The engine tests lot depth and density too ([decision 15](0015-measure-depth-straight-back-from-the-road.md)).

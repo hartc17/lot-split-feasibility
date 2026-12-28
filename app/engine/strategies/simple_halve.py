@@ -10,6 +10,8 @@ from app.engine.geometry import (
     clears_structures,
     frontage_length,
     has_buildable_envelope,
+    lot_depth,
+    meets_min_depth,
     meets_minimum,
     structure_clearances,
 )
@@ -23,6 +25,7 @@ from app.engine.types import (
     ZoningRulesInput,
 )
 
+MAX_STRIPS = 6
 _MAX_CUT_CANDIDATES = 200
 
 
@@ -32,7 +35,8 @@ def _build_lot_result(
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
 ) -> LotResult:
-    min_x, min_y, max_x, max_y = lot.bounds
+    min_x, _, max_x, _ = lot.bounds
+    depth = lot_depth(lot, frontage_edge, LOCAL_INWARD)
     strip_frontage = frontage_length(lot, frontage_edge)
     buildable = buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD)
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
@@ -42,10 +46,11 @@ def _build_lot_result(
         area_sqft=lot.area,
         frontage_ft=strip_frontage,
         buildable_width_ft=max_x - min_x,
-        buildable_depth_ft=max_y - min_y,
+        buildable_depth_ft=depth,
         has_direct_frontage=True,
         meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
         meets_min_frontage=meets_minimum(strip_frontage, min_road_frontage),
+        meets_min_depth=meets_min_depth(depth, zoning),
         has_buildable_envelope=has_buildable_envelope(lot, buildable, existing_structures),
         buildable_area=buildable,
     )
@@ -94,6 +99,7 @@ def _try_cuts(
         if not (
             result.meets_min_lot_size
             and result.meets_min_frontage
+            and result.meets_min_depth
             and result.has_buildable_envelope
         ):
             return None
@@ -146,7 +152,7 @@ def run_frontage_strip(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
-    max_lots: int = 6,
+    max_lots: int = MAX_STRIPS,
 ) -> list[ScenarioResult]:
     """Try a 2-lot split plus 3..max_lots equal-frontage strips. Returns all valid scenarios."""
     results = run_simple_halve(parcel, zoning, existing_structures)

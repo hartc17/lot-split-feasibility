@@ -72,6 +72,8 @@ def _rules(source: ZoningSource, district: ZoningDistrict) -> DistrictRules:
             requires_public_road_frontage=district.requires_public_road_frontage,
             allows_flag_lots=district.allows_flag_lots,
             minor_subdivision_threshold=jurisdiction.minor_subdivision_threshold,
+            min_lot_depth_ft=district.min_lot_depth_ft,
+            max_density_units_per_acre=district.max_density_units_per_acre,
         ),
         section=district.source_ordinance_section,
         url=district.source_url,
@@ -83,13 +85,6 @@ def _rules(source: ZoningSource, district: ZoningDistrict) -> DistrictRules:
 def _not_tested(district: ZoningDistrict, process_notes: str | None) -> list[str]:
     """The rules the engine has no input for."""
     notes = []
-    if district.min_lot_depth_ft:
-        notes.append(f"Each lot must be at least {district.min_lot_depth_ft} ft deep.")
-    if district.max_density_units_per_acre:
-        homes = f"{district.max_density_units_per_acre:g}"
-        notes.append(
-            f"At most {homes} home{'' if homes == '1' else 's'} per acre of the whole site."
-        )
     if (
         district.setback_side_corner_ft
         and district.setback_side_corner_ft > district.setback_side_ft

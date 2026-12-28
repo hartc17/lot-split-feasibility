@@ -18,7 +18,7 @@ export function layoutFindings(scenario, notChecked) {
   const findings = [
     {
       title: 'Zoning rules',
-      detail: needed.length > 0 ? `This split needs ${needed.join(' and ')}.` : 'Every lot meets the size, width and setback rules used.',
+      detail: needed.length > 0 ? `This split needs ${needed.join(' and ')}.` : 'This split meets every zoning rule used.',
       isClear: needed.length === 0,
     },
     {
@@ -61,6 +61,14 @@ export function headlineProblems(findings, flood, warnings = []) {
     ...findings.filter((f) => !f.isClear).map((f) => f.detail),
   ].filter(Boolean);
 }
+
+/** Whether a piece of the user's own split is a lot the rules allow. */
+export const isAllowedPiece = (piece) => (
+  piece.meets_min_lot_size
+  && piece.meets_min_frontage
+  && piece.meets_min_depth !== false // absent from results saved before depth was a rule
+  && piece.has_buildable_envelope
+);
 
 /** How far a lot is above or below a minimum, such as "1,296 to spare". */
 export function margin(value, minimum) {
