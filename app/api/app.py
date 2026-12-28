@@ -12,6 +12,7 @@ from app.api.routes.parcels import router as parcels_router
 from app.api.routes.parse import router as parse_router
 from app.api.routes.reports import router as reports_router
 from app.api.routes.split import router as split_router
+from app.api.routes.zoning import router as zoning_router
 
 _STATIC_DIR = pathlib.Path(__file__).parent.parent / "static"
 
@@ -29,6 +30,7 @@ app.include_router(buildings_router, prefix="/v1/buildings")
 app.include_router(geocode_router, prefix="/v1/geocode")
 app.include_router(parcels_router, prefix="/v1/parcels")
 app.include_router(reports_router, prefix="/v1/reports")
+app.include_router(zoning_router, prefix="/v1/zoning")
 
 
 @app.get("/health")

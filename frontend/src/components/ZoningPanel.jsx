@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { SectionLabel } from './shared';
-import { DISTRICT, FIELDS, GROUPS, OTHER_RULES, ZONING_DEFAULTS, describeOtherRules, getErrors, isZoningComplete } from '../zoningFields';
+import { DISTRICT, FIELDS, GROUPS, OTHER_RULES, describeOtherRules, getErrors, isZoningComplete } from '../zoningFields';
 
 /** Fills the form from another site. Sites in the same district share their rules. */
 function CopyRules({ sites, onCopy }) {
@@ -37,20 +37,14 @@ function CopyRules({ sites, onCopy }) {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 const ZoningPanel = forwardRef(function ZoningPanel({
-  initialValues, onFormChange, copyFrom,
+  form, onFormChange, copyFrom, children,
 }, ref) {
-  const [form, setForm]       = useState(initialValues ?? ZONING_DEFAULTS);
   const [touched, setTouched] = useState(new Set());
   const [isOtherOpen, setIsOtherOpen] = useState(false);
 
   const errors = getErrors(form);
 
-  const change = (next) => {
-    setForm(next);
-    onFormChange(next);
-  };
-
-  const set = (key) => (e) => change({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const set = (key) => (e) => onFormChange({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   // Tabbing past an empty field is not a mistake yet.
   const touch = (key) => { if (form[key] !== '') setTouched((prev) => new Set([...prev, key])); };
@@ -112,10 +106,8 @@ const ZoningPanel = forwardRef(function ZoningPanel({
 
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1.5 }}>
-        The city or county zoning code lists these numbers for the parcel&apos;s district.
-      </Typography>
-      {copyFrom.length > 0 && !isZoningComplete(form) && <CopyRules sites={copyFrom} onCopy={change} />}
+      {children}
+      {copyFrom.length > 0 && !isZoningComplete(form) && <CopyRules sites={copyFrom} onCopy={onFormChange} />}
       {GROUPS.filter((group) => group !== OTHER_RULES).map((group) => (
         <Box key={group} sx={{ '& + &': { mt: 1.5 } }}>
           {group !== DISTRICT && <SectionLabel sx={{ mb: 1, color: 'text.secondary' }}>{group}</SectionLabel>}

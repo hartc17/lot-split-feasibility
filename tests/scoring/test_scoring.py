@@ -317,6 +317,11 @@ def test_recommend_minor_risk_can_still_be_pursue():
     assert score_result(r).recommendation == Recommendation.PURSUE
 
 
+def test_recommend_rules_in_doubt_is_at_most_pursue_with_caution():
+    assert _recommend(_result(), 95, rules_in_doubt=True) == Recommendation.PURSUE_WITH_CAUTION
+    assert _recommend(_result(), 40, rules_in_doubt=True) == Recommendation.UNLIKELY
+
+
 def test_recommend_overall_50_to_69_is_pursue_with_caution():
     assert _recommend(_result(), 50) == Recommendation.PURSUE_WITH_CAUTION
     assert _recommend(_result(), 69) == Recommendation.PURSUE_WITH_CAUTION

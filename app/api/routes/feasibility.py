@@ -15,6 +15,7 @@ from app.api.schemas import (
     ScenarioSummary,
     SubScoreDetail,
 )
+from app.api.zoning import describe_for_results, is_in_doubt
 from app.engine.calculator import calculate_subdivision_scenarios
 from app.engine.inputs import (
     build_parcel_geometry_input,
@@ -89,7 +90,8 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
         existing_structures=existing_structures,
     )
 
-    fscore = score_result(result)
+    zoning = describe_for_results(body.zoning_context)
+    fscore = score_result(result, rules_in_doubt=is_in_doubt(zoning))
 
     scenarios = [
         ScenarioSummary(
@@ -125,9 +127,11 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
         scenarios=scenarios,
         disqualifying_flags=[_flag_info(f) for f in result.disqualifying_flags],
         flood_zones=flood_zone_info(flood),
+        zoning=zoning,
         not_checked=unchecked_risks(
             buildings_checked=body.existing_footprints is not None,
             flood_zones_checked=flood.checked,
+            overlays_checked=zoning is not None,
         ),
         data_gap=result.data_gap,
         score=FeasibilityScore(

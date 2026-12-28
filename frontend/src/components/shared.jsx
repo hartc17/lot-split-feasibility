@@ -195,3 +195,15 @@ export function StatusChip({ label, color = 'gray', sx }) {
     />
   );
 }
+
+/** A short list behind its title, for details most users can skip. */
+export function FoldedList({ title, children }) {
+  return (
+    <Box component="details" sx={{ mb: 1.5, fontSize: 13, color: 'text.secondary', '& summary': { cursor: 'pointer', fontWeight: 600 } }}>
+      <summary>{title}</summary>
+      <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.25, '& li': { mb: 0.5 } }}>
+        {children.map((text) => <li key={text}>{text}</li>)}
+      </Box>
+    </Box>
+  );
+}

@@ -329,7 +329,7 @@ The user looks these up from their city or county's zoning code (typically a 2-m
 
 **Optional path (ZoningDistrict DB):** The `ZoningDistrict` table and `app/adapters/zoning_mapper.py` remain in the codebase and support the APN-lookup path. When a parcel is fetched by APN, the adapter resolves its `zoning_code_raw` to a `ZoningDistrict` row in the DB, which can pre-fill the zoning form. This is a convenience feature, not a requirement. All `ZoningDistrict` rows still require `source_ordinance_section` and `last_verified_date` citations before use.
 
-**Planned:** [Phase 15](2026-12-24-phase15-zoning-data.md) fills in the form for covered places. Typing the rules in stays possible everywhere.
+[Phase 15](2026-12-24-phase15-zoning-data.md) fills in the form for covered places, starting with Raleigh. Typing the rules in stays possible everywhere.
 
 ### 5.3 Zoning district assignment per parcel
 
@@ -704,9 +704,10 @@ This was checked by looking up buildings in five cities in a container limited t
 The user finds a North Carolina parcel by address or map click instead of uploading or tracing it.
 Each public layer is a row in `parcel_sources`, as [decision 8](../../decisions/0008-public-parcel-layers.md) explains.
 
-**Phase 15 - Zoning data (planned).**
-Look up a parcel's zoning district in public layers, and fill in that district's rules from rows checked against the published code.
-It starts with Raleigh.
+**Phase 15 - Zoning data (Raleigh complete).**
+The parcel's zoning district and overlays come from the city's public map, and the district's rules from rows checked against the published code.
+Nothing is filled in where other rules may apply, as [decision 14](../../decisions/0014-fill-in-zoning-rules-only-when-sure.md) explains.
+Other Wake County towns are next.
 See the [phase plan](2026-12-24-phase15-zoning-data.md).
 
 **Phase 16 - Sites page (✅ complete).**

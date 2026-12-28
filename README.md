@@ -28,6 +28,7 @@ It does not estimate cost, value or profit.
 - Reads GeoJSON, KML or a zipped shapefile, or a lot you draw on the satellite photo
 - Finds a lot by address, with OpenStreetMap and the US Census ([decision 7](docs/decisions/0007-census-geocoder-fallback.md))
 - Loads the real parcel outline by address or by a click on the map, anywhere in North Carolina ([decision 8](docs/decisions/0008-public-parcel-layers.md))
+- Fills in Raleigh's lot rules for the parcel's zoning district, with a link to the code, and warns when an overlay or condition changes them ([decision 14](docs/decisions/0014-fill-in-zoning-rules-only-when-sure.md))
 - Tries side-by-side and flag-lot layouts against minimum lot size, lot width and setbacks
 - Keeps new lot lines clear of existing buildings, from Microsoft's building footprints and OpenStreetMap
 - Measures FEMA flood zones on each lot, using data stored in PostGIS
@@ -36,7 +37,7 @@ It does not estimate cost, value or profit.
 - Saves a result as a link that keeps showing the original answer
 - Scores the result from 0 to 100 and lists common deal-breakers it did not check, such as wetlands and sewer service
 
-You supply the parcel and the rules, so nothing is tied to one county.
+Outside Raleigh you type the zoning rules in, so nothing is tied to one county.
 The live demo has flood zones for Hays County, Texas and Wake County, North Carolina, and reports them as not checked elsewhere.
 
 ## How it is built
@@ -120,8 +121,8 @@ cd frontend && npm install && npm run dev
 cd frontend && npm run build
 ```
 
-**Flood zones, parcel lookup and report links** need a database.
-Without one the app still runs, lists flood zones as not checked, asks the user to draw the lot, and cannot create links.
+**Flood zones, parcel and zoning lookup, and report links** need a database.
+Without one the app still runs, lists flood zones as not checked, asks the user to draw the lot and type in the rules, and cannot create links.
 Copy `.env.example` to `.env`, then:
 
 ```bash
@@ -194,7 +195,7 @@ Phase numbers match the [original spec](docs/superpowers/plans/lot-split-feasibi
 | 12 | Done | FEMA flood zones, stored and queried in PostGIS |
 | 13 | Done | [Live demo](https://lot-split-feasibility.fly.dev) on Fly.io and Neon |
 | 14 | Done | Parcel lookup by address or map click, for North Carolina |
-| 15 | Planned | [Zoning lookup](docs/superpowers/plans/2026-12-24-phase15-zoning-data.md): find a parcel's district and fill in its rules, starting with Raleigh |
+| 15 | Raleigh done | [Zoning lookup](docs/superpowers/plans/2026-12-24-phase15-zoning-data.md): find a parcel's district and overlays, and fill in its rules. Other Wake County towns are next |
 | 16 | Done | Sites page: every parcel, its progress and its result in one table |
 | 17 | Done | Redesign, with the map drawn like a recorded plat ([decision 10](docs/decisions/0010-draw-the-map-like-a-plat.md)) |
 | 18 | Done | Look suited to real estate finance ([decision 11](docs/decisions/0011-look-like-an-investment-firm.md)) |

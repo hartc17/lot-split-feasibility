@@ -1,5 +1,5 @@
 import {
-  Alert, Box, Button, ButtonBase, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography,
+  Alert, Box, Button, ButtonBase, LinearProgress, Link, Table, TableBody, TableCell, TableHead, TableRow, Typography,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircleOutlined';
 import UncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
@@ -11,6 +11,7 @@ import {
 import { CollapsibleSection, LotNumber, SplitFlags, StatusChip } from './shared';
 import { floodFinding, headlineProblems, layoutFindings, margin } from '../findings';
 import { headline, mostLots } from '../sites';
+import { addedOverlays, changedRules, formatDay, zoningWarnings } from '../zoning';
 
 const layoutName = ({ num_resulting_lots: lots, lot_layout_type: type }) => (
   `${lots} lots ${(LAYOUT_LABELS[type] ?? snakeToTitle(type)).toLowerCase()}`
@@ -32,7 +33,8 @@ function Part({ title, action, children }) {
 
 /** The answer, and in plain words what it rests on or why nothing fits. */
 function Answer({ results, rules, problems, onChangeRules }) {
-  const { score, scenarios, disqualifying_flags: reasons, not_checked: notChecked, max_theoretical_lots: byArea } = results;
+  const { score, scenarios, disqualifying_flags: reasons, not_checked: notChecked, max_theoretical_lots: byArea, zoning } = results;
+  const uncheckedCount = notChecked.length + (zoning?.rules ? 1 : 0);
   const verdict = VERDICT_CONFIG[score.recommendation] ?? VERDICT_CONFIG.UNLIKELY;
   const fits = scenarios.length > 0;
   return (
@@ -50,7 +52,7 @@ function Answer({ results, rules, problems, onChangeRules }) {
       ))}
       {fits && (
         <Typography variant="body2">
-          {notChecked.length} things are not checked yet, and any of them could change this answer.
+          {uncheckedCount} things are not checked yet, and any of them could change this answer.
         </Typography>
       )}
       {!fits && reasons.length === 0 && <Typography variant="body2" sx={{ mb: 1 }}>No split layout meets these zoning rules.</Typography>}
@@ -189,6 +191,18 @@ function Line({ status, title, children }) {
   );
 }
 
+/** Where the rules came from, and what the user changed. Nothing when they are all the user's own. */
+function RulesLine({ rules, zoning }) {
+  const changed = changedRules(rules, zoning);
+  const { section, url, checked_on: checkedOn } = zoning.rules;
+  return (
+    <Line status={changed.length > 0 ? 'problem' : 'clear'} title={`Rules for ${zoning.districts[0].label}`}>
+      From <Link href={url} target="_blank" rel="noopener" color="inherit">{section}</Link>, checked {formatDay(checkedOn)}.
+      {changed.length > 0 && ` These differ from it: ${changed.join(', ').toLowerCase()}.`}
+    </Line>
+  );
+}
+
 const LIST_SX = { listStyle: 'none', m: 0, p: 0, my: -0.75 };
 
 function FloodLine({ flood: { onParcel, nearby, effects } }) {
@@ -258,7 +272,7 @@ const pieceColor = (piece) => {
  * `rules` are the zoning rules the results were worked out from. `ownSplit` judges the lines the user drew.
  */
 export default function ResultsPanel({ results, rules, ownSplit, selectedScenario, onSelectScenario, onChangeRules }) {
-  const { score, max_theoretical_lots: byArea, scenarios, flood_zones, not_checked } = results;
+  const { score, max_theoretical_lots: byArea, scenarios, flood_zones, not_checked, zoning } = results;
   const scenario = scenarios[selectedScenario];
   const most = mostLots({ results });
   const buildingsUnknown = not_checked.includes('EXISTING_BUILDINGS');
@@ -268,7 +282,7 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
 
   return (
     <>
-      <Answer results={results} rules={rules} problems={scenario ? headlineProblems(findings, flood) : []} onChangeRules={onChangeRules} />
+      <Answer results={results} rules={rules} problems={scenario ? headlineProblems(findings, flood, zoningWarnings(zoning)) : zoningWarnings(zoning).map((w) => w.text)} onChangeRules={onChangeRules} />
 
       {ownSplit && (
         <Part
@@ -299,6 +313,8 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
       {(scenario || floodChecked) && (
         <Part title={ownSplit && scenario ? 'Checked for the suggested split' : 'Checked'}>
           <Box component="ul" sx={LIST_SX}>
+            {zoning?.rules && zoning.rules_apply && <RulesLine rules={rules} zoning={zoning} />}
+            {addedOverlays(zoning).map((o) => <Line key={o.name} status="problem" title={o.name}>{o.effect}</Line>)}
             {findings.map(({ title, detail, isClear }) => (
               <Line key={detail} status={isClear ? 'clear' : 'problem'} title={title}>{detail}</Line>
             ))}
@@ -309,6 +325,11 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
 
       <Part title="Not checked">
         <Box component="ul" sx={LIST_SX}>
+          {zoning?.rules && (
+            <Line status="unchecked" title="Other rules in the zoning code">
+              {zoning.rules.not_tested.map((rule) => <div key={rule}>{rule}</div>)}
+            </Line>
+          )}
           {not_checked.map((risk) => (
             <Line key={risk} status="unchecked" title={UNCHECKED_LABELS[risk] ?? snakeToTitle(risk)}>{UNCHECKED_ADVICE[risk]}</Line>
           ))}

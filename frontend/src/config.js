@@ -138,6 +138,7 @@ export const UNCHECKED_ADVICE = {
   WETLANDS:           'Start with the National Wetlands Inventory map.',
   STEEP_SLOPES:       'Look at the contour lines on the Topo base map.',
   SEWER_AND_SEPTIC:   'Ask the utility about sewer, or the county health department about septic.',
+  ZONING_OVERLAYS:    'Ask the planning department if extra rules or conditions apply to this property.',
   EASEMENTS:          'Order a title search and read the recorded plat.',
   MARKET_VALUE:       'Compare recent sales of similar lots nearby.',
 };
@@ -148,6 +149,7 @@ export const UNCHECKED_LABELS = {
   WETLANDS:           'Wetlands',
   STEEP_SLOPES:       'Steep slopes',
   SEWER_AND_SEPTIC:   'Sewer and septic',
+  ZONING_OVERLAYS:    'Zoning overlays and conditions',
   EASEMENTS:          'Easements',
   MARKET_VALUE:       'Market value',
 };

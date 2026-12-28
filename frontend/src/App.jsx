@@ -11,6 +11,7 @@ import SitesPage from './components/SitesPage';
 import SiteDetailsDialog from './components/SiteDetailsDialog';
 import RoadSideStep from './components/RoadSideStep';
 import ZoningPanel from './components/ZoningPanel';
+import ZoningFound from './components/ZoningFound';
 import SplitPanel from './components/SplitPanel';
 import ResultsPanel from './components/ResultsPanel';
 import RunBar from './components/RunBar';
@@ -24,9 +25,10 @@ import { isSameAddress } from './geocode';
 import { SAMPLE } from './sample';
 import { parcelSides, roadSides } from './sides';
 import { DEFAULT_VIEW, firstLayout, nextDrawnLabel, rulesToCopy } from './sites';
+import { fillRules } from './zoning';
 import { ZONING_DEFAULTS, isZoningComplete, parseForm } from './zoningFields';
 import {
-  parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookupParcel,
+  parseFile, parseGeojson, feasibilityRequest, runFeasibility, computeSplit, createReport, fetchBuildings, lookUpZoning, lookupParcel,
 } from './api';
 
 const SPLIT_CHECK_DELAY_MS = 300;
@@ -65,6 +67,7 @@ export default function App() {
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or drawing on the photo
   const latestLookupRef = useRef({});
   const latestRunRef    = useRef({});
+  const zoningAskedRef  = useRef({}); // site id -> the outline its running zoning lookup is about
   const openIdRef       = useRef(activeParcelId);
   const zoningPanelRef  = useRef(null);
   const roadRef         = useRef(null);
@@ -216,6 +219,7 @@ export default function App() {
         zoning: parseForm(site.zoningForm),
         splitLines: site.splitLines.map((l) => l.geometry4326),
         footprints: site.footprintsDataGap ? null : site.footprints,
+        zoningContext: site.zoning?.context,
       });
       const data = await runFeasibility(sent);
       if (!isLatest()) return;
@@ -247,6 +251,7 @@ export default function App() {
         selectedEdgeIndices: data.edges.length === edges.length ? selectedEdgeIndices : [],
         splitLines:          [],
         footprints:          [],
+        zoning:              undefined,
         footprintsDataGap:   false,
       });
       _fetchAndStoreBuildings(activeParcelId, data.polygon);
@@ -297,15 +302,39 @@ export default function App() {
   const canCheckSplit = splitLines?.length > 0 && isReady;
   const isQueued      = queued !== null && queued.id === activeParcelId;
 
-  // Every change starts the wait again, and a check never runs before the buildings are known.
+  // Covers a new site, a new outline, a refresh during the lookup, and sites saved before lookups existed.
+  const isZoningUnknown = !!activeParcel && activeParcel.zoning === undefined;
   useEffect(() => {
-    if (!isQueued || !isReady || footprintsLoading) return undefined;
+    if (!isZoningUnknown || zoningAskedRef.current[activeParcelId] === polygon4326) return;
+    zoningAskedRef.current[activeParcelId] = polygon4326;
+    (async () => {
+      let answer;
+      try {
+        answer = await lookUpZoning(polygon4326);
+      } catch {
+        answer = { failed: true };
+      }
+      if (zoningAskedRef.current[activeParcelId] === polygon4326) delete zoningAskedRef.current[activeParcelId];
+      update(activeParcelId, (site) => {
+        if (site.polygon4326 !== polygon4326) return {};
+        // Results stay with the rules they came from, and a failed lookup says nothing about the old ones.
+        if (site.results || answer.failed) return { zoning: answer };
+        const { form, filled } = fillRules(site.zoningForm, answer.zoning, site.filledRules);
+        return { zoning: answer, zoningForm: form, filledRules: filled };
+      });
+    })();
+  }, [isZoningUnknown, activeParcelId, polygon4326, update]);
+
+  // Every change starts the wait again, and a check never runs before the buildings and zoning are known.
+  const isLookingUp = footprintsLoading || isZoningUnknown;
+  useEffect(() => {
+    if (!isQueued || !isReady || isLookingUp) return undefined;
     const timer = setTimeout(() => {
       setQueued(null);
       runCheck(activeParcel, roadEdges, !queued.isRecheck);
     }, queued.isRecheck ? RECHECK_DELAY_MS : 0);
     return () => clearTimeout(timer);
-  }, [isQueued, queued, isReady, footprintsLoading, activeParcel, roadEdges, runCheck]);
+  }, [isQueued, queued, isReady, isLookingUp, activeParcel, roadEdges, runCheck]);
 
   // Rechecks the user's own split lines whenever anything they depend on changes.
   useEffect(() => {
@@ -441,7 +470,7 @@ export default function App() {
   const isAddingNext         = hash === NEXT_PARCEL_HASH;
   const parcelLoaded         = !!activeParcel && !isAddingNext;
   const isRechecking         = isQueued && queued.isRecheck && isReady;
-  const runStatus            = isQueued && isReady && footprintsLoading ? 'Looking up buildings…'
+  const runStatus            = isQueued && isReady && isLookingUp ? 'Looking up buildings and zoning…'
     : activeParcel?.loading || (isQueued && isReady) ? 'Checking layouts…'
     : null;
   const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
@@ -621,10 +650,12 @@ export default function App() {
                 <ZoningPanel
                   key={activeParcelId}
                   ref={zoningPanelRef}
-                  initialValues={zoningForm}
+                  form={zoningForm}
                   onFormChange={handleZoningChange}
                   copyFrom={rulesToCopy(parcels, activeParcel)}
-                />
+                >
+                  <ZoningFound lookup={activeParcel.zoning} onRetry={() => update(activeParcelId, { zoning: undefined })} />
+                </ZoningPanel>
               </Step>
             </Box>
             <CollapsibleSection
