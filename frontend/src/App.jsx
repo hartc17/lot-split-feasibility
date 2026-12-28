@@ -62,6 +62,7 @@ export default function App() {
   const [hoveredSide, setHoveredSide] = useState(null);
   const [isRoadMissing, setIsRoadMissing] = useState(false);
   const [queued, setQueued]       = useState(null); // {id, isRecheck}: a check waiting for typing or buildings
+  const [pressedEarlyId, setPressedEarlyId] = useState(null); // site whose check was asked for during its zoning lookup
   const [baseMapId, setBaseMapId] = useState(BASE_MAPS[0].id);
   const lookupRef       = useRef(null);
   const baseMapBeforeDrawRef = useRef(null);  // set while picking or drawing on the photo
@@ -116,6 +117,7 @@ export default function App() {
     showParcel();
     setTab('setup');
     setIsRoadMissing(false);
+    setPressedEarlyId(null);
     return addParcel(...parcel);
   }, [addParcel, showParcel, stopDrawing]);
 
@@ -264,6 +266,7 @@ export default function App() {
     showParcel();
     setApiError(null);
     setIsRoadMissing(false);
+    setPressedEarlyId(null);
     setActiveParcelId(site.id);
     setTab(site.results ? 'results' : 'setup');
     stopDrawing();
@@ -449,10 +452,15 @@ export default function App() {
 
   const handleRun = (e) => {
     e.preventDefault();
+    setPressedEarlyId(null);
     if (activeParcel.loading || (isQueued && !queued.isRecheck)) return;
     if (road.length === 0) {
       setIsRoadMissing(true);
       roadRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (isZoningUnknown) {
+      setPressedEarlyId(activeParcelId); // The lookup may fill in the empty fields.
       return;
     }
     const form = e.currentTarget;
@@ -466,11 +474,17 @@ export default function App() {
     }
   };
 
+  const isWaitingForZoning = isZoningUnknown && pressedEarlyId === activeParcelId;
+  useEffect(() => {
+    if (pressedEarlyId === activeParcelId && !isZoningUnknown) document.getElementById('zoning-form')?.requestSubmit();
+  }, [pressedEarlyId, isZoningUnknown, activeParcelId]);
+
   const showSites            = hash === SITES_HASH || (hash === '' && parcels.length > 0 && !activeParcel);
   const isAddingNext         = hash === NEXT_PARCEL_HASH;
   const parcelLoaded         = !!activeParcel && !isAddingNext;
   const isRechecking         = isQueued && queued.isRecheck && isReady;
-  const runStatus            = isQueued && isReady && isLookingUp ? 'Looking up buildings and zoning…'
+  const runStatus            = isWaitingForZoning ? 'Looking up the zoning…'
+    : isQueued && isReady && isLookingUp ? 'Looking up buildings and zoning…'
     : activeParcel?.loading || (isQueued && isReady) ? 'Checking layouts…'
     : null;
   const showResults          = tab === 'results' && !isAddingNext && !!results && !activeParcel.loading;
