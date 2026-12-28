@@ -234,8 +234,8 @@ def _calculate_along_one_road(
                 category=RiskCategory.EXISTING_STRUCTURE_CONFLICT,
                 severity=ConstraintSeverity.BLOCKING,
                 message=(
-                    f"The existing structures and {cause.label} each rule out every way to "
-                    "split this parcel."
+                    "Every way to split this parcel is blocked by its existing structures, "
+                    f"and also by {cause.label}."
                 ),
             )
         )

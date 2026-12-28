@@ -432,7 +432,9 @@ Rank surviving scenarios (highest-value first once 7.3 is wired in; before that,
 Steps 3 and 4 run in a road-aligned frame (`app/engine/frame.py`), and the resulting lots are converted back to map coordinates.
 The existing-structure check from Step 1 is now an outcome of Step 3: a conflict is reported when the parcel could be split if vacant but no split clears the structures.
 `UNEVEN_SPLIT` is used when an equal split fails, choosing the valid split closest to equal.
-A lot line that keeps the full side setback to existing buildings is preferred. The 1 ft allowance for imprecise building outlines is only used when no line can keep it.
+A `BLOCKING` constraint is taken out of each candidate's buildable area in Step 3, so the search moves on to another lot line instead of discarding the scenario in Step 4.
+With several roads, each one is tried on its own ([decision 16](../../decisions/0016-measure-each-lot-on-one-road.md)).
+A lot line that keeps the full setback to existing buildings is preferred, using the front, side or rear setback for the way the line faces. The 1 ft allowance for imprecise building outlines is only used when no line can keep it.
 `FRONTAGE_STRIP` only tries equal widths, so it can miss a layout that needs one wider lot (parcel R110483 in `docs/validation.md`).
 
 ### 6.3 Required unit test fixtures

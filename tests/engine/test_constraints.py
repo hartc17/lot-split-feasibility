@@ -113,4 +113,4 @@ def test_a_house_and_a_floodway_that_each_rule_out_a_split_are_both_named():
     result = calculate_subdivision_scenarios(_parcel(100, 150), _zoning(), [floodway], [house])
     assert result.scenarios == []
     (reason,) = result.disqualifying_flags
-    assert "existing structures and a floodway" in reason.message
+    assert "existing structures, and also by a floodway" in reason.message
