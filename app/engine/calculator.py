@@ -65,6 +65,10 @@ def _generate_scenarios(
     ]
 
 
+def _largest(constraints: list[ConstraintInput], parcel: ParcelGeometryInput) -> ConstraintInput:
+    return max(constraints, key=lambda c: c.geometry.intersection(parcel.boundary).area)
+
+
 def _max_theoretical_lots(parcel: ParcelGeometryInput, zoning: ZoningRulesInput) -> int:
     by_area = int((parcel.boundary.area + MEASUREMENT_TOLERANCE) // zoning.min_lot_area_sqft)
     by_density = max_lots_by_density(parcel.boundary, zoning)
@@ -195,9 +199,7 @@ def _calculate_along_one_road(
         and blocking(constraints)
         and _generate_scenarios(parcel, zoning, structures, [])
     ):
-        cause = max(
-            blocking(constraints), key=lambda c: c.geometry.intersection(parcel.boundary).area
-        )
+        cause = _largest(blocking(constraints), parcel)
         disqualifying_flags.append(
             RiskFlag(
                 category=CONSTRAINT_RISK_CATEGORY.get(cause.constraint_type, RiskCategory.DATA_GAP),
@@ -217,6 +219,23 @@ def _calculate_along_one_road(
                     "This parcel could be split if it were vacant, but every valid lot line "
                     "would cross an existing structure, break its setback, or leave a lot "
                     "with no room to build. Removing or relocating a structure may be required."
+                ),
+            )
+        )
+    elif (
+        not scenarios
+        and structures
+        and blocking(constraints)
+        and _generate_scenarios(parcel, zoning, [], [])
+    ):
+        cause = _largest(blocking(constraints), parcel)
+        disqualifying_flags.append(
+            RiskFlag(
+                category=RiskCategory.EXISTING_STRUCTURE_CONFLICT,
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    f"The existing structures and {cause.label} each rule out every way to "
+                    "split this parcel."
                 ),
             )
         )

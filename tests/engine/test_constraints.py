@@ -105,3 +105,12 @@ def test_a_wetland_warns_but_does_not_block():
     result = calculate_subdivision_scenarios(_parcel(120, 150), _zoning(), [wetland], [])
     (scenario,) = result.scenarios
     assert RiskCategory.WETLAND_EXPOSURE in [f.category for f in scenario.risk_flags]
+
+
+def test_a_house_and_a_floodway_that_each_rule_out_a_split_are_both_named():
+    house = StructureInput(footprint=box(40, 40, 60, 80))
+    floodway = _floodway(box(50, 0, 100, 150))
+    result = calculate_subdivision_scenarios(_parcel(100, 150), _zoning(), [floodway], [house])
+    assert result.scenarios == []
+    (reason,) = result.disqualifying_flags
+    assert "existing structures and a floodway" in reason.message
