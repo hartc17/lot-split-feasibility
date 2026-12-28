@@ -159,6 +159,13 @@ def test_fetch_footprints_microsoft_empty_and_osm_down_is_a_data_gap(serve):
     assert fetch_footprints(_PARCEL).data_gap is True
 
 
+def test_fetch_footprints_osm_query_that_timed_out_is_a_data_gap(serve):
+    # Overpass sends this with HTTP status 200.
+    timed_out = {"elements": [], "remark": "runtime error: Query timed out"}
+    serve({buildings._MICROSOFT_INDEX_URL: _index(), _TILE_URL: _tile()}, timed_out)
+    assert fetch_footprints(_PARCEL).data_gap
+
+
 def test_fetch_footprints_microsoft_down_and_osm_empty_is_a_data_gap(serve):
     serve({}, _overpass())
     assert fetch_footprints(_PARCEL).data_gap is True
