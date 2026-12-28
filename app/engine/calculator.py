@@ -186,7 +186,7 @@ def calculate_subdivision_scenarios(
                 severity=ConstraintSeverity.BLOCKING,
                 message=(
                     "This parcel could be split if it were vacant, but every valid lot line "
-                    "would cross an existing structure, break its side setback, or leave a lot "
+                    "would cross an existing structure, break its setback, or leave a lot "
                     "with no room to build. Removing or relocating a structure may be required."
                 ),
             )

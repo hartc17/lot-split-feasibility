@@ -3,20 +3,20 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, MultiLineString, Polygon, box
 
 from app.engine.constraints import remove_blocked_land
 from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
     buildable_area,
-    clears_structures,
     frontage_length,
     has_buildable_envelope,
+    keeps_setbacks_to_new_lines,
     lot_depth,
     meets_min_depth,
     meets_minimum,
-    structure_clearances,
+    setback_tolerances,
 )
 from app.engine.types import (
     ConstraintInput,
@@ -80,7 +80,7 @@ def _try_cuts(
     constraints: Sequence[ConstraintInput],
     cut_offsets: list[float],
     layout_type: LotLayoutType,
-    clearance_ft: float,
+    tolerance_ft: float,
 ) -> ScenarioResult | None:
     """
     Cut the parcel perpendicular to the road at each offset along the frontage.
@@ -93,16 +93,26 @@ def _try_cuts(
     if any(right <= left for left, right in zip(edges, edges[1:], strict=False)):
         return None
 
-    for x in cut_xs:
-        cut = LineString([(x, min_y), (x, max_y)]).intersection(parcel.boundary)
-        if not clears_structures(cut, existing_structures, clearance_ft):
-            return None
+    lots = [
+        as_single_lot(parcel.boundary.intersection(box(left, min_y, right, max_y)))
+        for left, right in zip(edges, edges[1:], strict=False)
+    ]
+    if None in lots:
+        return None
+    cuts = MultiLineString([[(x, min_y), (x, max_y)] for x in cut_xs])
+    if not keeps_setbacks_to_new_lines(
+        lots,
+        cuts.intersection(parcel.boundary),
+        existing_structures,
+        zoning,
+        parcel.frontage_edge,
+        LOCAL_INWARD,
+        tolerance_ft,
+    ):
+        return None
 
     lot_results = []
-    for left, right in zip(edges, edges[1:], strict=False):
-        lot = as_single_lot(parcel.boundary.intersection(box(left, min_y, right, max_y)))
-        if lot is None:
-            return None
+    for lot in lots:
         result = _build_lot_result(
             lot, parcel.frontage_edge, zoning, existing_structures, constraints
         )
@@ -149,7 +159,7 @@ def run_simple_halve(
         (float(offset), LotLayoutType.UNEVEN_SPLIT)
         for offset in sorted(candidates, key=lambda t: abs(t - midpoint))
     ]
-    for clearance_ft in structure_clearances(zoning, existing_structures):
+    for tolerance_ft in setback_tolerances(existing_structures):
         for offset, layout_type in cuts:
             scenario = _try_cuts(
                 parcel,
@@ -158,7 +168,7 @@ def run_simple_halve(
                 constraints,
                 [offset],
                 layout_type,
-                clearance_ft,
+                tolerance_ft,
             )
             if scenario:
                 return [scenario]
@@ -187,7 +197,7 @@ def run_frontage_strip(
             constraints,
             [strip_width * i for i in range(1, n)],
             LotLayoutType.FRONTAGE_STRIP,
-            min(structure_clearances(zoning, existing_structures)),
+            max(setback_tolerances(existing_structures)),
         )
         if scenario:
             results.append(scenario)

@@ -178,7 +178,7 @@ flowchart LR
 The strategies only accept geometry in the frontage frame (`app/engine/frame.py`).
 They treat x as distance along the road, which has no meaning in map coordinates.
 
-No automatic split line may cross an existing structure or break its side setback.
+No automatic split line may cross an existing structure or break its setback, which depends on whether the line is behind it, in front of it or beside it.
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
 
 Each lot line gets the setback for the way it faces: front along the road, rear facing away from it, side otherwise.

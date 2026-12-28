@@ -114,7 +114,7 @@ export const LAYOUT_LABELS = {
 
 export const SPLIT_FLAG_CONFIG = {
   SPLIT_LINE_CROSSES_STRUCTURE:         { severity: 'error',   message: 'This line cuts through an existing building.' },
-  EXISTING_STRUCTURE_SETBACK_VIOLATION: { severity: 'error',   message: 'An existing building is closer to this line than the side setback allows.' },
+  EXISTING_STRUCTURE_SETBACK_VIOLATION: { severity: 'error',   message: 'An existing building is closer to this line than the setback allows.' },
   ZONING_AREA_SHORTFALL:                { severity: 'error',   message: 'At least one piece is smaller than the smallest lot allowed.' },
   ZONING_FRONTAGE_SHORTFALL:            { severity: 'error',   message: 'At least one piece is too narrow at the road.' },
   ZONING_DEPTH_SHORTFALL:               { severity: 'error',   message: 'At least one piece is shallower than the lot depth allowed.' },

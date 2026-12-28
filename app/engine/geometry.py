@@ -63,30 +63,9 @@ def frontage_length(lot: Polygon, frontage_edge: LineString) -> float:
     return float(frontage_edge.intersection(lot.buffer(_SHARED_EDGE_TOLERANCE_FT)).length)
 
 
-def clears_structures(
-    lot_line: BaseGeometry,
-    existing_structures: list[StructureInput],
-    required_ft: float,
-) -> bool:
-    """Return True if every existing structure is at least required_ft from a new lot line."""
-    return all(
-        not s.footprint.intersects(lot_line) and s.footprint.distance(lot_line) >= required_ft
-        for s in existing_structures
-    )
-
-
-def structure_clearances(
-    zoning: ZoningRulesInput, existing_structures: list[StructureInput]
-) -> list[float]:
-    """
-    Distances to try keeping between structures and a new lot line, best first.
-
-    The full setback comes first, so the tolerance is only used when no lot line can meet it.
-    """
-    if not existing_structures:
-        return [0.0]
-    setback = zoning.setback_side_ft
-    return [setback, max(setback - SETBACK_TOLERANCE_FT, 0.0)]
+def setback_tolerances(existing_structures: list[StructureInput]) -> list[float]:
+    """How far inside a setback a building may be, strictest first. The allowance is a last resort."""
+    return [0.0, SETBACK_TOLERANCE_FT] if existing_structures else [0.0]
 
 
 def measure_frontage_width(lot: Polygon, frontage_direction: np.ndarray) -> float:
@@ -154,24 +133,56 @@ def max_lots_by_density(site: Polygon, zoning: ZoningRulesInput) -> int | None:
     return int(acres * zoning.max_density_units_per_acre)
 
 
+def _setbacks(zoning: ZoningRulesInput) -> dict[_LotLine, float]:
+    """Lines on the road or facing it take the front setback, and lines facing away the rear."""
+    return {
+        _LotLine.ROAD: zoning.setback_front_ft,
+        _LotLine.FACING_ROAD: zoning.setback_front_ft,
+        _LotLine.REAR: zoning.setback_rear_ft,
+        _LotLine.SIDE: zoning.setback_side_ft,
+    }
+
+
+def keeps_setbacks_to_new_lines(
+    lots: list[Polygon],
+    new_lines: BaseGeometry,
+    existing_structures: list[StructureInput],
+    zoning: ZoningRulesInput,
+    frontage_edge: LineString,
+    inward: np.ndarray,
+    tolerance_ft: float,
+) -> bool:
+    """
+    Return True if no new lot line crosses a building or breaks a setback of the lot it is on.
+
+    Only new lines count, because a building may already be too close to the parcel's boundary.
+    """
+    footprints = [s.footprint for s in existing_structures]
+    if any(footprint.intersects(new_lines) for footprint in footprints):
+        return False
+    setbacks = _setbacks(zoning)
+    widest = max(setbacks.values()) - tolerance_ft
+    nearby = [f for f in footprints if f.distance(new_lines) < widest]
+    for lot in lots:
+        on_lot = [f for f in nearby if max(lots, key=lambda each: each.intersection(f).area) is lot]
+        if not on_lot:
+            continue
+        for kind, line in _lot_lines(lot, frontage_edge, inward):
+            if new_lines.distance(line.centroid) > _SHARED_EDGE_TOLERANCE_FT:
+                continue
+            if any(f.distance(line) < setbacks[kind] - tolerance_ft for f in on_lot):
+                return False
+    return True
+
+
 def buildable_area(
     lot: Polygon,
     zoning: ZoningRulesInput,
     frontage_edge: LineString,
     inward: np.ndarray,
 ) -> BaseGeometry:
-    """
-    Part of the lot left after applying the front, side and rear setbacks.
-
-    Lines on the road or facing it take the front setback, lines facing directly away take the
-    rear, others the side.
-    """
-    setbacks = {
-        _LotLine.ROAD: zoning.setback_front_ft,
-        _LotLine.FACING_ROAD: zoning.setback_front_ft,
-        _LotLine.REAR: zoning.setback_rear_ft,
-        _LotLine.SIDE: zoning.setback_side_ft,
-    }
+    """Part of the lot left after applying the front, side and rear setbacks."""
+    setbacks = _setbacks(zoning)
     setback_lines: dict[float, list[LineString]] = {}
     for kind, line in _lot_lines(lot, frontage_edge, inward):
         setback_lines.setdefault(setbacks[kind], []).append(line)

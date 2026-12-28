@@ -12,13 +12,13 @@ from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
     buildable_area,
-    clears_structures,
     frontage_length,
     has_buildable_envelope,
+    keeps_setbacks_to_new_lines,
     lot_depth,
     meets_min_depth,
     meets_minimum,
-    structure_clearances,
+    setback_tolerances,
 )
 from app.engine.types import (
     ConstraintInput,
@@ -68,7 +68,7 @@ def _try_layout(
     front_right: float,
     split_depth: float,
     strip_width: float,
-    clearance_ft: float,
+    tolerance_ft: float,
 ) -> ScenarioResult | None:
     """Evaluate one front-lot rectangle; everything else becomes the rear flag lot."""
     min_x, min_y, max_x, max_y = parcel.boundary.bounds
@@ -79,7 +79,15 @@ def _try_layout(
         return None
 
     new_lot_line = front_lot.boundary.intersection(rear_lot.boundary)
-    if not clears_structures(new_lot_line, existing_structures, clearance_ft):
+    if not keeps_setbacks_to_new_lines(
+        [front_lot, rear_lot],
+        new_lot_line,
+        existing_structures,
+        zoning,
+        parcel.frontage_edge,
+        LOCAL_INWARD,
+        tolerance_ft,
+    ):
         return None
     if not _strip_stays_open(rear_lot, parcel.frontage_edge, strip_width):
         return None
@@ -164,8 +172,8 @@ def run_flag_lot(
 
     num_candidates = min(_MAX_DEPTH_CANDIDATES, int(max_depth - min_depth) + 2)
     depths = np.linspace(min_depth, max_depth, num_candidates)
-    for clearance_ft, depth, front_left in product(
-        structure_clearances(zoning, existing_structures), depths, (left, left + strip_width)
+    for tolerance_ft, depth, front_left in product(
+        setback_tolerances(existing_structures), depths, (left, left + strip_width)
     ):
         scenario = _try_layout(
             parcel,
@@ -176,7 +184,7 @@ def run_flag_lot(
             front_left + front_width,
             float(depth),
             strip_width,
-            clearance_ft,
+            tolerance_ft,
         )
         if scenario:
             return [scenario]

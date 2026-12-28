@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.ops import split as shapely_split
+from shapely.ops import unary_union
 
 from app.engine.constraints import exposure_flags, remove_blocked_land
 from app.engine.geometry import (
@@ -11,6 +12,7 @@ from app.engine.geometry import (
     frontage_length,
     has_buildable_envelope,
     interior_normal,
+    keeps_setbacks_to_new_lines,
     lot_depth,
     max_lots_by_density,
     measure_frontage_width,
@@ -127,19 +129,18 @@ def evaluate_manual_split(
         )
 
     flags: list[RiskFlag] = []
-    has_crossing = False
-    has_proximity = False
-
     # The cut runs right across the parcel, however short the line was drawn.
-    cuts = [_extend_line(line).intersection(parcel.boundary) for line in split_lines]
-    for cut in cuts:
-        for fp in footprints:
-            if cut.intersects(fp):
-                has_crossing = True
-            elif not has_proximity:
-                dist = fp.distance(cut)
-                if dist < zoning.setback_side_ft - SETBACK_TOLERANCE_FT:
-                    has_proximity = True
+    cuts = unary_union([_extend_line(line) for line in split_lines]).intersection(parcel.boundary)
+    has_crossing = any(footprint.intersects(cuts) for footprint in footprints)
+    has_proximity = not has_crossing and not keeps_setbacks_to_new_lines(
+        polygons,
+        cuts,
+        structures,
+        zoning,
+        parcel.frontage_edge,
+        depth_dir,
+        SETBACK_TOLERANCE_FT,
+    )
 
     if has_crossing:
         flags.append(
@@ -149,15 +150,12 @@ def evaluate_manual_split(
                 message="A split line passes through an existing structure.",
             )
         )
-    if has_proximity and not has_crossing:
+    if has_proximity:
         flags.append(
             RiskFlag(
                 category=RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION,
                 severity=ConstraintSeverity.SIGNIFICANT,
-                message=(
-                    f"An existing structure is within the required {zoning.setback_side_ft:.0f} ft "
-                    "side setback of the split line."
-                ),
+                message="An existing structure is closer to a split line than its setback allows.",
             )
         )
     if any(not lot.meets_min_lot_size for lot in lots):

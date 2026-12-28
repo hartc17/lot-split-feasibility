@@ -317,3 +317,42 @@ def test_suggested_flag_lot_keeps_full_setback_when_a_valid_line_exists():
     lots = result.scenarios[0].resulting_lots
     new_line = lots[0].geometry.boundary.intersection(lots[1].geometry.boundary)
     assert new_line.distance(house.footprint) >= 5 - 0.01
+
+
+# ── Check D: the setback depends on which side of its lot a building faces ─────
+
+
+def test_flag_lot_line_behind_a_house_keeps_the_rear_setback():
+    zoning = _base_zoning(
+        min_lot_width_ft=50,
+        min_road_frontage_ft=50,
+        setback_rear_ft=30,
+        allows_flag_lots=True,
+        flag_lot_min_access_strip_ft=20,
+    )
+    house = _structure(26, 40, 69, 100)
+    result = calculate_subdivision_scenarios(_parcel(75, 300), zoning, [], [house])
+    (scenario,) = result.scenarios
+    front_lot = scenario.resulting_lots[0].geometry
+    assert front_lot.bounds[3] >= 100 + 30
+
+
+@pytest.mark.parametrize(
+    ("house", "fits"),
+    [
+        (_structure(20, 40, 60, 115), False),  # 6 ft in front of the line: rear setback is 30
+        (_structure(20, 40, 60, 85), True),
+        (_structure(20, 130, 60, 180), False),  # 9 ft behind the line: front setback is 20
+        (_structure(20, 145, 60, 180), True),
+    ],
+    ids=["rear_too_close", "rear_clear", "front_too_close", "front_clear"],
+)
+def test_drawn_line_across_the_parcel_uses_front_and_rear_setbacks(house, fits):
+    zoning = _base_zoning(setback_rear_ft=30, requires_public_road_frontage=False)
+    line = LineString([(0, 121), (75, 121)])
+    result = evaluate_manual_split(_parcel(75, 300), [line], zoning, existing_structures=[house])
+    too_close = RiskCategory.EXISTING_STRUCTURE_SETBACK_VIOLATION in [
+        f.category for f in result.flags
+    ]
+    assert too_close is not fits
+    assert result.all_lots_viable is fits
