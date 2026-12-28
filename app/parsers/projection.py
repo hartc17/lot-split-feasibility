@@ -9,36 +9,39 @@ from shapely.ops import transform
 _M_TO_FT = 3.28083989501
 
 
-def get_utm_epsg(lon: float, lat: float) -> str:
-    """Return the EPSG code for the UTM zone covering this point."""
-    zone = int((lon + 180) / 6) + 1
-    epsg_base = 32600 if lat >= 0 else 32700
-    return f"EPSG:{epsg_base + zone}"
+def local_crs(polygon_4326: Polygon) -> str:
+    """
+    A map projection centered on this parcel, in meters.
+
+    A shared grid such as UTM is off by up to 0.04%, so a lot platted at exactly the minimum
+    width could measure a hair short.
+    """
+    center = polygon_4326.centroid
+    return f"+proj=tmerc +lat_0={center.y} +lon_0={center.x} +k=1 +ellps=WGS84 +units=m"
 
 
 def project_to_feet(polygon_4326: Polygon) -> Polygon:
-    """Project a WGS84 polygon to feet in the UTM zone it lies in, ready for the engine."""
-    centroid = polygon_4326.centroid
-    return project_geometry_to_feet(polygon_4326, get_utm_epsg(centroid.x, centroid.y))
+    """Project a WGS84 polygon to feet around its own center, ready for the engine."""
+    return project_geometry_to_feet(polygon_4326, local_crs(polygon_4326))
 
 
-def project_geometry_to_feet[G: BaseGeometry](geometry_4326: G, utm_epsg: str) -> G:
-    """Project any WGS84 geometry to feet in the given UTM zone."""
-    geometry_m = transform(_from_wgs84(utm_epsg).transform, geometry_4326)
+def project_geometry_to_feet[G: BaseGeometry](geometry_4326: G, crs: str) -> G:
+    """Project any WGS84 geometry to feet in the given local CRS."""
+    geometry_m = transform(_from_wgs84(crs).transform, geometry_4326)
     return scale(geometry_m, _M_TO_FT, _M_TO_FT, origin=(0, 0))
 
 
-def unproject_from_feet(geometry_ft: BaseGeometry, utm_epsg: str) -> BaseGeometry:
-    """Inverse of project_geometry_to_feet: scale feet back to UTM meters, then transform to WGS84."""
+def unproject_from_feet(geometry_ft: BaseGeometry, crs: str) -> BaseGeometry:
+    """Inverse of project_geometry_to_feet."""
     geometry_m = scale(geometry_ft, 1.0 / _M_TO_FT, 1.0 / _M_TO_FT, origin=(0, 0))
-    return transform(_to_wgs84(utm_epsg).transform, geometry_m)
+    return transform(_to_wgs84(crs).transform, geometry_m)
 
 
 @lru_cache(maxsize=16)
-def _to_wgs84(utm_epsg: str) -> Transformer:
-    return Transformer.from_crs(utm_epsg, "EPSG:4326", always_xy=True)
+def _to_wgs84(crs: str) -> Transformer:
+    return Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
 
 
 @lru_cache(maxsize=16)
-def _from_wgs84(utm_epsg: str) -> Transformer:
-    return Transformer.from_crs("EPSG:4326", utm_epsg, always_xy=True)
+def _from_wgs84(crs: str) -> Transformer:
+    return Transformer.from_crs("EPSG:4326", crs, always_xy=True)

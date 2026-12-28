@@ -56,8 +56,8 @@ def build_parcel_geometry_input(
     )
 
 
-def structures_from_geojson(footprints: list[dict] | None, utm_epsg: str) -> list[StructureInput]:
-    """Read WGS84 GeoJSON footprints and project them to the given UTM zone (in feet).
+def structures_from_geojson(footprints: list[dict] | None, crs: str) -> list[StructureInput]:
+    """Read WGS84 GeoJSON footprints and project them to feet in the given local CRS.
     Raises ValueError for one that cannot be read, because skipping it would hide a building."""
     structures = []
     for footprint in footprints or []:
@@ -67,7 +67,7 @@ def structures_from_geojson(footprints: list[dict] | None, utm_epsg: str) -> lis
             raise ValueError("A building footprint is not valid GeoJSON.") from exc
         if geometry.geom_type not in ("Polygon", "MultiPolygon"):
             raise ValueError("A building footprint is not a polygon.")
-        structures.append(StructureInput(footprint=project_geometry_to_feet(geometry, utm_epsg)))
+        structures.append(StructureInput(footprint=project_geometry_to_feet(geometry, crs)))
     return structures
 
 

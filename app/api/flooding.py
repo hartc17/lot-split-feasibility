@@ -14,12 +14,12 @@ _SEVERITY = {
 }
 
 
-def flood_constraints(lookup: FloodLookup, utm_epsg: str) -> list[ConstraintInput]:
+def flood_constraints(lookup: FloodLookup, crs: str) -> list[ConstraintInput]:
     return [
         ConstraintInput(
             constraint_type=ConstraintType.FLOOD_ZONE,
             severity=_SEVERITY[area.risk],
-            geometry=project_geometry_to_feet(area.geometry, utm_epsg),
+            geometry=project_geometry_to_feet(area.geometry, crs),
             label=_label(area),
         )
         for area in lookup.areas

@@ -24,7 +24,7 @@ class FrontageFrame:
 
     In the local frame the frontage starts at the origin and runs along +x, and the parcel
     interior lies toward +y. Split strategies only work in this frame: they treat x as distance
-    along the road and y as depth, which is meaningless in raw UTM coordinates.
+    along the road and y as depth, which is meaningless in map coordinates.
     """
 
     origin: np.ndarray

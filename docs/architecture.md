@@ -15,7 +15,7 @@ flowchart TB
         PGJ["geojson.py"]
         PKML["kml.py"]
         PSHP["shapefile.py"]
-        PROJ["projection.py\nWGS84 → local feet\n(auto-UTM zone detection)"]
+        PROJ["projection.py\nWGS84 → local feet\n(centered on the parcel)"]
 
         PGJ --> PROJ
         PKML --> PROJ
@@ -175,7 +175,7 @@ flowchart LR
 ```
 
 The strategies only accept geometry in the frontage frame (`app/engine/frame.py`).
-They treat x as distance along the road, which has no meaning in raw UTM feet.
+They treat x as distance along the road, which has no meaning in map coordinates.
 
 No automatic split line may cross an existing structure or break its side setback.
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
@@ -226,8 +226,8 @@ flowchart LR
     RAW["Uploaded geometry\nWGS84, or any CRS with a .prj\nPolygon Z or 2D"]
 
     RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip\n+ single_parcel() check"| POLY["Shapely Polygon\n(2D, WGS84)"]
-    POLY -->|"get_utm_epsg(centroid)\nTransformer.from_crs()"| UTM["Polygon\n(UTM meters)"]
-    UTM -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
+    POLY -->|"local_crs(polygon)\nTransformer.from_crs()"| LOCAL["Polygon\n(meters around the\nparcel's center)"]
+    LOCAL -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
     FEET -->|"extract_edges(indices)"| EDGE["LineString\nfrontage_edge\n(feet)"]
 ```
 

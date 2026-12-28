@@ -24,7 +24,7 @@ from app.engine.inputs import (
 )
 from app.engine.types import LotResult, RiskFlag
 from app.parsers.geojson import parse_geojson
-from app.parsers.projection import get_utm_epsg, unproject_from_feet
+from app.parsers.projection import local_crs, unproject_from_feet
 from app.scoring.scoring import score_result, unchecked_risks
 
 router = APIRouter(tags=["feasibility"])
@@ -36,12 +36,12 @@ def _flag_info(flag: RiskFlag) -> FlagInfo:
     )
 
 
-def _proposed_lot(lot: LotResult, utm_epsg: str) -> ProposedLot:
+def _proposed_lot(lot: LotResult, crs: str) -> ProposedLot:
     buildable = None
     if not lot.buildable_area.is_empty:
-        buildable = mapping(unproject_from_feet(lot.buildable_area, utm_epsg))
+        buildable = mapping(unproject_from_feet(lot.buildable_area, crs))
     return ProposedLot(
-        geometry=mapping(unproject_from_feet(lot.geometry, utm_epsg)),
+        geometry=mapping(unproject_from_feet(lot.geometry, crs)),
         buildable_area=buildable,
         area_sqft=round(lot.area_sqft, 1),
         frontage_ft=round(lot.frontage_ft, 1),
@@ -74,14 +74,14 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
+    crs = local_crs(polygon_4326)
     try:
-        existing_structures = structures_from_geojson(body.existing_footprints, utm_epsg)
+        existing_structures = structures_from_geojson(body.existing_footprints, crs)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     flood = find_flood_zones(polygon_4326)
-    constraints = flood_constraints(flood, utm_epsg)
+    constraints = flood_constraints(flood, crs)
 
     result = calculate_subdivision_scenarios(
         parcel=parcel_input,
@@ -102,7 +102,7 @@ def run_feasibility(body: FeasibilityRequest) -> FeasibilityResponse:
             requires_flag_lot_provision=s.requires_flag_lot_provision,
             subdivision_review_tier=s.subdivision_review_tier.value,
             risk_flags=[_flag_info(f) for f in s.risk_flags],
-            lots=[_proposed_lot(lot, utm_epsg) for lot in s.resulting_lots],
+            lots=[_proposed_lot(lot, crs) for lot in s.resulting_lots],
         )
         for s in result.scenarios
     ]

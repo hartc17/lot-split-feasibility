@@ -15,7 +15,7 @@ from app.engine.manual_split import evaluate_manual_split
 from app.engine.types import ConstraintInput, StructureInput
 from app.parsers.geojson import parse_geojson
 from app.parsers.projection import (
-    get_utm_epsg,
+    local_crs,
     project_geometry_to_feet,
     unproject_from_feet,
 )
@@ -36,15 +36,14 @@ def build_manual_split_evaluation(
     Shared by the /v1/split/compute route and the /v1/feasibility route when
     split_lines are provided.
     """
-    lon, lat = polygon_4326.centroid.x, polygon_4326.centroid.y
-    utm_epsg = get_utm_epsg(lon, lat)
+    crs = local_crs(polygon_4326)
 
     edge_indices = frontage_edge_indices if frontage_edge_indices else [0]
     parcel_input = build_parcel_geometry_input(polygon_4326, edge_indices)
     zoning_input = build_zoning_rules_input(zoning_data)
 
     split_lines_ft: list[LineString] = [
-        project_geometry_to_feet(shape(d), utm_epsg) for d in split_line_dicts
+        project_geometry_to_feet(shape(d), crs) for d in split_line_dicts
     ]
 
     result = evaluate_manual_split(
@@ -57,7 +56,7 @@ def build_manual_split_evaluation(
 
     sections = [
         SectionInfo(
-            geometry=dict(mapping(unproject_from_feet(lot.geometry, utm_epsg))),
+            geometry=dict(mapping(unproject_from_feet(lot.geometry, crs))),
             area_sqft=round(lot.area_sqft, 1),
             area_acres=round(lot.area_acres, 4),
             frontage_ft=round(lot.frontage_ft, 1),
@@ -87,15 +86,15 @@ def compute_split(body: ComputeSplitRequest) -> ManualSplitEvaluation:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid geometry: {exc}") from exc
 
-    utm_epsg = get_utm_epsg(polygon_4326.centroid.x, polygon_4326.centroid.y)
+    crs = local_crs(polygon_4326)
     try:
         return build_manual_split_evaluation(
             polygon_4326,
             body.frontage_edge_indices,
             body.zoning.model_dump(),
             body.split_lines,
-            existing_structures=structures_from_geojson(body.existing_footprints, utm_epsg),
-            constraints=flood_constraints(find_flood_zones(polygon_4326), utm_epsg),
+            existing_structures=structures_from_geojson(body.existing_footprints, crs),
+            constraints=flood_constraints(find_flood_zones(polygon_4326), crs),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

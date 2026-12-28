@@ -58,7 +58,7 @@ General zoning-feasibility checking (e.g. "can I build an ADU here", "is this co
 ┌──────────┐  ┌──────────┐  ┌──────────────────┐
 │ Parsers  │  │ Engine   │  │ Projection       │
 │ geojson  │  │ inputs.py│  │ WGS84 → feet     │
-│ kml      │  │ (bridge) │  │ (auto-UTM)       │
+│ kml      │  │ (bridge) │  │ (local)          │
 │ shapefile│  └──────────┘  └──────────────────┘
 └──────────┘
                     │
@@ -302,8 +302,8 @@ These are now nice-to-haves, not blockers for shipping.
 | Draw on map | OpenLayers (app/static/app.js) | User draws polygon via ol.interaction.Draw, sends as GeoJSON |
 
 All parsers return a Shapely `Polygon` in EPSG:4326 (WGS84). `app/parsers/projection.py` then:
-1. Detects the appropriate UTM zone from the parcel centroid
-2. Projects to UTM (meters)
+1. Centers a map projection on the parcel, so distances match the ground
+2. Projects to it (meters)
 3. Scales to US survey feet
 
 Area is computed from the projected polygon. No county GIS query or external API call is needed.
