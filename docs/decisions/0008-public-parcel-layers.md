@@ -31,5 +31,7 @@ Otherwise the user clicks the lot.
 
 - Outside covered areas the user goes straight to tracing.
 - Parcels that overlap, or that have several pieces, are refused, as in [decision 1](0001-reject-unclear-parcel-geometry.md).
+- NC OneMap usually answers within a second, but sometimes takes up to nine.
+  A lookup is therefore tried twice, with 10 seconds for each try, and after 3 seconds the user is told the server can be slow.
 - If a layer is down the user is told so. It is never shown as "no parcel".
 - The outlines are tax maps, not surveys, and can lag behind recent splits.
