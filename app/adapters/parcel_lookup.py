@@ -1,6 +1,8 @@
 """Finds the parcel outline at a point, in whichever public layer covers it."""
 
 import logging
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 from dataclasses import dataclass
 
 import requests
@@ -15,9 +17,11 @@ from app.models import ParcelSource
 
 _LOG = logging.getLogger(__name__)
 
-# NC OneMap usually answers within a second, but sometimes takes up to nine.
-_TIMEOUT = 10
-_ATTEMPTS = 2
+# NC OneMap usually answers within a second, but about one request in seven stalls.
+# A second request often gets through while the first one is still waiting.
+_STALLED_AFTER_S = 3
+_TIMEOUT_S = 15
+_FAILURES = (requests.RequestException, ArcGISQueryError)
 
 
 class ParcelLookupUnavailableError(Exception):
@@ -41,15 +45,29 @@ def find_parcel(lon: float, lat: float) -> ParcelLookup:
             feature_server_url=source.layer_url,
             field_mapping=FieldMapping.from_dict(source.field_map),
         ),
-        timeout=_TIMEOUT,
+        timeout=_TIMEOUT_S,
     )
-    for attempt in range(1, _ATTEMPTS + 1):
-        try:
-            parcel = adapter.fetch_by_location(lat=lat, lon=lon)
-            return ParcelLookup(source=source.name, parcel=parcel)
-        except (requests.RequestException, ArcGISQueryError) as exc:
-            _LOG.warning("Parcel lookup in %s failed, try %d: %s", source.name, attempt, exc)
-    raise ParcelLookupUnavailableError
+    parcel = _first_answer(lambda: adapter.fetch_by_location(lat=lat, lon=lon), source.name)
+    return ParcelLookup(source=source.name, parcel=parcel)
+
+
+def _first_answer(ask: Callable[[], ParcelRecord | None], source_name: str) -> ParcelRecord | None:
+    """Asks a second time if the first request fails or stalls, and takes whichever answers first."""
+    pool = ThreadPoolExecutor(max_workers=2)
+    try:
+        requests_sent = [pool.submit(ask)]
+        wait(requests_sent, timeout=_STALLED_AFTER_S)
+        first = requests_sent[0]
+        if not first.done() or isinstance(first.exception(), _FAILURES):
+            requests_sent.append(pool.submit(ask))
+        for request in as_completed(requests_sent):
+            try:
+                return request.result()
+            except _FAILURES as exc:
+                _LOG.warning("Parcel lookup in %s failed: %s", source_name, exc)
+        raise ParcelLookupUnavailableError
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _source_at(lon: float, lat: float) -> ParcelSource | None:
