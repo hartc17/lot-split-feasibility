@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import numpy as np
 from shapely.geometry import LineString, MultiPolygon, Polygon
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import split as shapely_split
 from shapely.ops import unary_union
 
 from app.engine.constraints import exposure_flags, remove_blocked_land
 from app.engine.geometry import (
     SETBACK_TOLERANCE_FT,
+    SQFT_PER_ACRE,
     buildable_area,
     frontage_length,
     has_buildable_envelope,
@@ -18,6 +20,7 @@ from app.engine.geometry import (
     measure_frontage_width,
     meets_min_depth,
     meets_minimum,
+    structures_by_lot,
 )
 from app.engine.types import (
     ConstraintInput,
@@ -66,6 +69,89 @@ def _apply_split(polygons: list[Polygon], split_line: LineString) -> list[Polygo
     return result or polygons
 
 
+def _judge_lot(
+    lot: Polygon,
+    cuts: BaseGeometry,
+    structures_on_lot: list[StructureInput],
+    parcel: ParcelGeometryInput,
+    zoning: ZoningRulesInput,
+    structures: list[StructureInput],
+    constraints: list[ConstraintInput],
+) -> tuple[ManualLotResult, bool]:
+    """
+    Measure a lot, and tell whether its buildings keep their setbacks to the cuts.
+
+    The lot faces the road it fits best, or else the one it has most frontage on.
+    """
+    roads = [parcel.frontage_edge, *parcel.other_roads]
+    options = [
+        (
+            _judge_lot_along(
+                lot,
+                road,
+                [r for r in roads if r is not road],
+                parcel,
+                zoning,
+                structures,
+                constraints,
+            ),
+            keeps_setbacks_to_new_lines(
+                lot,
+                cuts,
+                structures_on_lot,
+                zoning,
+                road,
+                interior_normal(road, parcel.boundary),
+                SETBACK_TOLERANCE_FT,
+            ),
+        )
+        for road in roads
+    ]
+    return max(
+        options,
+        key=lambda option: (
+            option[0].is_viable and option[1],
+            option[0].is_viable,
+            option[0].frontage_ft,
+        ),
+    )
+
+
+def _judge_lot_along(
+    lot: Polygon,
+    road: LineString,
+    other_roads: list[LineString],
+    parcel: ParcelGeometryInput,
+    zoning: ZoningRulesInput,
+    structures: list[StructureInput],
+    constraints: list[ConstraintInput],
+) -> ManualLotResult:
+    inward = interior_normal(road, parcel.boundary)
+    along = np.array([inward[1], -inward[0]])
+    buildable = remove_blocked_land(
+        buildable_area(lot, zoning, road, inward, other_roads), constraints
+    )
+    frontage_ft = frontage_length(lot, road)
+    depth = lot_depth(lot, road, inward)
+    coverage_sqft = sum(s.footprint.area for s in structures if lot.contains(s.footprint.centroid))
+    return ManualLotResult(
+        geometry=lot,
+        area_sqft=lot.area,
+        area_acres=lot.area / SQFT_PER_ACRE,
+        frontage_ft=frontage_ft,
+        buildable_width_ft=measure_frontage_width(lot, along),
+        buildable_depth_ft=depth,
+        has_direct_frontage=frontage_ft > 0.5,
+        meets_min_lot_size=meets_minimum(lot.area, zoning.min_lot_area_sqft),
+        meets_min_frontage=not zoning.requires_public_road_frontage
+        or meets_minimum(frontage_ft, zoning.min_road_frontage_ft or zoning.min_lot_width_ft),
+        meets_min_depth=meets_min_depth(depth, zoning),
+        has_buildable_envelope=has_buildable_envelope(lot, buildable, structures),
+        existing_coverage_sqft=coverage_sqft,
+        existing_coverage_pct=coverage_sqft / lot.area,
+    )
+
+
 def evaluate_manual_split(
     parcel: ParcelGeometryInput,
     split_lines: list[LineString],
@@ -80,67 +166,22 @@ def evaluate_manual_split(
     """
     structures = existing_structures or []
     constraints = constraints or []
-    footprints = [s.footprint for s in structures]
 
     polygons: list[Polygon] = [parcel.boundary]
     for line in split_lines:
         polygons = _apply_split(polygons, line)
 
-    coords = list(parcel.frontage_edge.coords)
-    p1, p2 = np.array(coords[0]), np.array(coords[-1])
-    u_norm = (p2 - p1) / np.linalg.norm(p2 - p1)
-    depth_dir = interior_normal(parcel.frontage_edge, parcel.boundary)
-
-    min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
-
-    lots: list[ManualLotResult] = []
-    for poly in polygons:
-        area = poly.area
-        buildable = remove_blocked_land(
-            buildable_area(poly, zoning, parcel.frontage_edge, depth_dir), constraints
-        )
-        frontage_ft = frontage_length(poly, parcel.frontage_edge)
-        width = float(measure_frontage_width(poly, u_norm))
-        depth = lot_depth(poly, parcel.frontage_edge, depth_dir)
-        has_frontage = frontage_ft > 0.5
-        meets_frontage = not zoning.requires_public_road_frontage or meets_minimum(
-            frontage_ft, min_road_frontage
-        )
-        in_lot = [fp for fp in footprints if poly.contains(fp.centroid)]
-        coverage_sqft = sum(fp.area for fp in in_lot)
-        coverage_pct = coverage_sqft / area if area > 0 else 0.0
-
-        lots.append(
-            ManualLotResult(
-                geometry=poly,
-                area_sqft=area,
-                area_acres=area / 43560.0,
-                frontage_ft=frontage_ft,
-                buildable_width_ft=width,
-                buildable_depth_ft=depth,
-                has_direct_frontage=has_frontage,
-                meets_min_lot_size=meets_minimum(area, zoning.min_lot_area_sqft),
-                meets_min_frontage=meets_frontage,
-                meets_min_depth=meets_min_depth(depth, zoning),
-                has_buildable_envelope=has_buildable_envelope(poly, buildable, structures),
-                existing_coverage_sqft=coverage_sqft,
-                existing_coverage_pct=coverage_pct,
-            )
-        )
-
-    flags: list[RiskFlag] = []
     # The cut runs right across the parcel, however short the line was drawn.
     cuts = unary_union([_extend_line(line) for line in split_lines]).intersection(parcel.boundary)
-    has_crossing = any(footprint.intersects(cuts) for footprint in footprints)
-    has_proximity = not has_crossing and not keeps_setbacks_to_new_lines(
-        polygons,
-        cuts,
-        structures,
-        zoning,
-        parcel.frontage_edge,
-        depth_dir,
-        SETBACK_TOLERANCE_FT,
-    )
+    judged = [
+        _judge_lot(poly, cuts, on_lot, parcel, zoning, structures, constraints)
+        for poly, on_lot in zip(polygons, structures_by_lot(polygons, structures), strict=True)
+    ]
+    lots = [lot for lot, _ in judged]
+
+    flags: list[RiskFlag] = []
+    has_crossing = any(s.footprint.intersects(cuts) for s in structures)
+    has_proximity = not has_crossing and not all(keeps for _, keeps in judged)
 
     if has_crossing:
         flags.append(
@@ -205,10 +246,6 @@ def evaluate_manual_split(
     flags.extend(exposure_flags([lot.geometry for lot in lots], "Section", constraints))
 
     all_viable = not (has_crossing or has_proximity or is_too_dense) and all(
-        lot.meets_min_lot_size
-        and lot.meets_min_frontage
-        and lot.meets_min_depth
-        and lot.has_buildable_envelope
-        for lot in lots
+        lot.is_viable for lot in lots
     )
     return ManualSplitResult(lots=lots, all_lots_viable=all_viable, flags=flags)

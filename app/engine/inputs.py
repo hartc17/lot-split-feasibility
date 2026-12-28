@@ -1,42 +1,99 @@
-from shapely.geometry import LineString, Polygon, shape
+from collections.abc import Sequence
+from math import atan2, degrees, pi, remainder
+
+from shapely.geometry import LineString, Point, Polygon, shape
 
 from app.engine.types import ParcelGeometryInput, StructureInput, ZoningRulesInput
 from app.parsers.projection import project_geometry_to_feet, project_to_feet
 
+_SLIVER_GAP_FT = 10.0
+_STRAIGHT_RATIO = 0.95
+_CORNER_DEG = 50.0
+_CORNER_REACH_FT = 30.0  # a street corner turns within this distance, and a cul-de-sac does not
 
-def extract_edges(polygon: Polygon, edge_indices: list[int]) -> LineString:
-    """Merge exterior edges into a single LineString (0-indexed).
 
-    Accepts any non-empty set of indices and fills the gaps between them, so callers can pass
-    the visible endpoints of a curved/multi-segment road edge without needing to enumerate
-    micro-segments. The fill takes the shortest way round the boundary that covers the
-    selection, which may run through the ring's arbitrary start vertex.
-
-    Raises ValueError if any index is out of range or the selection covers the whole boundary.
+def extract_roads(polygon: Polygon, edge_indices: list[int]) -> list[LineString]:
     """
-    coords = list(polygon.exterior.coords)[:-1]
-    num_edges = len(coords)
-    selected = sorted(set(edge_indices))
-    for idx in selected:
-        if not (0 <= idx < num_edges):
+    The roads along the selected edges (0-indexed), longest first.
+
+    Edges that follow each other are one road. A gap between them counts as part of it if it is short
+    or the road runs straight through it.
+    A sharp turn is a street corner, where another road starts.
+
+    Raises ValueError if an index is out of range or the selection covers the whole boundary.
+    """
+    ring = polygon.exterior.coords
+    edges = [LineString(pair) for pair in zip(ring, ring[1:], strict=False)]
+    selected = set(edge_indices)
+    for index in sorted(selected):
+        if not 0 <= index < len(edges):
             raise ValueError(
-                f"edge_index {idx} is out of range for a polygon with {num_edges} edges"
+                f"edge_index {index} is out of range for a polygon with {len(edges)} edges"
             )
-    if len(selected) == num_edges:
+    for gap in _runs([i not in selected for i in range(len(edges))]):
+        if len(gap) == len(edges):
+            continue
+        around = [(gap[0] - 1) % len(edges), *gap, (gap[-1] + 1) % len(edges)]
+        if sum(edges[i].length for i in gap) <= _SLIVER_GAP_FT or _is_straight(
+            _join_edges(ring, around)
+        ):
+            selected.update(gap)
+    if len(selected) == len(edges):
         raise ValueError("Road frontage cannot be the entire parcel boundary")
 
-    def path_between(first: int, last: int) -> LineString:
-        edge_count = (last - first) % num_edges + 1
-        return LineString([coords[(first + i) % num_edges] for i in range(edge_count + 1)])
+    roads = []
+    for run in _runs([i in selected for i in range(len(edges))]):
+        roads.extend(_split_at_corners(_join_edges(ring, run)))
+    if not any(road.length for road in roads):
+        raise ValueError("The road side has no length")
+    return sorted(roads, key=lambda road: road.length, reverse=True)
 
-    # Each candidate starts at one selected edge and ends at the previous one, going round.
-    candidates = [path_between(first, selected[i - 1]) for i, first in enumerate(selected)]
-    return min(candidates, key=lambda path: path.length)
+
+def _join_edges(ring: Sequence[tuple[float, ...]], run: list[int]) -> LineString:
+    return LineString([ring[run[0]], *(ring[i + 1] for i in run)])
 
 
-def extract_edge(polygon: Polygon, edge_index: int) -> LineString:
-    """Single-edge convenience wrapper around extract_edges."""
-    return extract_edges(polygon, [edge_index])
+def _is_straight(road: LineString) -> bool:
+    ends_apart = Point(road.coords[0]).distance(Point(road.coords[-1]))
+    return ends_apart >= _STRAIGHT_RATIO * road.length and len(_split_at_corners(road)) == 1
+
+
+def _runs(flags: list[bool]) -> list[list[int]]:
+    """Groups of neighboring True positions on a ring, which may pass through its start."""
+    if all(flags):
+        return [list(range(len(flags)))]
+    start = flags.index(False)
+    runs: list[list[int]] = [[]]
+    for step in range(1, len(flags) + 1):
+        i = (start + step) % len(flags)
+        if flags[i]:
+            runs[-1].append(i)
+        elif runs[-1]:
+            runs.append([])
+    return sorted(run for run in runs if run)
+
+
+def _split_at_corners(road: LineString) -> list[LineString]:
+    coords = list(road.coords)
+    turns = [_turn_deg(road, Point(point)) for point in coords[1:-1]]
+    if not turns or max(turns) < _CORNER_DEG:
+        return [road]
+    corner = turns.index(max(turns)) + 1
+    return [
+        *_split_at_corners(LineString(coords[: corner + 1])),
+        *_split_at_corners(LineString(coords[corner:])),
+    ]
+
+
+def _turn_deg(road: LineString, point: Point) -> float:
+    """How much the road turns around a point, measured far enough out to see a rounded corner."""
+    at = road.project(point)
+    before = road.interpolate(max(at - _CORNER_REACH_FT, 0))
+    after = road.interpolate(min(at + _CORNER_REACH_FT, road.length))
+    turn = atan2(after.y - point.y, after.x - point.x) - atan2(
+        point.y - before.y, point.x - before.x
+    )
+    return abs(degrees(remainder(turn, 2 * pi)))
 
 
 def build_parcel_geometry_input(
@@ -44,14 +101,14 @@ def build_parcel_geometry_input(
     frontage_edge_indices: list[int],
     zoning_district_code: str | None = None,
 ) -> ParcelGeometryInput:
-    """Project WGS84 polygon to feet, merge the user-selected edges into a single
-    frontage LineString, and return a ParcelGeometryInput ready for calculate_subdivision_scenarios()."""
+    """Project a WGS84 polygon to feet and find the roads along the user-selected edges."""
     poly_ft = project_to_feet(polygon_4326)
-    frontage_edge = extract_edges(poly_ft, frontage_edge_indices)
+    frontage_edge, *other_roads = extract_roads(poly_ft, frontage_edge_indices)
 
     return ParcelGeometryInput(
         boundary=poly_ft,
         frontage_edge=frontage_edge,
+        other_roads=other_roads,
         zoning_district_code=zoning_district_code,
     )
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
-from shapely.geometry import LineString, MultiLineString, Polygon, box
+from shapely.geometry import MultiLineString, Polygon, box
 
 from app.engine.constraints import remove_blocked_land
 from app.engine.frame import LOCAL_INWARD
@@ -12,10 +12,10 @@ from app.engine.geometry import (
     buildable_area,
     frontage_length,
     has_buildable_envelope,
-    keeps_setbacks_to_new_lines,
     lot_depth,
     meets_min_depth,
     meets_minimum,
+    new_lines_clear_structures,
     setback_tolerances,
 )
 from app.engine.types import (
@@ -35,16 +35,17 @@ _MAX_CUT_CANDIDATES = 200
 
 def _build_lot_result(
     lot: Polygon,
-    frontage_edge: LineString,
+    parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
     constraints: Sequence[ConstraintInput],
 ) -> LotResult:
+    frontage_edge = parcel.frontage_edge
     min_x, _, max_x, _ = lot.bounds
     depth = lot_depth(lot, frontage_edge, LOCAL_INWARD)
     strip_frontage = frontage_length(lot, frontage_edge)
     buildable = remove_blocked_land(
-        buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD), constraints
+        buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD, parcel.other_roads), constraints
     )
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
 
@@ -100,7 +101,7 @@ def _try_cuts(
     if None in lots:
         return None
     cuts = MultiLineString([[(x, min_y), (x, max_y)] for x in cut_xs])
-    if not keeps_setbacks_to_new_lines(
+    if not new_lines_clear_structures(
         lots,
         cuts.intersection(parcel.boundary),
         existing_structures,
@@ -113,9 +114,7 @@ def _try_cuts(
 
     lot_results = []
     for lot in lots:
-        result = _build_lot_result(
-            lot, parcel.frontage_edge, zoning, existing_structures, constraints
-        )
+        result = _build_lot_result(lot, parcel, zoning, existing_structures, constraints)
         if not (
             result.meets_min_lot_size
             and result.meets_min_frontage

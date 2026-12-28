@@ -55,7 +55,12 @@ class FrontageFrame:
         frontage = self._to_local(parcel.frontage_edge)
         if frontage.coords[0][0] > frontage.coords[-1][0]:
             frontage = frontage.reverse()
-        return replace(parcel, boundary=self._to_local(parcel.boundary), frontage_edge=frontage)
+        return replace(
+            parcel,
+            boundary=self._to_local(parcel.boundary),
+            frontage_edge=frontage,
+            other_roads=[self._to_local(road) for road in parcel.other_roads],
+        )
 
     def localize_structures(self, structures: list[StructureInput]) -> list[StructureInput]:
         return [replace(s, footprint=self._to_local(s.footprint)) for s in structures]

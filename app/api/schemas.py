@@ -159,7 +159,7 @@ class BuildingsResponse(BaseModel):
 class FeasibilityRequest(BaseModel):
     geometry: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
     frontage_edge_indices: list[int] = Field(
-        ..., min_length=1, description="0-based indices of contiguous road-facing edges"
+        ..., min_length=1, description="0-based indices of the road-facing edges"
     )
     zoning: ZoningRulesRequest
     split_lines: list[dict] | None = Field(

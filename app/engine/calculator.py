@@ -119,7 +119,36 @@ def calculate_subdivision_scenarios(
     """
     Core feasibility engine. Pure function — no I/O, no DB access.
     All inputs must be pre-populated by the calling adapter/orchestration layer.
+
+    On a parcel with several roads, the lots all face the one that fits the most of them.
     """
+    roads = [parcel.frontage_edge, *parcel.other_roads]
+    results = [
+        _calculate_along_one_road(
+            replace(parcel, frontage_edge=road, other_roads=[r for r in roads if r is not road]),
+            zoning,
+            constraints,
+            existing_structures,
+        )
+        for road in roads
+    ]
+    return max(results, key=_most_lots)
+
+
+def _most_lots(result: SubdivisionFeasibilityResult) -> tuple[int, bool]:
+    """Between layouts with as many lots, prefers one that needs no flag lot."""
+    return max(
+        ((s.num_resulting_lots, not s.requires_flag_lot_provision) for s in result.scenarios),
+        default=(0, False),
+    )
+
+
+def _calculate_along_one_road(
+    parcel: ParcelGeometryInput,
+    zoning: ZoningRulesInput,
+    constraints: list[ConstraintInput],
+    existing_structures: list[StructureInput],
+) -> SubdivisionFeasibilityResult:
     # Step 1: Eligibility gate
     disqualifying_flags = check_eligibility(parcel, zoning)
 

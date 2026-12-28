@@ -14,10 +14,10 @@ from app.engine.geometry import (
     buildable_area,
     frontage_length,
     has_buildable_envelope,
-    keeps_setbacks_to_new_lines,
     lot_depth,
     meets_min_depth,
     meets_minimum,
+    new_lines_clear_structures,
     setback_tolerances,
 )
 from app.engine.types import (
@@ -79,7 +79,7 @@ def _try_layout(
         return None
 
     new_lot_line = front_lot.boundary.intersection(rear_lot.boundary)
-    if not keeps_setbacks_to_new_lines(
+    if not new_lines_clear_structures(
         [front_lot, rear_lot],
         new_lot_line,
         existing_structures,
@@ -106,7 +106,8 @@ def _try_layout(
         depth = lot_depth(body, parcel.frontage_edge, LOCAL_INWARD)
         frontage = frontage_length(lot, parcel.frontage_edge)
         buildable = remove_blocked_land(
-            buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD), constraints
+            buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD, parcel.other_roads),
+            constraints,
         )
         result = LotResult(
             geometry=lot,

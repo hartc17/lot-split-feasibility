@@ -153,7 +153,7 @@ The server only stores a site when the user creates a report link.
 
 ```mermaid
 flowchart LR
-    IN["ParcelGeometryInput\n(boundary in feet, frontage_edge)\nZoningRulesInput\nConstraintInput[]\nStructureInput[]"]
+    IN["ParcelGeometryInput\n(boundary in feet, frontage_edge, other_roads)\nZoningRulesInput\nConstraintInput[]\nStructureInput[]"]
 
     IN --> EL["check_eligibility()"]
     EL -->|"DATA_GAP or\nMULTI_DISTRICT"| EARLY1["return early\ndata_gap=True"]
@@ -183,6 +183,9 @@ When that rules out every option on a parcel that could be split if vacant, the 
 
 Each lot line gets the setback for the way it faces: front along the road, rear facing away from it, side otherwise.
 [Decision 15](decisions/0015-measure-depth-straight-back-from-the-road.md) explains how depth is measured between those lines.
+On a parcel with several roads, this runs once for each road and the one that fits the most lots is kept.
+[Decision 16](decisions/0016-measure-each-lot-on-one-road.md) explains how marked sides become roads.
+
 A lot needs one contiguous area of at least 400 sqft inside those setbacks, unless it already holds a house-sized structure.
 
 ## Building Lookup
@@ -229,7 +232,7 @@ flowchart LR
     RAW -->|"parse_geojson / parse_kml\n/ parse_shapefile_zip\n+ single_parcel() check"| POLY["Shapely Polygon\n(2D, WGS84)"]
     POLY -->|"local_crs(polygon)\nTransformer.from_crs()"| LOCAL["Polygon\n(meters around the\nparcel's center)"]
     LOCAL -->|"× 3.28084"| FEET["Polygon\n(US survey feet)\nready for engine"]
-    FEET -->|"extract_edges(indices)"| EDGE["LineString\nfrontage_edge\n(feet)"]
+    FEET -->|"extract_roads(indices)"| EDGE["LineStrings\nfrontage_edge, other_roads\n(feet)"]
 ```
 
 ## Database Schema
