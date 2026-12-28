@@ -163,9 +163,14 @@ def _fetch_overpass(parcel: BaseGeometry) -> list[Polygon] | None:
             timeout=_OVERPASS_TIMEOUT,
         )
         resp.raise_for_status()
-        elements = resp.json()["elements"]
+        body = resp.json()
+        elements = body["elements"]
     except (requests.RequestException, KeyError) as exc:
         _LOG.warning("Overpass footprint fetch failed: %s", exc)
+        return None
+    if "remark" in body:
+        # A query that ran out of time or memory is sent as a normal answer with buildings missing.
+        _LOG.warning("Overpass footprint fetch was incomplete: %s", body["remark"])
         return None
 
     outlines = [[(node["lon"], node["lat"]) for node in way["geometry"]] for way in elements]

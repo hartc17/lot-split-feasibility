@@ -13,11 +13,12 @@ A country-sized shape would have made the server download thousands of building 
 | Limit | Value |
 |---|---|
 | Request | 2 MB, and it must declare its size |
-| Unzipped shapefile | 20 MB |
+| Unzipped shapefile | 20 MB, and 300 KB for its `.shp` file |
 | Parcel boundary | 1,000 points, 0.1 degrees (about 10 km) across |
 
 The parcel limits live in `single_parcel()`, so every format and endpoint shares them.
 Requests are checked before their body is read.
+A `.shp` file is only ever read as a shapefile, because GDAL otherwise picks the format from the contents, and some formats make the server fetch a web address.
 File parsing runs in a worker thread, so one slow file does not hold up other users.
 
 ## Tradeoffs
