@@ -31,7 +31,15 @@ test('an empty optional field falls back to its default', () => {
   assert.equal(parseForm(form).minor_subdivision_threshold, 4);
 });
 
+test('no lot depth or density means there is no such rule', () => {
+  assert.equal(parseForm(COMPLETE).min_lot_depth_ft, null);
+  assert.equal(parseForm(COMPLETE).max_density_units_per_acre, null);
+  assert.equal(parseForm({ ...COMPLETE, min_lot_depth_ft: '100' }).min_lot_depth_ft, 100);
+  assert.ok(getErrors({ ...COMPLETE, min_lot_depth_ft: '0' }).min_lot_depth_ft);
+});
+
 test('the folded rules say what is assumed', () => {
   assert.equal(describeOtherRules(COMPLETE), 'Staff can approve up to 4 lots, every lot must touch a public road, no flag lots');
   assert.match(describeOtherRules({ ...COMPLETE, allows_flag_lots: true }), /flag lots allowed with a 20 ft driveway/);
+  assert.match(describeOtherRules({ ...COMPLETE, max_density_units_per_acre: '1' }), /at most 1 home per acre$/);
 });

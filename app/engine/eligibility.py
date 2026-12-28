@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.engine.geometry import meets_minimum
+from app.engine.geometry import SQFT_PER_ACRE, max_lots_by_density, meets_minimum
 from app.engine.types import (
     ConstraintSeverity,
     ParcelGeometryInput,
@@ -35,7 +35,23 @@ def check_eligibility(
         )
         return flags
 
-    # 2. Area too small for any 2-lot split
+    # 2. Too few homes per acre allowed for any 2-lot split
+    max_lots = max_lots_by_density(parcel.boundary, zoning)
+    if max_lots is not None and max_lots < 2:
+        homes = zoning.max_density_units_per_acre
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.ZONING_DENSITY_EXCEEDED,
+                severity=ConstraintSeverity.BLOCKING,
+                message=(
+                    f"The zoning allows {homes:g} home{'' if homes == 1 else 's'} per acre, so "
+                    f"two lots need at least {2 / homes:.2f} acres. "
+                    f"This parcel is {parcel.boundary.area / SQFT_PER_ACRE:.2f} acres."
+                ),
+            )
+        )
+
+    # 3. Area too small for any 2-lot split
     parcel_area = parcel.boundary.area
     required_area = 2 * zoning.min_lot_area_sqft
     if not meets_minimum(parcel_area, required_area):

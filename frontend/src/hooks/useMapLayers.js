@@ -12,6 +12,7 @@ import { fromLonLat } from 'ol/proj';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import GeoJSONFormat from 'ol/format/GeoJSON';
+import { isAllowedPiece } from '../findings';
 import { parcelSides } from '../sides';
 import { FLOOD_RISK_CONFIG, MAP_LAYER_STYLES as S, formatFeet, formatSqft } from '../config';
 
@@ -304,13 +305,8 @@ export function useMapLayers(activeIdRef, selectedIdxRef) {
       const feature = _fmt.readFeature(section.geometry, {
         dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857',
       });
-      const viable = (
-        section.meets_min_lot_size &&
-        section.meets_min_frontage &&
-        section.has_buildable_envelope
-      );
       feature.set('sectionIndex', i);
-      feature.set('viable', viable);
+      feature.set('viable', isAllowedPiece(section));
       source.addFeature(feature);
     });
   }, []);

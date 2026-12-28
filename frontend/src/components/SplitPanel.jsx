@@ -4,13 +4,10 @@ import ContentCutIcon from '@mui/icons-material/ContentCut';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
 import { SectionLabel, SplitFlags, StatRow, StatusChip } from './shared';
 import { formatFeet, formatSqft } from '../config';
+import { isAllowedPiece } from '../findings';
 
-function SectionCard({ section, index }) {
-  const viable = (
-    section.meets_min_lot_size &&
-    section.meets_min_frontage &&
-    section.has_buildable_envelope
-  );
+function SectionCard({ section, index, hasDepthRule }) {
+  const viable = isAllowedPiece(section);
   return (
     <Box
       sx={{
@@ -37,6 +34,10 @@ function SectionCard({ section, index }) {
           label={section.meets_min_frontage ? 'Wide enough' : 'Too narrow'}
           color={section.meets_min_frontage ? 'green' : 'red'}
         />
+        {hasDepthRule && <StatusChip
+          label={section.meets_min_depth ? 'Deep enough' : 'Too shallow'}
+          color={section.meets_min_depth ? 'green' : 'red'}
+        />}
         <StatusChip
           label={section.has_buildable_envelope ? 'Room to build' : 'No room to build'}
           color={section.has_buildable_envelope ? 'green' : 'red'}
@@ -52,6 +53,7 @@ export default function SplitPanel({
   splitSectionsLoading,
   waitingFor,
   buildingsUnknown,
+  hasDepthRule,
   splitMode,
   onStartSplit,
   onRemoveSplitLine,
@@ -153,7 +155,7 @@ export default function SplitPanel({
           <SplitFlags flags={splitSections.flags} />
 
           {splitSections.sections.map((s, i) => (
-            <SectionCard key={i} section={s} index={i} />
+            <SectionCard key={i} section={s} index={i} hasDepthRule={hasDepthRule} />
           ))}
         </Box>
       )}

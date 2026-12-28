@@ -39,6 +39,8 @@ class SubdivisionReviewTier(StrEnum):
 class RiskCategory(StrEnum):
     ZONING_AREA_SHORTFALL = "ZONING_AREA_SHORTFALL"
     ZONING_FRONTAGE_SHORTFALL = "ZONING_FRONTAGE_SHORTFALL"
+    ZONING_DEPTH_SHORTFALL = "ZONING_DEPTH_SHORTFALL"
+    ZONING_DENSITY_EXCEEDED = "ZONING_DENSITY_EXCEEDED"
     REQUIRES_VARIANCE = "REQUIRES_VARIANCE"
     REQUIRES_REZONE = "REQUIRES_REZONE"
     REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED = "REQUIRES_FLAG_LOT_PROVISION_NOT_ALLOWED"
@@ -129,6 +131,7 @@ class LotResult:
     has_direct_frontage: bool  # False for flag lot rear portion
     meets_min_lot_size: bool
     meets_min_frontage: bool
+    meets_min_depth: bool
     has_buildable_envelope: bool
     buildable_area: BaseGeometry
     existing_coverage_sqft: float = 0.0
@@ -146,6 +149,7 @@ class ManualLotResult:
     has_direct_frontage: bool
     meets_min_lot_size: bool
     meets_min_frontage: bool
+    meets_min_depth: bool
     has_buildable_envelope: bool
     existing_coverage_sqft: float = 0.0
     existing_coverage_pct: float = 0.0

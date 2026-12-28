@@ -683,6 +683,7 @@ export default function App() {
                 splitSectionsLoading={activeParcel.splitSectionsLoading}
                 waitingFor={canCheckSplit ? null : 'Pick the road side and fill in the zoning rules to check these pieces.'}
                 buildingsUnknown={footprintsLoading || footprintsDataGap}
+                hasDepthRule={!!parseForm(zoningForm).min_lot_depth_ft}
                 splitMode={splitMode}
                 onStartSplit={handleStartSplit}
                 onRemoveSplitLine={handleSplitLineRemoved}

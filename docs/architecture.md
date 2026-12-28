@@ -157,16 +157,17 @@ flowchart LR
 
     IN --> EL["check_eligibility()"]
     EL -->|"DATA_GAP or\nMULTI_DISTRICT"| EARLY1["return early\ndata_gap=True"]
-    EL -->|"area shortfall"| EARLY2["return early\nno scenarios"]
+    EL -->|"area shortfall or\ntoo few homes per acre"| EARLY2["return early\nno scenarios"]
     EL -->|pass| FRAME["FrontageFrame\nrotate so road = +x, depth = +y"]
     FRAME --> STRAT
 
     subgraph STRAT["Strategy Layer"]
-        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\n3–6 equal-width strips"]
+        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\n3–6 equal-width strips,\nup to the density limit"]
         FLG["run_flag_lot()\nif allows_flag_lots\nstrip on either side"]
     end
 
     STRAT -->|"only possible\nif vacant"| CONFLICT["EXISTING_STRUCTURE_CONFLICT\nno scenarios"]
+    STRAT -->|"only possible\nwith shallower lots"| DEPTH["ZONING_DEPTH_SHORTFALL\nno scenarios"]
     STRAT --> AC["apply_constraints()\nBLOCKING → cut from buildable area\nno room left → eliminate\nSIGNIFICANT/MINOR → flag"]
     AC --> BACK["restore lots to\nmap coordinates"]
     BACK --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
@@ -180,6 +181,7 @@ No automatic split line may cross an existing structure or break its side setbac
 When that rules out every option on a parcel that could be split if vacant, the result is `EXISTING_STRUCTURE_CONFLICT`.
 
 Each lot line gets the setback for the way it faces: front along the road, rear facing away from it, side otherwise.
+[Decision 15](decisions/0015-measure-depth-straight-back-from-the-road.md) explains how depth is measured between those lines.
 A lot needs one contiguous area of at least 400 sqft inside those setbacks, unless it already holds a house-sized structure.
 
 ## Building Lookup

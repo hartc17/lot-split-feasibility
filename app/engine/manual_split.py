@@ -11,7 +11,10 @@ from app.engine.geometry import (
     frontage_length,
     has_buildable_envelope,
     interior_normal,
+    lot_depth,
+    max_lots_by_density,
     measure_frontage_width,
+    meets_min_depth,
     meets_minimum,
 )
 from app.engine.types import (
@@ -96,7 +99,7 @@ def evaluate_manual_split(
         )
         frontage_ft = frontage_length(poly, parcel.frontage_edge)
         width = float(measure_frontage_width(poly, u_norm))
-        depth = float(measure_frontage_width(poly, depth_dir))
+        depth = lot_depth(poly, parcel.frontage_edge, depth_dir)
         has_frontage = frontage_ft > 0.5
         meets_frontage = not zoning.requires_public_road_frontage or meets_minimum(
             frontage_ft, min_road_frontage
@@ -116,6 +119,7 @@ def evaluate_manual_split(
                 has_direct_frontage=has_frontage,
                 meets_min_lot_size=meets_minimum(area, zoning.min_lot_area_sqft),
                 meets_min_frontage=meets_frontage,
+                meets_min_depth=meets_min_depth(depth, zoning),
                 has_buildable_envelope=has_buildable_envelope(poly, buildable, structures),
                 existing_coverage_sqft=coverage_sqft,
                 existing_coverage_pct=coverage_pct,
@@ -181,10 +185,32 @@ def evaluate_manual_split(
             )
         )
 
+    if any(not lot.meets_min_depth for lot in lots):
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.ZONING_DEPTH_SHORTFALL,
+                severity=ConstraintSeverity.SIGNIFICANT,
+                message="One or more sections are shallower than the minimum lot depth.",
+            )
+        )
+    density_limit = max_lots_by_density(parcel.boundary, zoning)
+    is_too_dense = density_limit is not None and len(lots) > density_limit
+    if is_too_dense:
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.ZONING_DENSITY_EXCEEDED,
+                severity=ConstraintSeverity.SIGNIFICANT,
+                message="There are more sections than the homes per acre allow.",
+            )
+        )
+
     flags.extend(exposure_flags([lot.geometry for lot in lots], "Section", constraints))
 
-    all_viable = not (has_crossing or has_proximity) and all(
-        lot.meets_min_lot_size and lot.meets_min_frontage and lot.has_buildable_envelope
+    all_viable = not (has_crossing or has_proximity or is_too_dense) and all(
+        lot.meets_min_lot_size
+        and lot.meets_min_frontage
+        and lot.meets_min_depth
+        and lot.has_buildable_envelope
         for lot in lots
     )
     return ManualSplitResult(lots=lots, all_lots_viable=all_viable, flags=flags)

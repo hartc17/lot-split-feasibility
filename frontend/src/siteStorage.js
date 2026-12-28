@@ -1,3 +1,5 @@
+import { ZONING_DEFAULTS } from './zoningFields.js';
+
 /**
  * Sites saved in this browser, one record each, so two tabs never overwrite each other's whole list.
  *
@@ -5,13 +7,20 @@
  * records in `read`. Never drop them.
  */
 const PREFIX = 'site:';
-const VERSION = 1;
+const VERSION = 2;
+
+/** Version 1 had no lot depth or density. Leaving the zoning out makes the app look it up again, with both. */
+function convert(site, version) {
+  if (version === VERSION) return site;
+  const { zoning: _, ...rest } = site;
+  return { ...rest, zoningForm: { ...ZONING_DEFAULTS, ...site.zoningForm } };
+}
 
 function read(text) {
   try {
     const { version, site } = JSON.parse(text);
     // Requests that were running when the page closed never finish.
-    return version === VERSION ? { ...site, loading: false, splitSectionsLoading: false } : null;
+    return version >= 1 && version <= VERSION ? { ...convert(site, version), loading: false, splitSectionsLoading: false } : null;
   } catch {
     return null;
   }

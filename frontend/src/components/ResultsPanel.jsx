@@ -9,13 +9,17 @@ import {
   UNCHECKED_ADVICE, UNCHECKED_LABELS, FLOOD_RISK_CONFIG, scoreColor, snakeToTitle, formatFeet, formatSqft,
 } from '../config';
 import { CollapsibleSection, LotNumber, SplitFlags, StatusChip } from './shared';
-import { floodFinding, headlineProblems, layoutFindings, margin } from '../findings';
+import { floodFinding, headlineProblems, isAllowedPiece, layoutFindings, margin } from '../findings';
 import { headline, mostLots } from '../sites';
+import { homesPerAcre } from '../zoningFields';
 import { addedOverlays, changedRules, formatDay, zoningWarnings } from '../zoning';
 
 const layoutName = ({ num_resulting_lots: lots, lot_layout_type: type }) => (
   `${lots} lots ${(LAYOUT_LABELS[type] ?? snakeToTitle(type)).toLowerCase()}`
 );
+
+/** The rules behind `max_theoretical_lots`. */
+const areaRules = (rules) => (rules.max_density_units_per_acre ? 'area and homes per acre' : 'area');
 
 const WARNING_COLOR = '#9a6700';
 
@@ -58,8 +62,10 @@ function Answer({ results, rules, problems, onChangeRules }) {
       {!fits && reasons.length === 0 && <Typography variant="body2" sx={{ mb: 1 }}>No split layout meets these zoning rules.</Typography>}
       {!fits && (
         <Typography variant="body2" color="text.secondary">
-          Checked for lots of at least {formatSqft(rules.min_lot_area_sqft)} and {formatFeet(rules.min_lot_width_ft)} wide.
-          {byArea >= 2 && ` By area alone, ${byArea} would fit.`}
+          Checked for lots of at least {formatSqft(rules.min_lot_area_sqft)}{rules.min_lot_depth_ft ? ',' : ' and'} {formatFeet(rules.min_lot_width_ft)} wide
+          {rules.min_lot_depth_ft && ` and ${formatFeet(rules.min_lot_depth_ft)} deep`}
+          {rules.max_density_units_per_acre && `, with at most ${homesPerAcre(rules.max_density_units_per_acre)}`}.
+          {byArea >= 2 && ` By ${areaRules(rules)} alone, ${byArea} would fit.`}
         </Typography>
       )}
       {onChangeRules && !fits && (
@@ -123,12 +129,16 @@ function Measure({ value, note, isShort }) {
   );
 }
 
+const pieceColor = (piece) => {
+  return MAP_LAYER_STYLES.splitSection[isAllowedPiece(piece) ? 'viable' : 'notViable'].fill.color;
+};
+
 /**
  * Lots next to the minimums they have to meet.
- * `lots` are suggested lots, or pieces of the user's own split, which come without a depth.
+ * `isOwn` marks pieces of the user's own split, which can break the rules.
  */
-function LotsTable({ lots, rules, buildingsUnknown, colorOf }) {
-  const hasDepth = lots.every((lot) => lot.depth_ft !== undefined);
+function LotsTable({ lots, rules, buildingsUnknown, isOwn = false }) {
+  const minDepth = rules.min_lot_depth_ft;
   return (
     <Table size="small" sx={{ '& tbody tr:last-child td': { borderBottom: 0 } }}>
       <TableHead>
@@ -136,7 +146,7 @@ function LotsTable({ lots, rules, buildingsUnknown, colorOf }) {
           <TableCell>Lot</TableCell>
           <TableCell align="right">Area</TableCell>
           <TableCell align="right">On road</TableCell>
-          {hasDepth && <TableCell align="right">Depth</TableCell>}
+          <TableCell align="right">Depth</TableCell>
           <TableCell align="right">Built on</TableCell>
         </TableRow>
       </TableHead>
@@ -145,24 +155,25 @@ function LotsTable({ lots, rules, buildingsUnknown, colorOf }) {
           <TableCell>Minimum</TableCell>
           <Measure value={formatSqft(rules.min_lot_area_sqft)} />
           <Measure value={formatFeet(rules.min_lot_width_ft)} />
-          {hasDepth && <TableCell />}
+          {minDepth ? <Measure value={formatFeet(minDepth)} /> : <TableCell />}
           <TableCell />
         </TableRow>
         {lots.map((lot, i) => {
           const isAreaShort = lot.area_sqft < rules.min_lot_area_sqft;
           const isRoadShort = lot.frontage_ft < rules.min_lot_width_ft;
+          const depth = isOwn ? lot.buildable_depth_ft : lot.depth_ft;
           const built = Math.round(lot.existing_coverage_pct * 100);
           return (
             <TableRow key={i}>
-              <TableCell><LotNumber index={i} color={colorOf?.(lot)} /></TableCell>
+              <TableCell><LotNumber index={i} color={isOwn ? pieceColor(lot) : undefined} /></TableCell>
               <Measure value={formatSqft(lot.area_sqft)} note={margin(lot.area_sqft, rules.min_lot_area_sqft)} isShort={isAreaShort} />
               {/* A flag lot reaches the road through a narrow strip, so being short there is allowed. */}
               <Measure
                 value={formatFeet(lot.frontage_ft)}
-                note={isRoadShort && hasDepth ? 'flag lot' : margin(lot.frontage_ft, rules.min_lot_width_ft)}
-                isShort={isRoadShort && !hasDepth}
+                note={isRoadShort && !isOwn ? 'flag lot' : margin(lot.frontage_ft, rules.min_lot_width_ft)}
+                isShort={isRoadShort && isOwn}
               />
-              {hasDepth && <Measure value={formatFeet(lot.depth_ft)} />}
+              <Measure value={formatFeet(depth)} note={minDepth && margin(depth, minDepth)} isShort={depth < minDepth} />
               <Measure value={buildingsUnknown ? 'Unknown' : lot.existing_coverage_pct === 0 ? 'Vacant' : `${Math.max(1, built)}%`} />
             </TableRow>
           );
@@ -262,11 +273,6 @@ function SubScores({ subScores }) {
   );
 }
 
-const pieceColor = (piece) => {
-  const isViable = piece.meets_min_lot_size && piece.meets_min_frontage && piece.has_buildable_envelope;
-  return MAP_LAYER_STYLES.splitSection[isViable ? 'viable' : 'notViable'].fill.color;
-};
-
 /**
  * The answer, the lots, what was checked and what was not, in that order.
  * `rules` are the zoning rules the results were worked out from. `ownSplit` judges the lines the user drew.
@@ -290,7 +296,7 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
           action={<StatusChip label={ownSplit.all_sections_viable ? 'Every lot fits' : 'Problems found'} color={ownSplit.all_sections_viable ? 'green' : 'red'} />}
         >
           <SplitFlags flags={ownSplit.flags} />
-          <LotsTable lots={ownSplit.sections} rules={rules} buildingsUnknown={buildingsUnknown} colorOf={pieceColor} />
+          <LotsTable lots={ownSplit.sections} rules={rules} buildingsUnknown={buildingsUnknown} isOwn />
         </Part>
       )}
 
@@ -305,7 +311,7 @@ export default function ResultsPanel({ results, rules, ownSplit, selectedScenari
             {ownSplit
               ? 'The map shows your own split. Clear your split lines to see this one.'
               : 'On the map, dashed lines show where each lot can be built on.'}
-            {byArea > most && ` By area alone, ${byArea} lots would fit, but the other rules or buildings limit it.`}
+            {byArea > most && ` By ${areaRules(rules)} alone, ${byArea} lots would fit, but the other rules or buildings limit it.`}
           </Typography>
         </Part>
       )}

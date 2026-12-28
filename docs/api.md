@@ -65,6 +65,7 @@ POST /v1/feasibility
     "district_code": "R-1-2",
     "min_lot_area_sqft": 6825,
     "min_lot_width_ft": 65,
+    "min_lot_depth_ft": 100,
     "setback_front_ft": 25,
     "setback_side_ft": 8,
     "setback_rear_ft": 15,

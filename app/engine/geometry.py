@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from enum import Enum, auto
+
 import numpy as np
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -14,6 +16,14 @@ _FACING_THRESHOLD = 0.7  # about 45 degrees
 _SHARED_EDGE_TOLERANCE_FT = 0.01
 MEASUREMENT_TOLERANCE = 0.01  # projecting and rotating leaves exact minimums a hair short
 SETBACK_TOLERANCE_FT = 1.0  # avoid false positives from ML footprint imprecision
+SQFT_PER_ACRE = 43_560.0
+
+
+class _LotLine(Enum):
+    ROAD = auto()
+    FACING_ROAD = auto()
+    SIDE = auto()
+    REAR = auto()
 
 
 def interior_normal(frontage_edge: LineString, parcel: Polygon) -> np.ndarray:
@@ -86,6 +96,64 @@ def measure_frontage_width(lot: Polygon, frontage_direction: np.ndarray) -> floa
     return float(projections.max() - projections.min())
 
 
+def _lot_lines(
+    lot: Polygon, frontage_edge: LineString, inward: np.ndarray
+) -> list[tuple[_LotLine, LineString]]:
+    """Classify each lot line by whether it lies on the road, or else by the way it faces."""
+    ring = np.array(orient(lot).exterior.coords)
+    lines = []
+    for start, end in zip(ring, ring[1:], strict=False):
+        dx, dy = end - start
+        facing = np.array([dy, -dx]) @ inward / np.hypot(dx, dy)
+        if frontage_edge.distance(Point((start + end) / 2)) < _ON_ROAD_TOLERANCE_FT:
+            kind = _LotLine.ROAD
+        elif facing < -_FACING_THRESHOLD:
+            kind = _LotLine.FACING_ROAD
+        elif facing > _FACING_THRESHOLD:
+            kind = _LotLine.REAR
+        else:
+            kind = _LotLine.SIDE
+        lines.append((kind, LineString([start, end])))
+    return lines
+
+
+def lot_depth(lot: Polygon, frontage_edge: LineString, inward: np.ndarray) -> float:
+    """
+    Average distance from the front lot line to the rear one, measured straight back from the road.
+
+    The front line is the road, or the lines facing it when the lot does not reach it. A lot
+    without a clear front or rear line, such as a triangle, gets its area divided by its width.
+    """
+    lines = _lot_lines(lot, frontage_edge, inward)
+
+    def lines_of(kind: _LotLine) -> list[LineString]:
+        return [line for line_kind, line in lines if line_kind is kind]
+
+    front = lines_of(_LotLine.ROAD) or lines_of(_LotLine.FACING_ROAD)
+    rear = lines_of(_LotLine.REAR)
+    if not front or not rear:
+        along = np.array([inward[1], -inward[0]])
+        return lot.area / measure_frontage_width(lot, along)
+
+    def average_position(group: list[LineString]) -> float:
+        center = MultiLineString(group).centroid
+        return float(np.array([center.x, center.y]) @ inward)
+
+    return average_position(rear) - average_position(front)
+
+
+def meets_min_depth(depth_ft: float, zoning: ZoningRulesInput) -> bool:
+    return zoning.min_lot_depth_ft is None or meets_minimum(depth_ft, zoning.min_lot_depth_ft)
+
+
+def max_lots_by_density(site: Polygon, zoning: ZoningRulesInput) -> int | None:
+    """Most lots the density limit allows with one home on each, or None without a limit."""
+    if zoning.max_density_units_per_acre is None:
+        return None
+    acres = (site.area + MEASUREMENT_TOLERANCE) / SQFT_PER_ACRE
+    return int(acres * zoning.max_density_units_per_acre)
+
+
 def buildable_area(
     lot: Polygon,
     zoning: ZoningRulesInput,
@@ -95,22 +163,18 @@ def buildable_area(
     """
     Part of the lot left after applying the front, side and rear setbacks.
 
-    Each lot line is classified by the way it faces relative to the road: lines on the road or
-    facing it take the front setback, lines facing directly away take the rear, others the side.
+    Lines on the road or facing it take the front setback, lines facing directly away take the
+    rear, others the side.
     """
-    ring = np.array(orient(lot).exterior.coords)
+    setbacks = {
+        _LotLine.ROAD: zoning.setback_front_ft,
+        _LotLine.FACING_ROAD: zoning.setback_front_ft,
+        _LotLine.REAR: zoning.setback_rear_ft,
+        _LotLine.SIDE: zoning.setback_side_ft,
+    }
     setback_lines: dict[float, list[LineString]] = {}
-    for start, end in zip(ring, ring[1:], strict=False):
-        dx, dy = end - start
-        facing = np.array([dy, -dx]) @ inward / np.hypot(dx, dy)
-        on_road = frontage_edge.distance(Point((start + end) / 2)) < _ON_ROAD_TOLERANCE_FT
-        if on_road or facing < -_FACING_THRESHOLD:
-            setback = zoning.setback_front_ft
-        elif facing > _FACING_THRESHOLD:
-            setback = zoning.setback_rear_ft
-        else:
-            setback = zoning.setback_side_ft
-        setback_lines.setdefault(setback, []).append(LineString([start, end]))
+    for kind, line in _lot_lines(lot, frontage_edge, inward):
+        setback_lines.setdefault(setbacks[kind], []).append(line)
 
     remaining: BaseGeometry = lot
     for setback, lines in setback_lines.items():

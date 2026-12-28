@@ -66,6 +66,7 @@ def build_manual_split_evaluation(
             has_direct_frontage=lot.has_direct_frontage,
             meets_min_lot_size=lot.meets_min_lot_size,
             meets_min_frontage=lot.meets_min_frontage,
+            meets_min_depth=lot.meets_min_depth,
             has_buildable_envelope=lot.has_buildable_envelope,
             existing_coverage_sqft=round(lot.existing_coverage_sqft, 1),
             existing_coverage_pct=round(lot.existing_coverage_pct, 4),

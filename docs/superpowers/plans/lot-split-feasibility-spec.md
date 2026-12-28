@@ -317,6 +317,8 @@ Area is computed from the projected polygon. No county GIS query or external API
 Required fields (validated by `app/api/schemas.py → ZoningRulesRequest`):
 - `min_lot_area_sqft` — minimum legal lot size for the district
 - `min_lot_width_ft` — minimum frontage/width
+- `min_lot_depth_ft` (optional) - see [decision 15](../../decisions/0015-measure-depth-straight-back-from-the-road.md)
+- `max_density_units_per_acre` (optional) - limits the number of lots, with one home on each
 - `setback_front_ft`, `setback_side_ft`, `setback_rear_ft`
 - `minor_subdivision_threshold` — max lots for administrative (fast-track) process
 - `allows_flag_lots` — whether the district explicitly permits flag lots

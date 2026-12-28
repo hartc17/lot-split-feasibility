@@ -97,7 +97,7 @@ Each slice is one branch and one PR.
 ### Slice 4: More Wake County towns
 
 - [ ] Confirm the terms of each town's layer
-- [ ] Test lot depth and density in the engine, which the form only mentions today
+- [x] Test lot depth and density in the engine ([decision 15](../../decisions/0015-measure-depth-straight-back-from-the-road.md))
 - [ ] Add one town per PR: its layer, its residential districts and a few checked parcels
 
 ## Risks
