@@ -83,7 +83,7 @@ def _try_layout(
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
     # The access strip does not count toward the rear lot's depth.
     rear_body = _largest_part(rear_lot.intersection(box(min_x, split_depth, max_x, max_y)))
-    if not isinstance(rear_body, Polygon):
+    if not isinstance(rear_body, Polygon) or rear_body.is_empty:
         return None
     lots = []
     for lot, body, required_frontage, is_front in (
