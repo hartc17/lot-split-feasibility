@@ -47,19 +47,26 @@ class UncheckedRisk(StrEnum):
     WETLANDS = "WETLANDS"
     STEEP_SLOPES = "STEEP_SLOPES"
     SEWER_AND_SEPTIC = "SEWER_AND_SEPTIC"
+    ZONING_OVERLAYS = "ZONING_OVERLAYS"
     EASEMENTS = "EASEMENTS"
     MARKET_VALUE = "MARKET_VALUE"
 
 
-def unchecked_risks(*, buildings_checked: bool, flood_zones_checked: bool) -> list[UncheckedRisk]:
+def unchecked_risks(
+    *, buildings_checked: bool, flood_zones_checked: bool, overlays_checked: bool = False
+) -> list[UncheckedRisk]:
     checked = {
         UncheckedRisk.EXISTING_BUILDINGS: buildings_checked,
         UncheckedRisk.FLOOD_ZONES: flood_zones_checked,
+        UncheckedRisk.ZONING_OVERLAYS: overlays_checked,
     }
     return [risk for risk in UncheckedRisk if not checked.get(risk, False)]
 
 
-def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
+def score_result(
+    result: SubdivisionFeasibilityResult, *, rules_in_doubt: bool = False
+) -> FeasibilityScore:
+    """`rules_in_doubt` says this property is known to have rules beyond the ones entered."""
     zoning_s, zoning_exp = _zoning_score(result)
     buildability_s, build_exp = _buildability_score(result)
     access_s, access_exp = _access_score(result)
@@ -72,7 +79,7 @@ def score_result(result: SubdivisionFeasibilityResult) -> FeasibilityScore:
         + process_s * _W_PROCESS
     )
 
-    recommendation = _recommend(result, overall)
+    recommendation = _recommend(result, overall, rules_in_doubt)
 
     return FeasibilityScore(
         overall=overall,
@@ -222,7 +229,9 @@ def _process_score(result: SubdivisionFeasibilityResult) -> tuple[int, str]:
 # ── Recommendation ─────────────────────────────────────────────────────────────
 
 
-def _recommend(result: SubdivisionFeasibilityResult, overall: int) -> Recommendation:
+def _recommend(
+    result: SubdivisionFeasibilityResult, overall: int, rules_in_doubt: bool = False
+) -> Recommendation:
     if result.data_gap:
         return Recommendation.UNLIKELY
 
@@ -235,7 +244,7 @@ def _recommend(result: SubdivisionFeasibilityResult, overall: int) -> Recommenda
         f.severity in (ConstraintSeverity.BLOCKING, ConstraintSeverity.SIGNIFICANT)
         for f in result.scenarios[0].risk_flags
     )
-    if overall >= 70 and not has_serious_risk:
+    if overall >= 70 and not has_serious_risk and not rules_in_doubt:
         return Recommendation.PURSUE
     if overall >= 50:
         return Recommendation.PURSUE_WITH_CAUTION

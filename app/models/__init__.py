@@ -8,6 +8,7 @@ from app.models.parcel_source import ParcelSource
 from app.models.report import Report
 from app.models.subdivision_scenario import SubdivisionScenario
 from app.models.zoning_district import ZoningDistrict
+from app.models.zoning_source import ZoningSource
 
 __all__ = [
     "Base",
@@ -20,4 +21,5 @@ __all__ = [
     "FloodZone",
     "Report",
     "ParcelSource",
+    "ZoningSource",
 ]

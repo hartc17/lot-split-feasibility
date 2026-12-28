@@ -90,15 +90,18 @@ export function useParcels(defaultZoningForm) {
         footprints: [],         // GeoJSON Polygon[] WGS84 building footprints
         footprintsLoading: false,
         footprintsDataGap: false,
+        zoning: undefined,      // the answer from /v1/zoning/lookup, undefined until it is looked up
+        filledRules: {},        // form values that came from that answer, not from the user
       },
     ]);
     setActiveParcelId(id);
     return id;
   }, [defaultZoningForm]);
 
+  /** `patch` is the changed values, or a function that works them out from the latest site. */
   const update = useCallback((id, patch) => {
     const now = Date.now();
-    setParcels((prev) => prev.map((p) => (p.id === id ? applyPatch(p, patch, now) : p)));
+    setParcels((prev) => prev.map((p) => (p.id === id ? applyPatch(p, typeof patch === 'function' ? patch(p) : patch, now) : p)));
   }, []);
 
   const remove = useCallback((ids) => {

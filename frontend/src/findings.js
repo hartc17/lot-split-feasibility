@@ -18,7 +18,7 @@ export function layoutFindings(scenario, notChecked) {
   const findings = [
     {
       title: 'Zoning rules',
-      detail: needed.length > 0 ? `This split needs ${needed.join(' and ')}.` : 'Every lot meets the size, width and setback rules you entered.',
+      detail: needed.length > 0 ? `This split needs ${needed.join(' and ')}.` : 'Every lot meets the size, width and setback rules used.',
       isClear: needed.length === 0,
     },
     {
@@ -51,10 +51,11 @@ export function floodFinding(zones, riskOrder, flags) {
 }
 
 /** What to know before anything else: every problem with this layout, in one line each. */
-export function headlineProblems(findings, flood) {
+export function headlineProblems(findings, flood, warnings = []) {
   const inFlood = (risk) => flood.onParcel.find((zone) => zone.risk === risk);
   const percent = (share) => (share >= 0.01 ? `${Math.round(share * 100)}%` : 'Under 1%');
   return [
+    ...warnings.map((w) => w.text),
     inFlood('FLOODWAY') && `${percent(inFlood('FLOODWAY').share)} of the parcel is in a FEMA floodway, where new building is normally not allowed.`,
     inFlood('HIGH') && `${percent(inFlood('HIGH').share)} of the parcel is in a high-risk flood zone.`,
     ...findings.filter((f) => !f.isClear).map((f) => f.detail),

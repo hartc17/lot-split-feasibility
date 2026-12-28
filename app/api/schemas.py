@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -40,6 +40,77 @@ class ZoningRulesRequest(BaseModel):
     flag_lot_min_access_strip_ft: float = Field(default=20.0, gt=0)
     minor_subdivision_threshold: int = Field(default=4, gt=0)
     max_lot_coverage_pct: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+PlainText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class ZonedDistrict(BaseModel):
+    code: PlainText
+    label: PlainText  # the code with its height, frontage and conditions, such as OX-3-CU
+    conditional: bool
+
+
+class ZonedOverlay(BaseModel):
+    layer_id: int
+    name: PlainText | None = None
+
+
+class ZoningContext(BaseModel):
+    """What the zoning map says about a parcel. The browser sends it back with each check."""
+
+    source_id: int
+    districts: list[ZonedDistrict] = Field(..., min_length=1, max_length=50)
+    overlays: list[ZonedOverlay] = Field(default_factory=list, max_length=50)
+    fully_covered: bool
+
+
+class OverlayInfo(BaseModel):
+    name: str
+    effect: str
+    url: str
+    changes_rules: bool  # True when the district's own lot rules may not apply
+
+
+class RuleValues(BaseModel):
+    min_lot_area_sqft: float
+    min_lot_width_ft: float
+    setback_front_ft: float
+    setback_side_ft: float
+    setback_rear_ft: float
+    requires_public_road_frontage: bool
+    allows_flag_lots: bool
+    minor_subdivision_threshold: int
+
+
+class DistrictRules(BaseModel):
+    values: RuleValues
+    section: str
+    url: str
+    checked_on: date
+    not_tested: list[str]  # rules in the code that this app has no input for
+
+
+class ZoningInfo(BaseModel):
+    place: str
+    code_url: str | None
+    districts: list[ZonedDistrict]
+    fully_covered: bool
+    overlays: list[OverlayInfo]
+    rules: DistrictRules | None  # None when no rules are on file for the district
+    rules_apply: bool  # one district, and no overlay that changes its lot rules
+
+
+class ZoningLookupRequest(BaseModel):
+    polygon: dict = Field(..., description="GeoJSON Polygon (EPSG:4326)")
+
+
+class ZoningLookupResponse(BaseModel):
+    """Everything is empty when no zoning map on file includes the parcel."""
+
+    context: ZoningContext | None = None
+    zoning: ZoningInfo | None = None
+    conditions_urls: list[str] = Field(default_factory=list)
 
 
 class ComputeSplitRequest(BaseModel):
@@ -91,6 +162,7 @@ class FeasibilityRequest(BaseModel):
         max_length=20,
         description="Optional GeoJSON LineStrings for manual split evaluation",
     )
+    zoning_context: ZoningContext | None = None
     existing_footprints: list[dict] | None = Field(
         default=None,
         max_length=200,
@@ -200,6 +272,7 @@ class FeasibilityResponse(BaseModel):
     scenarios: list[ScenarioSummary]
     disqualifying_flags: list[FlagInfo]
     flood_zones: list[FloodZoneInfo]
+    zoning: ZoningInfo | None = None
     not_checked: list[str]  # UncheckedRisk values
     data_gap: bool
     score: FeasibilityScore

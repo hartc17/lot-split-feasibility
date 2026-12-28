@@ -73,7 +73,17 @@ export async function fetchBuildings(polygon4326) {
   );
 }
 
-export function feasibilityRequest({ geometry, frontageEdgeIndices, zoning, splitLines, footprints }) {
+export async function lookUpZoning(polygon4326) {
+  return handleResponse(
+    await fetch('/v1/zoning/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ polygon: polygon4326 }),
+    }),
+  );
+}
+
+export function feasibilityRequest({ geometry, frontageEdgeIndices, zoning, splitLines, footprints, zoningContext }) {
   return {
     geometry,
     frontage_edge_indices: frontageEdgeIndices,
@@ -81,6 +91,7 @@ export function feasibilityRequest({ geometry, frontageEdgeIndices, zoning, spli
     ...(splitLines.length ? { split_lines: splitLines } : {}),
     // An empty list means "checked, none found"; omitting it means "not checked".
     ...(footprints ? { existing_footprints: footprints } : {}),
+    ...(zoningContext ? { zoning_context: zoningContext } : {}),
   };
 }
 

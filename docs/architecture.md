@@ -70,16 +70,26 @@ flowchart TB
         ARC["ArcGISParcelAdapter\nany ArcGIS parcel layer"]
     end
 
+    subgraph ZoningLookup["Zoning lookup (app/adapters/zoning.py)"]
+        ZMAP["District layer and overlay layers\nof the city's ArcGIS map"]
+    end
+
     subgraph DB["PostgreSQL + PostGIS"]
         REPORTS["reports\nrequest, result (JSONB)"]
         SOURCES["parcel_sources\nlayer_url, field_map, coverage"]
         SOURCES -->|"layer that covers the point"| ARC
+        ZSOURCES["zoning_sources\nlayers, overlays, coverage"]
+        ZRULES["zoning_districts\nrules, section, link, date checked"]
+        ZSOURCES -->|"map that covers the parcel"| ZMAP
     end
 
     UPLOAD --> Parsers
     DRAW --> FEAS
     APN --> ParcelLookup
     ARC --> FEAS
+    PARSE --> ZoningLookup
+    ZMAP -->|"district code"| ZRULES
+    ZRULES -->|"fills in"| FORM
 
     Parsers --> PARSE
     PARSE --> FEAS
@@ -116,14 +126,19 @@ sequenceDiagram
 
     Frontend->>User: Show parcel on map, edges grouped into named sides
     User->>Frontend: Pick the side that faces the road
-    User->>Frontend: Fill in zoning rules form
+    Frontend->>API: POST /v1/zoning/lookup {polygon}
+    API-->>Frontend: Districts, overlays, and rules with their source where on file
+    User->>Frontend: Check or fill in the zoning rules form
 
-    Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_indices, zoning}
+    Frontend->>API: POST /v1/feasibility {geometry, frontage_edge_indices, zoning, zoning_context}
     API->>Engine: build_parcel_geometry_input() + calculate_subdivision_scenarios()
     Engine-->>API: SubdivisionFeasibilityResult
     API-->>Frontend: FeasibilityResponse {scenarios with lot shapes, flags, not_checked, score}
     Frontend->>User: Draw the selected scenario's lots and buildable areas on the map
 ```
+
+`zoning_context` is what the zoning map said, as codes and names only.
+The server turns it into rules, links and warnings again for each result (`app/api/zoning.py`), and [decision 14](decisions/0014-fill-in-zoning-rules-only-when-sure.md) explains when rules are filled in.
 
 The browser groups edges into sides (`frontend/src/sides.js`) and sends every edge of the picked sides as `frontage_edge_indices`.
 After the first check, a change to the shape, road side or rules runs the check again by itself ([decision 12](decisions/0012-sides-not-edges-and-live-answers.md)).
@@ -247,6 +262,18 @@ erDiagram
         geometry coverage
     }
 
+    zoning_sources {
+        int id PK
+        uuid jurisdiction_id FK
+        text districts_url
+        jsonb field_map
+        text overlays_url
+        text overlay_name_field
+        jsonb overlays
+        text terms_url
+        geometry coverage
+    }
+
     zoning_districts {
         uuid id PK
         uuid jurisdiction_id FK
@@ -257,6 +284,8 @@ erDiagram
         int setback_side_ft
         int setback_rear_ft
         bool allows_flag_lots
+        string source_ordinance_section
+        text source_url
         date last_verified_date
     }
 
@@ -272,11 +301,12 @@ erDiagram
     }
 
     jurisdictions ||--o{ zoning_districts : "has"
+    jurisdictions ||--o| zoning_sources : "publishes"
     jurisdictions ||--o{ parcels : "contains"
     zoning_districts ||--o{ parcels : "governs"
 ```
 
-> **Note:** The app uses `reports`, `flood_zones` and `parcel_sources`, and runs without any of them. The `jurisdictions`, `zoning_districts`, and `parcels` tables belong to the original design and are used by scripts only.
+> **Note:** The app uses `reports`, `flood_zones`, `parcel_sources`, `zoning_sources`, `zoning_districts` and `jurisdictions`, and runs without any of them. The `parcels` table belongs to the original design and is used by scripts only.
 
 ## Engine Isolation Contract
 

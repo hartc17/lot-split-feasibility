@@ -3,7 +3,18 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,6 +23,7 @@ from app.models.base import Base
 
 class ZoningDistrict(Base):
     __tablename__ = "zoning_districts"
+    __table_args__ = (UniqueConstraint("jurisdiction_id", "code", name="uq_zoning_districts_code"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     jurisdiction_id: Mapped[uuid.UUID] = mapped_column(
@@ -37,6 +49,7 @@ class ZoningDistrict(Base):
     allows_flag_lots: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     flag_lot_min_access_strip_ft: Mapped[int | None] = mapped_column(Integer)
     source_ordinance_section: Mapped[str | None] = mapped_column(String(100))
+    source_url: Mapped[str | None] = mapped_column(Text)
     last_verified_date: Mapped[date | None] = mapped_column(Date)
     last_verified_by: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text)

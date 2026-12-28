@@ -14,6 +14,16 @@ class ArcGISQueryError(Exception):
     """The service answered with an error. ArcGIS sends these with HTTP status 200."""
 
 
+def request_arcgis(url: str, params: dict[str, str], timeout: int = 15) -> dict:
+    """Ask an ArcGIS service. Sent as a form, because a parcel outline can be too long for a URL."""
+    response = requests.post(url, data=params, timeout=timeout)
+    response.raise_for_status()
+    body = response.json()
+    if "error" in body:
+        raise ArcGISQueryError(str(body["error"]))
+    return body
+
+
 class ArcGISParcelAdapter:
     """
     Generic ArcGIS REST FeatureServer adapter.

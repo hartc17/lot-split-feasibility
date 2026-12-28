@@ -6,7 +6,7 @@ import { COLORS, MAP_LAYER_STYLES } from '../config';
 const STEPS = [
   ['Add a parcel', 'By address, on the map or from a file.'],
   ['Mark the road side', 'Pick the edge of the parcel that faces the road.'],
-  ['Enter the zoning rules', 'Lot size, lot width and setbacks from the local code.'],
+  ['Check the zoning rules', 'Filled in for homes in Raleigh. Elsewhere, enter them from the local code.'],
 ];
 
 /** The sample parcel, split, drawn the way the map draws a result. */
