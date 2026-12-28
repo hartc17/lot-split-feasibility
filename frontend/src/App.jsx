@@ -34,6 +34,7 @@ import {
 const SPLIT_CHECK_DELAY_MS = 300;
 const RECHECK_DELAY_MS = 700; // Long enough to finish typing a number.
 const UNDO_MS = 8000;
+const SLOW_LOOKUP_MS = 3000;
 const NOT_SAVED = 'This browser could not save your latest changes, so closing the page will lose them. '
   + 'Its storage may be full or blocked. Removing sites frees space.';
 const NO_LOTS = [];
@@ -409,6 +410,9 @@ export default function App() {
     lookupRef.current = lookup;
     const isCurrent = () => lookupRef.current === lookup;
     setPickStatus('Finding the parcel…');
+    const slowTimer = setTimeout(() => {
+      if (isCurrent()) setPickStatus('Still looking. The public parcel server is sometimes slow.');
+    }, SLOW_LOOKUP_MS);
     try {
       const { covered, parcel } = await lookupParcel(lon, lat);
       if (!isCurrent()) return;
@@ -427,6 +431,7 @@ export default function App() {
     } catch (err) {
       if (isCurrent()) setPickStatus(err.message);
     } finally {
+      clearTimeout(slowTimer);
       if (isCurrent()) lookupRef.current = null;
     }
   };

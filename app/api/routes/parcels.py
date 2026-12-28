@@ -19,7 +19,8 @@ def lookup_parcel(body: ParcelLookupRequest) -> ParcelLookupResponse:
         polygon = parse_geojson(found.parcel.geometry_geojson)
     except ParcelLookupUnavailableError as exc:
         raise HTTPException(
-            status_code=503, detail="Parcel outlines are not available right now."
+            status_code=503,
+            detail="Parcel outlines are not available right now. Try again in a moment, or draw the lot.",
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

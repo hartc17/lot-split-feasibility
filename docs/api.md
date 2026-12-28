@@ -52,7 +52,8 @@ Response:
 
 `covered` is false when no public layer includes the place.
 `parcel` is null when there is no parcel at the point, such as in a road.
-The endpoint returns 503 when the layer cannot be reached, and 422 when the parcel is unclear.
+A layer that fails or takes over 10 seconds to respond is asked once more.
+The endpoint returns 503 when that fails too, and 422 when the parcel is unclear.
 
 ## Feasibility request
 

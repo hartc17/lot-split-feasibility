@@ -15,6 +15,10 @@ from app.models import ParcelSource
 
 _LOG = logging.getLogger(__name__)
 
+# NC OneMap usually answers within a second, but sometimes takes up to nine.
+_TIMEOUT = 10
+_ATTEMPTS = 2
+
 
 class ParcelLookupUnavailableError(Exception):
     """A layer covers this point, or may cover it, but could not be asked."""
@@ -36,14 +40,16 @@ def find_parcel(lon: float, lat: float) -> ParcelLookup:
             jurisdiction_name=source.name,
             feature_server_url=source.layer_url,
             field_mapping=FieldMapping.from_dict(source.field_map),
-        )
+        ),
+        timeout=_TIMEOUT,
     )
-    try:
-        parcel = adapter.fetch_by_location(lat=lat, lon=lon)
-    except (requests.RequestException, ArcGISQueryError) as exc:
-        _LOG.warning("Parcel lookup in %s failed: %s", source.name, exc)
-        raise ParcelLookupUnavailableError from exc
-    return ParcelLookup(source=source.name, parcel=parcel)
+    for attempt in range(1, _ATTEMPTS + 1):
+        try:
+            parcel = adapter.fetch_by_location(lat=lat, lon=lon)
+            return ParcelLookup(source=source.name, parcel=parcel)
+        except (requests.RequestException, ArcGISQueryError) as exc:
+            _LOG.warning("Parcel lookup in %s failed, try %d: %s", source.name, attempt, exc)
+    raise ParcelLookupUnavailableError
 
 
 def _source_at(lon: float, lat: float) -> ParcelSource | None:

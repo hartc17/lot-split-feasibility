@@ -704,6 +704,7 @@ This was checked by looking up buildings in five cities in a container limited t
 
 **Phase 14 - Parcel lookup (✅ complete).**
 The user finds a North Carolina parcel by address or map click instead of uploading or tracing it.
+A failed lookup is retried once, and the user is told when the server is slow.
 Each public layer is a row in `parcel_sources`, as [decision 8](../../decisions/0008-public-parcel-layers.md) explains.
 
 **Phase 15 - Zoning data (Raleigh complete).**
