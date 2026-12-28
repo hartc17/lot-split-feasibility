@@ -1,5 +1,6 @@
 """Tests for find_parcel when the public layer is slow or down. No network or database."""
 
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -26,6 +27,17 @@ def test_one_failure_is_retried(mocker, failure: Exception):
     fetch = mocker.patch(_FETCH, side_effect=[failure, parcel])
     assert find_parcel(-78.6478, 35.7655).parcel is parcel
     assert fetch.call_count == 2
+
+
+def test_a_stalled_request_is_overtaken_by_a_second_one(mocker):
+    mocker.patch("app.adapters.parcel_lookup._STALLED_AFTER_S", 0.05)
+    parcel, test_is_over = MagicMock(), Event()
+    answers = iter([lambda: test_is_over.wait(5), lambda: parcel])
+    mocker.patch(_FETCH, side_effect=lambda **_: next(answers)())
+    try:
+        assert find_parcel(-78.6478, 35.7655).parcel is parcel
+    finally:
+        test_is_over.set()
 
 
 def test_gives_up_after_the_second_failure(mocker):

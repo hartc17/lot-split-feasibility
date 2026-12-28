@@ -31,6 +31,7 @@ POST /v1/feasibility   Find and score splits
 POST /v1/split/compute Check a split line you drew
 POST /v1/buildings     Find existing buildings on a parcel
 POST /v1/parcels/lookup Load the parcel at a point
+POST /v1/zoning/lookup Find the zoning of a parcel, and its rules if on file
 POST /v1/geocode       Find a US address, roughly
 POST /v1/reports       Save a report to share
 GET  /v1/reports/{id}  Load a saved report
@@ -52,8 +53,8 @@ Response:
 
 `covered` is false when no public layer includes the place.
 `parcel` is null when there is no parcel at the point, such as in a road.
-A layer that fails or takes over 10 seconds to respond is asked once more.
-The endpoint returns 503 when that fails too, and 422 when the parcel is unclear.
+A layer that fails, or has not answered after 3 seconds, is asked once more, and the first answer is used.
+The endpoint returns 503 when neither request works, and 422 when the parcel is unclear.
 
 ## Feasibility request
 
