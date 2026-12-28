@@ -113,6 +113,7 @@ export const LAYOUT_LABELS = {
 // ── Problems with a split line you drew (RiskCategory values in ManualSplitEvaluation.flags) ──
 
 export const SPLIT_FLAG_CONFIG = {
+  SPLIT_LINE_MISSES_PARCEL:             { severity: 'warning', message: 'A line you drew does not cut the parcel. Remove it, or draw it across the parcel.' },
   SPLIT_LINE_CROSSES_STRUCTURE:         { severity: 'error',   message: 'This line cuts through an existing building.' },
   EXISTING_STRUCTURE_SETBACK_VIOLATION: { severity: 'error',   message: 'An existing building is closer to this line than the setback allows.' },
   ZONING_AREA_SHORTFALL:                { severity: 'error',   message: 'At least one piece is smaller than the smallest lot allowed.' },

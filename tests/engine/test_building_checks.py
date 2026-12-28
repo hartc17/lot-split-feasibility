@@ -356,3 +356,28 @@ def test_drawn_line_across_the_parcel_uses_front_and_rear_setbacks(house, fits):
     ]
     assert too_close is not fits
     assert result.all_lots_viable is fits
+
+
+# ── Check E: a drawn line has to cut the parcel ────────────────────────────────
+
+
+def _split(lines: list[LineString]) -> tuple[int, bool, bool]:
+    result = evaluate_manual_split(_parcel(width=100), lines, _base_zoning())
+    is_flagged = RiskCategory.SPLIT_LINE_MISSES_PARCEL in [f.category for f in result.flags]
+    return len(result.lots), result.all_lots_viable, is_flagged
+
+
+_CUT = LineString([(50, 0), (50, 125)])
+_MISS = LineString([(150, 0), (150, 125)])
+
+
+def test_a_line_that_misses_the_parcel_is_not_a_split_that_fits():
+    assert _split([_MISS]) == (1, False, True)
+
+
+def test_a_line_that_misses_is_pointed_out_beside_one_that_cuts():
+    assert _split([_CUT, _MISS]) == (2, True, True)
+
+
+def test_a_line_that_cuts_is_not_flagged():
+    assert _split([_CUT]) == (2, True, False)

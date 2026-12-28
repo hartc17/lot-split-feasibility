@@ -154,7 +154,7 @@ export default function SplitPanel({
 
           <SplitFlags flags={splitSections.flags} />
 
-          {splitSections.sections.map((s, i) => (
+          {splitSections.sections.length > 1 && splitSections.sections.map((s, i) => (
             <SectionCard key={i} section={s} index={i} hasDepthRule={hasDepthRule} />
           ))}
         </Box>

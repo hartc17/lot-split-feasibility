@@ -168,8 +168,11 @@ def evaluate_manual_split(
     constraints = constraints or []
 
     polygons: list[Polygon] = [parcel.boundary]
+    has_miss = False
     for line in split_lines:
-        polygons = _apply_split(polygons, line)
+        pieces = _apply_split(polygons, line)
+        has_miss = has_miss or len(pieces) == len(polygons)
+        polygons = pieces
 
     # The cut runs right across the parcel, however short the line was drawn.
     cuts = unary_union([_extend_line(line) for line in split_lines]).intersection(parcel.boundary)
@@ -183,6 +186,14 @@ def evaluate_manual_split(
     has_crossing = any(s.footprint.intersects(cuts) for s in structures)
     has_proximity = not has_crossing and not all(keeps for _, keeps in judged)
 
+    if has_miss:
+        flags.append(
+            RiskFlag(
+                category=RiskCategory.SPLIT_LINE_MISSES_PARCEL,
+                severity=ConstraintSeverity.SIGNIFICANT,
+                message="A split line does not cut the parcel into more pieces.",
+            )
+        )
     if has_crossing:
         flags.append(
             RiskFlag(
@@ -245,7 +256,9 @@ def evaluate_manual_split(
 
     flags.extend(exposure_flags([lot.geometry for lot in lots], "Section", constraints))
 
-    all_viable = not (has_crossing or has_proximity or is_too_dense) and all(
-        lot.is_viable for lot in lots
+    all_viable = (
+        len(lots) > 1
+        and not (has_crossing or has_proximity or is_too_dense)
+        and all(lot.is_viable for lot in lots)
     )
     return ManualSplitResult(lots=lots, all_lots_viable=all_viable, flags=flags)
