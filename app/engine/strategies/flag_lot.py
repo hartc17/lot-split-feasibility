@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import product
 
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
+from app.engine.constraints import remove_blocked_land
 from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
@@ -19,6 +21,7 @@ from app.engine.geometry import (
     structure_clearances,
 )
 from app.engine.types import (
+    ConstraintInput,
     LotLayoutType,
     LotResult,
     ParcelGeometryInput,
@@ -60,6 +63,7 @@ def _try_layout(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput],
     front_left: float,
     front_right: float,
     split_depth: float,
@@ -93,7 +97,9 @@ def _try_layout(
         lot_min_x, _, lot_max_x, _ = lot.bounds
         depth = lot_depth(body, parcel.frontage_edge, LOCAL_INWARD)
         frontage = frontage_length(lot, parcel.frontage_edge)
-        buildable = buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD)
+        buildable = remove_blocked_land(
+            buildable_area(lot, zoning, parcel.frontage_edge, LOCAL_INWARD), constraints
+        )
         result = LotResult(
             geometry=lot,
             area_sqft=lot.area,
@@ -131,6 +137,7 @@ def run_flag_lot(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput] = (),
 ) -> list[ScenarioResult]:
     """
     Try a 2-lot flag lot split: a conventional front lot, and a rear lot reached by an
@@ -164,6 +171,7 @@ def run_flag_lot(
             parcel,
             zoning,
             existing_structures,
+            constraints,
             front_left,
             front_left + front_width,
             float(depth),

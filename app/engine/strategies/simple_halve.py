@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 from shapely.geometry import LineString, Polygon, box
 
+from app.engine.constraints import remove_blocked_land
 from app.engine.frame import LOCAL_INWARD
 from app.engine.geometry import (
     as_single_lot,
@@ -16,6 +19,7 @@ from app.engine.geometry import (
     structure_clearances,
 )
 from app.engine.types import (
+    ConstraintInput,
     LotLayoutType,
     LotResult,
     ParcelGeometryInput,
@@ -34,11 +38,14 @@ def _build_lot_result(
     frontage_edge: LineString,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput],
 ) -> LotResult:
     min_x, _, max_x, _ = lot.bounds
     depth = lot_depth(lot, frontage_edge, LOCAL_INWARD)
     strip_frontage = frontage_length(lot, frontage_edge)
-    buildable = buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD)
+    buildable = remove_blocked_land(
+        buildable_area(lot, zoning, frontage_edge, LOCAL_INWARD), constraints
+    )
     min_road_frontage = zoning.min_road_frontage_ft or zoning.min_lot_width_ft
 
     return LotResult(
@@ -70,6 +77,7 @@ def _try_cuts(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput],
     cut_offsets: list[float],
     layout_type: LotLayoutType,
     clearance_ft: float,
@@ -95,7 +103,9 @@ def _try_cuts(
         lot = as_single_lot(parcel.boundary.intersection(box(left, min_y, right, max_y)))
         if lot is None:
             return None
-        result = _build_lot_result(lot, parcel.frontage_edge, zoning, existing_structures)
+        result = _build_lot_result(
+            lot, parcel.frontage_edge, zoning, existing_structures, constraints
+        )
         if not (
             result.meets_min_lot_size
             and result.meets_min_frontage
@@ -120,6 +130,7 @@ def run_simple_halve(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput] = (),
 ) -> list[ScenarioResult]:
     """
     Try a 2-lot side-by-side split, preferring equal frontage and otherwise the valid
@@ -141,7 +152,13 @@ def run_simple_halve(
     for clearance_ft in structure_clearances(zoning, existing_structures):
         for offset, layout_type in cuts:
             scenario = _try_cuts(
-                parcel, zoning, existing_structures, [offset], layout_type, clearance_ft
+                parcel,
+                zoning,
+                existing_structures,
+                constraints,
+                [offset],
+                layout_type,
+                clearance_ft,
             )
             if scenario:
                 return [scenario]
@@ -152,10 +169,11 @@ def run_frontage_strip(
     parcel: ParcelGeometryInput,
     zoning: ZoningRulesInput,
     existing_structures: list[StructureInput],
+    constraints: Sequence[ConstraintInput] = (),
     max_lots: int = MAX_STRIPS,
 ) -> list[ScenarioResult]:
     """Try a 2-lot split plus 3..max_lots equal-frontage strips. Returns all valid scenarios."""
-    results = run_simple_halve(parcel, zoning, existing_structures)
+    results = run_simple_halve(parcel, zoning, existing_structures, constraints)
     frontage = parcel.frontage_edge.length
 
     for n in range(3, max_lots + 1):
@@ -166,6 +184,7 @@ def run_frontage_strip(
             parcel,
             zoning,
             existing_structures,
+            constraints,
             [strip_width * i for i in range(1, n)],
             LotLayoutType.FRONTAGE_STRIP,
             min(structure_clearances(zoning, existing_structures)),

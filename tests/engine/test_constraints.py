@@ -1,138 +1,107 @@
-from shapely.geometry import Polygon
+"""Land where nothing can be built, and warnings about the rest. Feet, with the road along y=0."""
 
-from app.engine.constraints import apply_constraints
+import pytest
+from shapely.geometry import LineString, Polygon, box
+
+from app.engine.calculator import calculate_subdivision_scenarios
+from app.engine.manual_split import evaluate_manual_split
 from app.engine.types import (
     ConstraintInput,
     ConstraintSeverity,
     ConstraintType,
     LotLayoutType,
-    LotResult,
+    ParcelGeometryInput,
     RiskCategory,
-    ScenarioResult,
     StructureInput,
-    SubdivisionReviewTier,
+    ZoningRulesInput,
 )
+from tests.fixtures.parcels import fixture_6_flood_zone
 
 
-def _make_dummy_scenario(lot_geometries: list[Polygon]) -> ScenarioResult:
-    lots = [
-        LotResult(
-            geometry=g,
-            area_sqft=g.area,
-            frontage_ft=40.0,
-            buildable_width_ft=40.0,
-            buildable_depth_ft=g.area / 40.0,
-            has_direct_frontage=True,
-            meets_min_lot_size=True,
-            meets_min_frontage=True,
-            meets_min_depth=True,
-            has_buildable_envelope=True,
-            buildable_area=g,
-        )
-        for g in lot_geometries
-    ]
-    return ScenarioResult(
-        lot_layout_type=LotLayoutType.SIMPLE_HALVE,
-        resulting_lots=lots,
-        num_resulting_lots=len(lots),
-        requires_variance=False,
-        requires_rezone=False,
-        requires_flag_lot_provision=False,
-        subdivision_review_tier=SubdivisionReviewTier.ADMINISTRATIVE_MINOR,
+def _zoning(**overrides) -> ZoningRulesInput:
+    rules = dict(
+        min_lot_area_sqft=5000,
+        min_lot_width_ft=50,
+        setback_front_ft=20,
+        setback_side_ft=5,
+        setback_rear_ft=20,
+        requires_public_road_frontage=True,
+        allows_flag_lots=False,
+        minor_subdivision_threshold=4,
+    )
+    return ZoningRulesInput(**{**rules, **overrides})
+
+
+def _parcel(width: float, depth: float) -> ParcelGeometryInput:
+    return ParcelGeometryInput(
+        boundary=box(0, 0, width, depth),
+        frontage_edge=LineString([(0, 0), (width, 0)]),
+        zoning_district_code="R-1",
     )
 
 
-def test_no_constraints_passes_all_scenarios():
-    lot_a = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    lot_b = Polygon([(40, 0), (80, 0), (80, 125), (40, 125)])
-    scenario = _make_dummy_scenario([lot_a, lot_b])
-    result = apply_constraints([scenario], [], [])
-    assert len(result) == 1
-
-
-def test_blocking_constraint_covering_lot_removes_scenario():
-    lot_a = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    lot_b = Polygon([(40, 0), (80, 0), (80, 125), (40, 125)])
-    scenario = _make_dummy_scenario([lot_a, lot_b])
-
-    # Floodway covers all of lot_b
-    floodway = ConstraintInput(
+def _floodway(area: Polygon) -> ConstraintInput:
+    return ConstraintInput(
         constraint_type=ConstraintType.FLOOD_ZONE,
         severity=ConstraintSeverity.BLOCKING,
+        geometry=area,
         label="a floodway",
-        geometry=Polygon([(40, 0), (80, 0), (80, 125), (40, 125)]),
     )
-    result = apply_constraints([scenario], [floodway], [])
-    assert result == [], "Scenario with BLOCKING constraint on a lot should be removed"
 
 
-def test_blocking_constraint_leaving_no_room_to_build_removes_scenario():
-    lot_a = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    lot_b = Polygon([(40, 0), (80, 0), (80, 125), (40, 125)])
-    scenario = _make_dummy_scenario([lot_a, lot_b])
-
-    # Leaves 360 sqft of lot_b, less than a small house needs
-    floodway = ConstraintInput(
-        constraint_type=ConstraintType.FLOOD_ZONE,
-        severity=ConstraintSeverity.BLOCKING,
-        label="a floodway",
-        geometry=Polygon([(40, 9), (80, 9), (80, 125), (40, 125)]),
-    )
-    result = apply_constraints([scenario], [floodway], [])
-    assert result == []
+def test_a_lot_line_is_moved_to_leave_every_lot_room_beside_a_floodway():
+    # Halving at x=100 would leave the right lot in the floodway. A line further left works.
+    parcel, floodway = _parcel(200, 150), _floodway(box(105, 0, 200, 150))
+    result = calculate_subdivision_scenarios(parcel, _zoning(), [floodway], [])
+    (scenario,) = result.scenarios
+    assert scenario.lot_layout_type is LotLayoutType.UNEVEN_SPLIT
+    line = scenario.resulting_lots[0].geometry.bounds[2]
+    assert evaluate_manual_split(
+        parcel, [LineString([(line, 0), (line, 150)])], _zoning(), [], [floodway]
+    ).all_lots_viable
 
 
-def test_significant_constraint_adds_risk_flag_but_keeps_scenario():
-    lot_a = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    lot_b = Polygon([(40, 0), (80, 0), (80, 125), (40, 125)])
-    scenario = _make_dummy_scenario([lot_a, lot_b])
+def test_a_flag_lot_is_deepened_to_leave_room_beside_a_floodway():
+    zoning = _zoning(allows_flag_lots=True, flag_lot_min_access_strip_ft=20)
+    floodway = _floodway(box(0, 0, 80, 100))
+    result = calculate_subdivision_scenarios(_parcel(80, 300), zoning, [floodway], [])
+    (scenario,) = result.scenarios
+    assert scenario.lot_layout_type is LotLayoutType.FLAG_LOT
 
+
+@pytest.mark.parametrize("top", [0, 24], ids=["nowhere", "under_400_sqft"])
+def test_a_floodway_with_no_room_beside_it_is_the_reason_given(top: float):
+    floodway = _floodway(box(0, top, 120, 150))
+    result = calculate_subdivision_scenarios(_parcel(120, 150), _zoning(), [floodway], [])
+    assert result.scenarios == []
+    (reason,) = result.disqualifying_flags
+    assert reason.category is RiskCategory.FLOOD_ZONE_EXPOSURE
+    assert "because of a floodway" in reason.message
+
+
+def test_a_floodway_is_taken_out_of_the_buildable_area_and_flagged():
+    parcel, zoning, structures, constraints = fixture_6_flood_zone()
+    result = calculate_subdivision_scenarios(parcel, zoning, constraints, structures)
+    (scenario,) = result.scenarios
+    for lot in scenario.resulting_lots:
+        assert lot.buildable_area.intersection(constraints[0].geometry).area < 0.01
+    assert [f.message for f in scenario.risk_flags] == ["In a floodway: Lot 1 (34%), Lot 2 (34%)."]
+
+
+def test_a_lot_that_already_has_a_house_may_lie_in_a_floodway():
+    house = StructureInput(footprint=box(10, 30, 45, 60))
+    floodway = _floodway(box(0, 0, 60, 150))
+    result = calculate_subdivision_scenarios(_parcel(120, 150), _zoning(), [floodway], [house])
+    assert result.scenarios
+
+
+def test_a_wetland_warns_but_does_not_block():
     wetland = ConstraintInput(
         constraint_type=ConstraintType.WETLAND,
         severity=ConstraintSeverity.SIGNIFICANT,
+        geometry=box(70, 100, 120, 150),
         label="a wetland",
-        geometry=Polygon([(50, 100), (80, 100), (80, 125), (50, 125)]),
     )
-    result = apply_constraints([scenario], [wetland], [])
-    assert len(result) == 1
-    flag_categories = [f.category for f in result[0].risk_flags]
-    assert RiskCategory.WETLAND_EXPOSURE in flag_categories
-
-
-def test_blocking_constraint_leaving_room_to_build_keeps_scenario():
-    lot_a = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    lot_b = Polygon([(40, 0), (80, 0), (80, 125), (40, 125)])
-    floodway = ConstraintInput(
-        constraint_type=ConstraintType.FLOOD_ZONE,
-        severity=ConstraintSeverity.BLOCKING,
-        label="a floodway",
-        geometry=Polygon([(40, 30), (80, 30), (80, 125), (40, 125)]),
-    )
-    (scenario,) = apply_constraints([_make_dummy_scenario([lot_a, lot_b])], [floodway], [])
-    assert scenario.resulting_lots[1].buildable_area.area == 40 * 30
-    assert [f.message for f in scenario.risk_flags] == ["In a floodway: Lot 2 (76%)."]
-
-
-def test_blocking_constraint_on_lot_with_house_keeps_scenario():
-    lot = Polygon([(0, 0), (40, 0), (40, 125), (0, 125)])
-    floodway = ConstraintInput(
-        constraint_type=ConstraintType.FLOOD_ZONE,
-        severity=ConstraintSeverity.BLOCKING,
-        label="a floodway",
-        geometry=lot,
-    )
-    house = StructureInput(footprint=Polygon([(5, 30), (35, 30), (35, 60), (5, 60)]))
-    assert len(apply_constraints([_make_dummy_scenario([lot])], [floodway], [house])) == 1
-
-
-def test_fixture6_rear_floodway_is_taken_out_of_buildable_area():
-    from app.engine.strategies.simple_halve import run_simple_halve
-    from tests.fixtures.parcels import fixture_6_flood_zone
-
-    parcel, zoning, structures, constraints = fixture_6_flood_zone()
-    scenarios = run_simple_halve(parcel, zoning, structures)
-    filtered = apply_constraints(scenarios, constraints, [])
-    assert filtered
-    for scenario in filtered:
-        for lot in scenario.resulting_lots:
-            assert lot.buildable_area.intersection(constraints[0].geometry).area < 0.01
+    result = calculate_subdivision_scenarios(_parcel(120, 150), _zoning(), [wetland], [])
+    (scenario,) = result.scenarios
+    assert RiskCategory.WETLAND_EXPOSURE in [f.category for f in scenario.risk_flags]

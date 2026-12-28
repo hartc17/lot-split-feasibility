@@ -162,13 +162,14 @@ flowchart LR
     FRAME --> STRAT
 
     subgraph STRAT["Strategy Layer"]
-        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\n3–6 equal-width strips,\nup to the density limit"]
+        FS["run_frontage_strip()\n2 lots (equal, else nearest valid)\nkeeps full setback to buildings if possible\nleaves each lot room outside a floodway\n3–6 equal-width strips,\nup to the density limit"]
         FLG["run_flag_lot()\nif allows_flag_lots\nstrip on either side"]
     end
 
     STRAT -->|"only possible\nif vacant"| CONFLICT["EXISTING_STRUCTURE_CONFLICT\nno scenarios"]
     STRAT -->|"only possible\nwith shallower lots"| DEPTH["ZONING_DEPTH_SHORTFALL\nno scenarios"]
-    STRAT --> AC["apply_constraints()\nBLOCKING → cut from buildable area\nno room left → eliminate\nSIGNIFICANT/MINOR → flag"]
+    STRAT -->|"only possible\nwithout a floodway"| BLOCKED["FLOOD_ZONE_EXPOSURE\nno scenarios"]
+    STRAT --> AC["flag_constraints()\nsay which lots each\nconstraint touches"]
     AC --> BACK["restore lots to\nmap coordinates"]
     BACK --> RANK["_rank_scenarios()\nvariance → rezone → flag lot\n→ risk flags → num lots"]
     RANK --> OUT["SubdivisionFeasibilityResult\nmax_theoretical_lots\nscenarios[]\ndisqualifying_flags[]"]

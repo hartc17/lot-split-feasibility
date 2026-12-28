@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
-from app.engine.geometry import has_buildable_envelope
 from app.engine.types import (
     ConstraintInput,
     ConstraintSeverity,
@@ -13,7 +13,6 @@ from app.engine.types import (
     RiskCategory,
     RiskFlag,
     ScenarioResult,
-    StructureInput,
 )
 
 _NEGLIGIBLE_SQFT = 10.0
@@ -26,12 +25,12 @@ CONSTRAINT_RISK_CATEGORY = {
 }
 
 
-def blocking(constraints: list[ConstraintInput]) -> list[ConstraintInput]:
+def blocking(constraints: Iterable[ConstraintInput]) -> list[ConstraintInput]:
     return [c for c in constraints if c.severity is ConstraintSeverity.BLOCKING]
 
 
 def remove_blocked_land(
-    buildable: BaseGeometry, constraints: list[ConstraintInput]
+    buildable: BaseGeometry, constraints: Iterable[ConstraintInput]
 ) -> BaseGeometry:
     """Take land where nothing can be built out of a lot's buildable area."""
     for constraint in blocking(constraints):
@@ -65,25 +64,19 @@ def exposure_flags(
     return flags
 
 
-def apply_constraints(
-    scenarios: list[ScenarioResult],
-    constraints: list[ConstraintInput],
-    existing_structures: list[StructureInput],
+def flag_constraints(
+    scenarios: list[ScenarioResult], constraints: list[ConstraintInput]
 ) -> list[ScenarioResult]:
-    """Flag affected lots, and drop scenarios that leave a lot with nowhere to build."""
-    surviving = []
-    for scenario in scenarios:
-        lots = [
-            replace(lot, buildable_area=remove_blocked_land(lot.buildable_area, constraints))
-            for lot in scenario.resulting_lots
-        ]
-        if not all(
-            has_buildable_envelope(lot.geometry, lot.buildable_area, existing_structures)
-            for lot in lots
-        ):
-            continue
-        flags = exposure_flags([lot.geometry for lot in lots], "Lot", constraints)
-        surviving.append(
-            replace(scenario, resulting_lots=lots, risk_flags=[*scenario.risk_flags, *flags])
+    """Say which lots each constraint touches. The strategies already kept room to build."""
+    return [
+        replace(
+            scenario,
+            risk_flags=[
+                *scenario.risk_flags,
+                *exposure_flags(
+                    [lot.geometry for lot in scenario.resulting_lots], "Lot", constraints
+                ),
+            ],
         )
-    return surviving
+        for scenario in scenarios
+    ]
